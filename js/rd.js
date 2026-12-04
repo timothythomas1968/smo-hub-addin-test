@@ -1,7 +1,7 @@
 // Change the reporting date: one dialog, opened from the title bar, Home or the workstream report.
 // The date lives in the name RD: typed in Home's title band since workbook v0.11 (before that, 'Consolidated WS Reporting'!B5).
 // It is written by name, so both work; every screen reports to its month.
-import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates } from './util.js?v=0.13.0.20261127225700';
+import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates } from './util.js?v=0.13.1.20261204200242';
 
 const monthNo = (n) => { const d = fromSerial(n); return d ? d.getUTCFullYear() * 12 + d.getUTCMonth() : 0; };
 
@@ -39,6 +39,8 @@ export function openRDDialog(store, after) {
       close();
       toast(`Reporting date set to ${fmtDate(v)}. Every screen now reports to ${periodLabel(v)}.`);
       if (after) await after();
+      // Connected level: leads and executives see the new period straight away (Tim, 4 Dec 2026)
+      import('./connected.js').then(async (C) => { if (!C.autoOn(C.connectConfig(store))) return; const line = C.autoLine(await C.autoPublish(store, 'new reporting date')); if (line) toast(line); }).catch(() => {});
     } catch (e) { setBtn.disabled = false; toast('Could not set the date: ' + (e.message || e), true); }
   });
   const back = h('div.modal-back', { onclick: (e) => { if (e.target === back) close(); } },

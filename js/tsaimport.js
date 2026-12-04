@@ -1,13 +1,13 @@
 // Import the TSA schedule (brief 2026-11-05-import-tsa-schedule.md; build waves P4): the seller's schedule (.xlsx or .csv)
 // into the TSA register, with column matching (saved for the next version), matching to the service library, checks before
-// writing, and re-import of a new version: new services added, changes applied and logged in TSA Changes, services no longer
+// writing, and re-import of a new version: new services added, changes applied and logged in Change Requests, services no longer
 // in the schedule marked for review (never deleted). Read on this computer only (xlsxread.js); nothing is uploaded.
 //
 // Dates: the import writes Service start and Initial term (worked out from the seller's terminate date when only that is
 // given). It doesn't overwrite Planned exit date: that column follows approved change requests, so the contract end comes
 // from the start and the term, and any row where the Hub's end date differs from the seller's is flagged.
-import { ed, plural, isUS, fmtDate, fmtMoney, asOf } from './util.js?v=0.13.0.20261127225700';
-import { importWizard, parseDate, closest } from './importer.js?v=0.13.0.20261127225700';
+import { ed, plural, isUS, fmtDate, fmtMoney, asOf } from './util.js?v=0.13.1.20261204200242';
+import { importWizard, parseDate, closest } from './importer.js?v=0.13.1.20261204200242';
 
 const F = (key, label, syn, extra = {}) => ({ key, label, syn, ...extra });
 export const TSA_FIELDS = [
@@ -15,7 +15,7 @@ export const TSA_FIELDS = [
   F('name', 'Service name', /(service name|^service$|^name$|title)/, { required: true }),
   F('desc', 'Description', /(description|detail|scope)/),
   F('ws', 'Workstream', /(workstream|stream|function|tower|area)/),
-  F('term', 'Service term', /(term|duration|period of service|months)/, { help: 'For example 12, "12 months", "1 year" or "18m".' }),
+  F('term', 'Service term', /(term(?!inat)|duration|period of service|months)/, { help: 'For example 12, "12 months", "1 year" or "18m".' }),
   F('end', 'Terminate date', /(terminat|end date|expiry|expires|end$|until|service end)/),
   F('start', 'Commencement date', /(commence|start)/, { help: 'Leave as "Not in my file" to use the closing date.' }),
   F('fee', 'Service fee', /(fee|charge|price|cost)/, { help: 'A currency symbol or code in the cell or the heading is read too.' }),
@@ -27,6 +27,8 @@ export const TSA_FIELDS = [
   F('recipJ', 'Recipient jurisdiction', /(recipient (jurisdiction|country|location))/),
   F('deps', 'Dependencies', /(dependenc|depends|linked services)/, { help: "The seller's Service IDs; they're turned into our TSA IDs." }),
   F('tp', 'Third-party suppliers', /(third part|vendor|supplier)/, { help: 'One per line or separated by semicolons; each becomes a consent to check.' }),
+  F('ownerR', 'Recipient service owner', /(recipient (service )?(owner|contact|manager|lead))/, { help: 'Matched to People by name; a name not in People is kept in Comments.' }),
+  F('ownerP', 'Provider service owner', /(provider (service )?(owner|contact|manager|lead)|service owner|owner$)/, { help: 'Matched to People by name; a name not in People is kept in Comments.' }),
   F('sla', 'Service levels', /(service level|sla|kpi)/),
   F('notes', 'Comments', /(comment|note|remark)/)
 ];
@@ -98,11 +100,13 @@ const splitList = (v) => String(v ?? '').split(/[;\n,]+/).map((x) => x.trim()).f
 
 export async function openTsaImport(ctx) {
   const { store } = ctx;
-  await store.need(['tblTSA', 'tblEntities', 'tblCurrencies', 'tblLibrary', 'tblWorkstreams', 'tblChange', 'tblTPC']).catch(() => {});
+  await store.need(['tblTSA', 'tblEntities', 'tblCurrencies', 'tblLibrary', 'tblWorkstreams', 'tblChange', 'tblTPC', 'tblPeople']).catch(() => {});
   const n = store.names, close = num(n.CloseDate), longStop = num(n.LongStop), today = asOf(n);
   const ours = n.Perspective === 'Seller' ? 'Seller' : 'Buyer';
   const wsCodes = (n.WS_Code || []).map(String).filter(Boolean), wsNames = (n.WS_Name || []).map(String);
   const wsOf = (v) => { const s = String(v || '').trim(); if (!s) return ''; if (wsCodes.includes(s.toUpperCase())) return s.toUpperCase(); const i = wsNames.findIndex((x) => x.toLowerCase() === s.toLowerCase()); return i >= 0 ? wsCodes[i] : closest(s, wsNames) ? wsCodes[wsNames.indexOf(closest(s, wsNames))] : null; };
+  const people = store.has('tblPeople') ? store.records('tblPeople').map((r) => String(r.get('Name') || '').trim()).filter(Boolean) : [];
+  const personOf = (raw) => { const n = String(raw || '').trim().toLowerCase(); return n ? people.find((p) => p.toLowerCase() === n) || null : null; };
   const ents = store.has('tblEntities') ? store.records('tblEntities').map((r) => ({ code: String(r.get('Entity code')), name: String(r.get('Legal name')), party: r.get('Party'), country: String(r.get('Country')) })).filter((e) => e.code) : [];
   const entOf = (name, jur) => {
     const s = String(name || '').trim().toLowerCase();
@@ -133,6 +137,7 @@ export async function openTsaImport(ctx) {
       refs.set(ref, line);
       const it = { line, ref, name, desc: String(get(r, 'desc') ?? '').trim(), wsRaw: String(get(r, 'ws') ?? '').trim(), sla: String(get(r, 'sla') ?? '').trim(), notes: String(get(r, 'notes') ?? '').trim(),
         provRaw: String(get(r, 'prov') ?? '').trim(), recipRaw: String(get(r, 'recip') ?? '').trim(), provJ: String(get(r, 'provJ') ?? '').trim(), recipJ: String(get(r, 'recipJ') ?? '').trim(),
+        ownerRaw: String(get(r, 'ownerP') ?? '').trim(), recipContact: String(get(r, 'ownerR') ?? '').trim(),
         depsRaw: splitList(get(r, 'deps')), vendors: splitList(get(r, 'tp')), hit: byRef.get(ref) || null };
       for (const [key, label] of [['start', 'commencement'], ['end', 'terminate']]) {
         const raw = get(r, key);
@@ -143,6 +148,9 @@ export async function openTsaImport(ctx) {
       it.term = readTerm(get(r, 'term'));
       if (get(r, 'term') !== '' && get(r, 'term') != null && !it.term) warnings.push(`${line} (${name}): the term "${get(r, 'term')}" can't be read; worked out from the dates instead.`);
       if (!it.term && it.start && it.end) it.term = months(it.start, it.end);
+      // A blank start or term leaves the register working the exit out from nothing (dates in 1900: Tim, test 49), so stop here instead.
+      if (!it.start) errors.push(`${line} (${name}): no commencement date, and the Hub has no closing date to use instead. Map the Commencement date column, or answer the closing date on Start Here.`);
+      if (!it.term && !it.hit) errors.push(`${line} (${name}): no service term and no terminate date, so the exit date can't be worked out. Map the Service term or Terminate date column.`);
       if (it.start && it.end && it.end < it.start) errors.push(`${line} (${name}): the terminate date is before the commencement date.`);
       if (it.term && it.start && it.end && addMonths(it.start, it.term) !== it.end) warnings.push(`${line} (${name}): the term (${it.term} months from ${fmtDate(it.start)}) ends on ${fmtDate(addMonths(it.start, it.term))}, but the schedule says ${fmtDate(it.end)}. The Hub uses the term; check which is right.`);
       if (!it.term && !it.end) warnings.push(`${line} (${name}): no term or terminate date; the Hub's default term is used.`);
@@ -189,7 +197,7 @@ export async function openTsaImport(ctx) {
   const summary = (items, mode) => {
     const news = items.filter((x) => !x.hit), changed = items.filter((x) => x.hit && x.changes && x.changes.length);
     const a = [`${plural(news.length, 'new service')} will be added to the TSA register.`];
-    if (mode === 'update') a.push(changed.length ? `${plural(changed.length, 'service')} will be updated from this version, each change logged in TSA Changes.` : 'No changes to services already in the register.');
+    if (mode === 'update') a.push(changed.length ? `${plural(changed.length, 'service')} will be updated from this version, each change logged in Change Requests.` : 'No changes to services already in the register.');
     else if (changed.length) a.push(`${plural(changed.length, 'service')} in the register differ from this version; they are left as they are (choose "Add new services and apply the changes" to update them).`);
     const vend = items.filter((x) => !x.hit).reduce((s, x) => s + x.vendors.length, 0);
     if (vend) a.push(`${plural(vend, 'third-party consent')} to check will be added to the Third parties register.`);
@@ -221,6 +229,9 @@ export async function openTsaImport(ctx) {
     const idOf = new Map([...byRef.entries()].map(([ref, r]) => [ref, String(r.get('TSA ID'))]));
     const news = items.filter((x) => !x.hit);
     let added = 0, updated = 0, logged = 0, vendors = 0;
+    // Everything is collected first and written in one pass per table (saveMany re-reads once at the end).
+    // Adding one row at a time re-read the whole register after each row: a real schedule took about 30 minutes (Tim, test 49).
+    const tsaRows = [], changeRows = [], tpcRows = [];
     for (const x of news) {
       const libId = choices[`lib:${x.ref}`] ?? libraryMatch(x.name, x.desc, lib);
       const prov = ent(x.provRaw, x.provJ), recip = ent(x.recipRaw, x.recipJ);
@@ -230,6 +241,9 @@ export async function openTsaImport(ctx) {
       idOf.set(x.ref, id);
       const fee = monthly(x);
       const notes = [x.notes, x.provJ && !prov ? `Provider jurisdiction: ${x.provJ}` : '', x.recipJ && !recip ? `Recipient jurisdiction: ${x.recipJ}` : '',
+        x.provRaw && !prov ? `Provider in the schedule: ${x.provRaw}` : '', x.recipRaw && !recip ? `Recipient in the schedule: ${x.recipRaw}` : '',
+        x.ownerRaw && !personOf(x.ownerRaw) ? `Provider service owner in the schedule: ${x.ownerRaw} (not in People)` : '',
+        x.recipContact && !personOf(x.recipContact) ? `Recipient service owner in the schedule: ${x.recipContact} (not in People)` : '',
         period(x) !== 'Monthly' && x.amount != null ? `Fee in the schedule: ${x.feeRaw} ${period(x).toLowerCase()}` : '',
         x.end && x.term && x.start && addMonths(x.start, x.term) !== x.end ? `The schedule's terminate date is ${fmtDate(x.end)}` : ''].filter(Boolean).join('. ');
       const ch = { 'TSA ID': id, 'Library ID': libId || '', 'Service name': x.name, 'Schedule ref': x.ref };
@@ -241,27 +255,33 @@ export async function openTsaImport(ctx) {
       if (fee != null) ch['Monthly fee (key input)'] = Math.round(fee * 100) / 100;
       if (x.ccy) ch['Fee currency'] = x.ccy;
       if (x.sla) ch['Service levels'] = x.sla;
+      if (personOf(x.ownerRaw)) ch['Provider service owner'] = personOf(x.ownerRaw);
+      if (personOf(x.recipContact)) ch['Recipient service owner'] = personOf(x.recipContact);
       if (notes) ch.Comments = notes;
-      x.row = await store.add('tblTSA', ch); added++;
-      if (mode === 'update' && byRef.size) { await store.add('tblChange', { 'Request type': 'Add', 'TSA ID': id, Title: `Added from the schedule${meta.file ? ` (${meta.file})` : ''}: ${x.name}`, 'Raised on': today, 'Impact summary': `New service in this version of the schedule (${x.ref}).`, Status: 'Implemented', Decision: 'Taken from the seller\'s schedule', 'Decision date': today }); logged++; }
-      for (const v of x.vendors) { await store.add('tblTPC', { Vendor: v, 'TSA ID': id, 'Action needed': 'Check whether consent is needed' }); vendors++; }
+      x.ch = ch;
+      tsaRows.push({ i: null, changes: ch }); added++;
+      if (mode === 'update' && byRef.size) { changeRows.push({ i: null, changes: { 'Request type': 'Add', 'TSA ID': id, Title: `Added from the schedule${meta.file ? ` (${meta.file})` : ''}: ${x.name}`, 'Raised on': today, 'Impact summary': `New service in this version of the schedule (${x.ref}).`, Status: 'Implemented', Decision: 'Taken from the seller\'s schedule', 'Decision date': today } }); logged++; }
+      for (const v of x.vendors) { tpcRows.push({ i: null, changes: { Vendor: v, 'TSA ID': id, 'Action needed': 'Check whether consent is needed' } }); vendors++; }
     }
-    // dependencies: the seller's Service IDs into our TSA IDs
-    for (const x of news) if (x.depsRaw.length) await store.save('tblTSA', x.row, { 'Dependent services': x.depsRaw.map((d) => idOf.get(d) || d).join('; ') });
+    // dependencies: the seller's Service IDs into our TSA IDs (every new ID is known by now)
+    for (const x of news) if (x.depsRaw.length) x.ch['Dependent services'] = x.depsRaw.map((d) => idOf.get(d) || d).join('; ');
     // a new version: apply the changes (when chosen) and log each one
     if (mode === 'update') {
       for (const x of items.filter((i) => i.hit && i.changes && i.changes.length)) {
         const r = x.hit, ch = Object.fromEntries(x.changes.map((c) => [c.label, c.to]));
-        await store.save('tblTSA', r.i, ch, { force: true }); updated++;
+        tsaRows.push({ i: r.i, changes: ch }); updated++;
         for (const c of x.changes) {
-          await store.add('tblChange', { 'Request type': 'Change', 'TSA ID': String(r.get('TSA ID')), Title: `Schedule${meta.file ? ` ${meta.file}` : ''}: ${c.label.replace(' (key input)', '').toLowerCase()} changed`, 'Raised on': today,
-            'Impact summary': c.text, Status: 'Implemented', Decision: 'Taken from the seller\'s schedule', 'Decision date': today }); logged++;
+          changeRows.push({ i: null, changes: { 'Request type': 'Change', 'TSA ID': String(r.get('TSA ID')), Title: `Schedule${meta.file ? ` ${meta.file}` : ''}: ${c.label.replace(' (key input)', '').toLowerCase()} changed`, 'Raised on': today,
+            'Impact summary': c.text, Status: 'Implemented', Decision: 'Taken from the seller\'s schedule', 'Decision date': today } }); logged++;
         }
       }
       const a = (meta.analysis && meta.analysis.gone) || [];
-      for (const g of a) { const c = String(g.r.get('Comments') || ''); if (!/not in the schedule/i.test(c)) await store.save('tblTSA', g.r.i, { Comments: `${c ? c + '. ' : ''}Review: not in the schedule${meta.file ? ` ${meta.file}` : ''} (${fmtDate(today)})` }); }
+      for (const g of a) { const c = String(g.r.get('Comments') || ''); if (!/not in the schedule/i.test(c)) tsaRows.push({ i: g.r.i, changes: { Comments: `${c ? c + '. ' : ''}Review: not in the schedule${meta.file ? ` ${meta.file}` : ''} (${fmtDate(today)})` } }); }
     }
-    return `Imported: ${plural(added, 'new service')}${updated ? `, ${plural(updated, 'service')} updated` : ''}${logged ? `, ${plural(logged, 'entry', 'entries')} in TSA Changes` : ''}${vendors ? `, ${plural(vendors, 'third-party consent')} to check` : ''}. Open the TSA register to check the fees and dates marked for attention.`;
+    if (tsaRows.length) await store.saveMany('tblTSA', tsaRows);
+    if (changeRows.length) await store.saveMany('tblChange', changeRows);
+    if (tpcRows.length) await store.saveMany('tblTPC', tpcRows);
+    return `Imported: ${plural(added, 'new service')}${updated ? `, ${plural(updated, 'service')} updated` : ''}${logged ? `, ${plural(logged, 'entry', 'entries')} in Change Requests` : ''}${vendors ? `, ${plural(vendors, 'third-party consent')} to check` : ''}. Open the TSA register to check the fees and dates marked for attention.`;
   };
 
   const tplHead = TSA_FIELDS.map((f) => f.label);
@@ -276,7 +296,7 @@ export async function openTsaImport(ctx) {
     prompt: TSA_PROMPT,
     promptLabel: 'Schedule in Word or PDF?',
     modes: byRef.size ? [
-      ['update', 'Add new services and apply the changes', 'New services are added. For services already in the register (matched on Service ID), the changes listed at the checks step are applied and each one is logged in TSA Changes. Services no longer in the schedule are marked for review, never deleted.'],
+      ['update', 'Add new services and apply the changes', 'New services are added. For services already in the register (matched on Service ID), the changes listed at the checks step are applied and each one is logged in Change Requests. Services no longer in the schedule are marked for review, never deleted.'],
       ['add', 'Add new services only', 'New services are added; services already in the register are left exactly as they are.']
     ] : [['add', 'Add the services to the TSA register', 'Each service goes into the first empty row of the register, with a TSA ID worked out from its workstream and who provides it.']],
     analyse, summary, write

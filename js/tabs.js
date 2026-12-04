@@ -6,7 +6,7 @@
 //  - parts switched off in set-up are hidden, and so is everything else (the registers and logs, the dividers).
 // The panel's Contents screen opens any sheet, hidden or not (ExcelSource.showRange shows a hidden sheet first).
 // Users can turn tidying off there (setting 'tidy-tabs' = 'off'); the workbook's own Contents sheet lists everything.
-import { ed, asOf } from './util.js?v=0.13.0.20261127225700';
+import { ed, asOf } from './util.js?v=0.13.1.20261204200242';
 
 export const MAIN = ['Home', 'Contents', 'Calendar', 'TSA Register', 'TSA Cost Tracker', 'One-off Costs', 'Consolidated WS Reporting', 'RAID Summary',
   'Actions', 'Plan & Gantt', 'Readiness Interview'];
@@ -34,6 +34,7 @@ export async function tidyTabs(store) {
   if (store.src.getSetting('tidy-tabs') === 'off') return;
   await store.need(['tblDay1', 'tblFirst100']).catch(() => {});
   await store.src.setVisibleSheets(tabsToShow(store), ALWAYS_HIDDEN.map(ed));
+  if (store.src.watchLinks) await store.src.watchLinks().catch((e) => console.warn('links to hidden sheets', e));
   // the monthly grids hold five years: hide the months after the programme's span (SpanEnd, on Home)
   if (store.src.hideMonthsAfter && Number(store.names.SpanEnd)) await store.src.hideMonthsAfter(['FEE_Months', 'CM_Hdr', 'SLA_Hdr'], Number(store.names.SpanEnd));
 }
@@ -53,7 +54,7 @@ export const GROUPS = [
   ['Around closing', [['Day 1', 'The Day 1 checklist, before and on closing.'],
     ['First 100 Days', 'Isolation, security and brand tasks for the first 100 days after closing.']]],
   ['Registers and logs', [['Workstream Reports', 'The Hub\'s inbox for each workstream\'s monthly report.'],
-    ['TSA Changes', 'Extensions, early exits and other change requests, with their impact and decision.'],
+    ['Change Requests', 'Extensions, early exits and other change requests, with their impact and decision.'],
     ['Invoices Log', 'Invoices received and issued, checked against the TSA fees.'],
     ['Our Invoice', 'The invoice for the services we provide, ready to print or save as PDF.'],
     ['Risks', 'The risk log, with the risks raised in this month\'s reports.'],
@@ -82,5 +83,24 @@ export async function setTidy(store, on) {
   await store.src.setSetting('tidy-tabs', on ? 'on' : 'off');
   if (on) await tidyTabs(store);
   else if (store.src.setVisibleSheets) await store.src.setVisibleSheets(null, ALWAYS_HIDDEN.map(ed));
+}
+/** Closing the panel puts every tab back (Tim, 3 Dec 2026: with the panel closed there was no easy way to see the hidden
+ *  sheets, and Excel can't follow a link to a hidden sheet). When the panel is closed or hidden, the browser inside it says so
+ *  (visibilitychange, pagehide) and the panel asks Excel to show every tab; when it shows again, it tidies them again.
+ *  This is a best effort: Office may close the panel before Excel has the request, so Contents and Home also say how to
+ *  show them by hand. */
+export function showTabsWhenPanelCloses(store) {
+  if (!store.src.setVisibleSheets) return;
+  let shown = false;
+  const showAll = () => {
+    if (shown || store.src.getSetting('tidy-tabs') === 'off') return;
+    shown = true;
+    store.src.setVisibleSheets(null, ALWAYS_HIDDEN.map(ed)).catch(() => {});
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') showAll();
+    else if (shown) { shown = false; tidyTabs(store).catch(() => {}); }
+  });
+  window.addEventListener('pagehide', showAll);
 }
 export const isOff = (store, sheet) => !!(SWITCH[sheet] && store.names[SWITCH[sheet]] === 'N');

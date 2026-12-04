@@ -1,9 +1,10 @@
 // Home: the month at a glance, built live from the workbook.
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.13.0.20261127225700';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates } from '../counts.js?v=0.13.0.20261127225700';
-import { readinessOf } from '../readiness.js?v=0.13.0.20261127225700';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.13.0.20261127225700';
-import { setTidy } from '../tabs.js?v=0.13.0.20261127225700';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.13.1.20261204200242';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates } from '../counts.js?v=0.13.1.20261204200242';
+import { readinessOf } from '../readiness.js?v=0.13.1.20261204200242';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.13.1.20261204200242';
+import { setTidy } from '../tabs.js?v=0.13.1.20261204200242';
+import * as C from '../connected.js?v=0.13.1.20261204200242';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's
@@ -16,7 +17,7 @@ const STEP_TIPS = {
   rep: 'Workstream Reports: check each lead has reported. The consolidated report then builds itself from these reports and feeds the governance packs.',
   raid: 'Risks. Review the items raised on reports, the items leads updated or proposed to close, and the starter suggestions. Then issues and overdue actions.',
   int: 'Plan & Gantt: record progress on exit tasks and milestones. Then hold any readiness interviews due.',
-  cr: 'TSA Changes: review New requests (send each to its forum or reject it), then record the forums\' decisions. Process date changes here so the register follows the decision.',
+  cr: 'Change Requests: review New requests (send each to its forum or reject it), then record the forums\' decisions. Process date changes here so the register follows the decision.',
   tpc: 'Third Parties: vendor consents still outstanding. Chase those blocking a service from moving across.',
   drwo: 'Data Requests: requests and work orders due or overdue. Follow up with the other party.',
   cost: 'TSA Cost Tracker: check this month\'s fees, changes and credits are in and look right.',
@@ -59,6 +60,15 @@ export default {
       + ['tblIssues', 'tblDecisions'].reduce((k, t) => k + store.records(t).filter((r) => r.get('Status') === 'New').length, 0);
     const tile = (label, value, sub, tone, onclick, rule) => h(onclick ? 'button.tile' : 'div.tile', { type: onclick ? 'button' : null, class: tone, onclick, title: rule || null },
       h('span.tile-label', label), h('span.tile-value', value), h('span.tile-sub', sub, onclick ? ' ›' : ''));
+    // Connected level (Tim, 4 Dec 2026): when the Hub was last published to SharePoint, and what people have sent in
+    const connectedTile = () => {
+      if (!C.isSetUp(C.connectConfig(store))) return null;
+      const age = C.publishAge(store), due = C.publishDue(store), wait = C.waiting;
+      const value = wait ? String(wait) : age === null ? 'Not yet' : age === 0 ? 'Today' : `${plural(age, 'day')} ago`;
+      const sub = [wait ? `waiting to take in` : null, wait ? (age === null ? 'not published yet' : age === 0 ? 'published today' : `published ${plural(age, 'day')} ago`) : 'last published to SharePoint', due ? 'publish due' : null].filter(Boolean).join(' · ');
+      return tile(wait ? 'Sent in from Teams' : 'Teams and web page', value, sub, due || wait ? 'amber' : age !== null && age > 7 ? 'amber' : null, () => go('connect'),
+        'The Connected level: leads and executives see the Hub as last published. Open it to publish now or take in what has been sent.');
+    };
     const tiles = h('div.tiles',
       tile('Open services', String(cnt.open), `${cnt.closed} closed`, null, () => go('register', { filter: 'open' }), COUNT_RULES.open + ' ' + COUNT_RULES.closed),
       tile('Closing in 90 days', String(cnt.soon), cnt.overdue ? `${cnt.overdue} exit overdue` : 'none overdue', cnt.overdue ? 'amber' : null, () => go('register', { filter: cnt.overdue ? 'overdue' : 'soon' }), COUNT_RULES.soon + ' ' + COUNT_RULES.overdue),
@@ -68,7 +78,8 @@ export default {
       byLeads ? tile('Updated by leads', String(byLeads), 'items to review, from this period\'s reports', 'info', () => go('raid', { leadOnly: true })) : null,
       tile('Decisions needed', String(decisions.length), nextDec ? `next by ${fmtDate(nextDec, true)}` : 'none open', null, () => go('raid', { tab: 'DEC' })),
       tile('Actions overdue', String(overdue), `${openActions} open`, overdue ? 'red' : null, () => go('raid', { tab: 'AC' })),
-      tile('Data quality', String(dqE), `errors · ${dqW} warnings`, dqE ? 'amber' : 'green', () => ctx.go('dq'), 'Open Data quality: each check that finds something, and where to fix it'));
+      tile('Data quality', String(dqE), `errors · ${dqW} warnings`, dqE ? 'amber' : 'green', () => ctx.go('dq'), 'Open Data quality: each check that finds something, and where to fix it'),
+      connectedTile());
 
     // ---- this month checklist: some items tick themselves from the data; the rest are ticked by hand
     const key = 'month-' + RD;

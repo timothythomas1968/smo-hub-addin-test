@@ -1,7 +1,8 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam } from '../util.js?v=0.13.0.20261127225700';
-import { connectConfig, saveConnectConfig, publish, inbox, takeIn, decline } from '../connected.js?v=0.13.0.20261127225700';
+import { h, toast, plural, theTeam } from '../util.js?v=0.13.1.20261204200242';
+import { connectConfig, saveConnectConfig, publish, inbox, publishDue } from '../connected.js?v=0.13.1.20261204200242';
+import { openReportImport } from '../wrimport.js?v=0.13.1.20261204200242';
 
 const ui = { subs: null, loading: false, error: '', busy: false };
 
@@ -36,34 +37,18 @@ export default {
       try { ui.subs = await inbox(store); } catch (e) { ui.error = e.message || String(e); ui.subs = null; }
       ui.loading = false; ctx.rerender();
     };
-    const take = async (list) => {
-      if (ui.busy) return; ui.busy = true;
-      const done = [], failed = [];
-      for (const s of list) { try { done.push(await takeIn(store, s)); } catch (e) { failed.push(`${s.title}: ${e.message || e}`); } }
-      ui.busy = false;
-      if (done.length) toast(`Taken in: ${done.join('; ')}.`);
-      if (failed.length) toast('Not taken in: ' + failed.join('; '), true);
-      ui.subs = null; await check();
-    };
-
+    // One button (Tim, 4 Dec 2026): Import reports lists what leads sent (and report files), and brings in what you tick.
     const subsCard = () => {
       if (!ready) return h('p.small.muted', 'Connect to the site first.');
       if (ui.loading) return h('div.loading', h('div.spinner'), 'Reading the submissions…');
-      if (ui.error) return h('div.banner.warn', 'Could not read the submissions: ' + ui.error);
-      if (!ui.subs) return h('button.btn', { type: 'button', onclick: check }, 'Check for submissions');
-      if (!ui.subs.length) return h('div', h('p.small.muted', 'Nothing waiting. Leads\' reports and change requests appear here once they send them.'), h('button.btn', { type: 'button', onclick: check }, 'Check again'));
+      const subs = ui.subs || [];
+      const nRep = subs.filter((s) => s.kind === 'report').length, nCr = subs.filter((s) => s.kind === 'cr').length;
       return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
-        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-          h('button.btn.btn-primary', { type: 'button', onclick: () => take(ui.subs.filter((s) => !s.error)) }, `Take in all ${ui.subs.filter((s) => !s.error).length}`),
-          h('button.btn', { type: 'button', onclick: check }, 'Check again')),
-        ui.subs.map((s) => h('div.card', { style: { padding: '10px 12px', borderLeft: `4px solid var(--${s.error ? 'r' : s.kind === 'cr' ? 'a' : 'g'}-bar)` } },
-          h('div', { style: { fontWeight: 600 } }, s.kind === 'report' ? `Workstream report: ${s.body.code}` : s.kind === 'cr' ? `Change request: ${(s.body.record || {}).Title || s.title}` : s.title),
-          h('div.small.muted', `${s.by || 'Someone'}${s.on ? ' · ' + String(s.on).slice(0, 16).replace('T', ' ') : ''}`),
-          s.error ? h('div.small', { style: { color: 'var(--r-fg)' } }, s.error) : null,
-          h('div', { style: { display: 'flex', gap: '8px', marginTop: '6px' } },
-            s.error ? null : h('button.btn.btn-sm', { type: 'button', onclick: () => take([s]) }, s.kind === 'report' ? 'Take into Workstream Reports' : 'Add to TSA Changes as New'),
-            h('button.btn.btn-sm', { type: 'button', onclick: async () => { try { await decline(store, s); toast('Declined: it stays on the list, marked Declined.'); } catch (e) { toast(e.message || String(e), true); } ui.subs = null; check(); } }, 'Decline')))));
+        ui.error ? h('div.banner.warn', 'Could not read the submissions: ' + ui.error) : null,
+        ui.subs ? h('p.small', subs.length ? `Waiting: ${[nRep && plural(nRep, 'report'), nCr && plural(nCr, 'change request')].filter(Boolean).join(' and ')}.` : 'Nothing waiting just now.') : null,
+        h('div', h('button.btn.btn-primary', { type: 'button', onclick: () => openReportImport(ctx, () => { ui.subs = null; }) }, 'Import reports')));
     };
+    if (ready && !ui.subs && !ui.loading && !ui.error) setTimeout(check, 0);
 
     return h('div.page',
       h('div.page-head', h('div', h('h1', 'Connected level'),
@@ -76,11 +61,15 @@ export default {
           ready ? h('div.small', { style: { marginTop: '10px' } }, h('b', 'The leads\' web page: '), h('span', { style: { wordBreak: 'break-all', userSelect: 'all' } }, pageAddress(cfg)),
             h('div.small.muted', 'Send it to the leads, or add the Teams app (tools/build_teams.py), which opens the same page in a tab.')) : null),
         h('section.card', { style: { flex: '1 1 320px', minWidth: 0 } }, h('h2.cap', '2. Publish the Hub'),
-          h('p.small.muted', 'Leads see the Hub as it was when you last published. Publish after each reporting cycle, or when something they need has changed.'),
+          h('p.small.muted', 'Leads see the Hub as it was when you last published. With automatic publishing on, the panel publishes by itself when you set a new reporting date, after you take in reports and requests, and when you open the Hub if the last publish is more than a day old. Publish now publishes straight away.'),
+          h('label.small', { style: { display: 'flex', gap: '8px', alignItems: 'center', margin: '6px 0' } },
+            h('input.cb-plain', { type: 'checkbox', checked: cfg.auto !== false || null, onchange: async (e) => { await saveConnectConfig(store, Object.assign({}, cfg, { auto: e.target.checked })); toast(e.target.checked ? 'Automatic publishing on' : 'Automatic publishing off: use Publish now'); ctx.rerender(); } }),
+            'Publish automatically'),
+          publishDue(store) ? h('p.small', { style: { color: 'var(--amber-ink, #7A4A00)' } }, `A publish is due (${publishDue(store).reason}) but needed you to sign in${publishDue(store).error ? ` (${publishDue(store).error})` : ''}. Choose Publish now.`) : null,
           last && last.at ? h('p.small', `Last published ${String(last.at).slice(0, 16).replace('T', ' ')} (${plural(last.parts || 1, 'part')}).`) : h('p.small', 'Not published yet.'),
           h('button.btn.btn-primary', { type: 'button', disabled: !ready, onclick: (e) => doPublish(e.currentTarget) }, 'Publish now')),
         h('section.card', { style: { flex: '2 1 420px', minWidth: 0 } }, h('h2.cap', '3. What leads have sent'),
-          h('p.small.muted', 'Reports go into the workstream\'s section on Workstream Reports, as Import reports does. Change requests go into TSA Changes as New, to review there.'),
+          h('p.small.muted', 'Import reports shows what leads sent and brings in what you tick: reports go into their workstream\'s section on Workstream Reports (their new risks, issues and decisions into RAID as New), change requests into Change Requests as New. The same button on Workstream Reports does the same, and takes report files too.'),
           subsCard())));
   }
 };

@@ -11,7 +11,7 @@ async function inflate(bytes) {
 }
 
 /** The files inside a ZIP: name -> async () => Uint8Array. */
-function unzip(buf) {
+export function unzip(buf) {
   const u8 = new Uint8Array(buf), dv = new DataView(buf);
   // An encrypted Office file (password, or a sensitivity label with encryption) is an OLE container, not a ZIP.
   if (u8.length > 8 && u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) {

@@ -203,7 +203,7 @@
     "q": "How many days' notice are needed to end a service on its planned date?",
     "fmt": "int",
     "dv": null,
-    "help": "After set-up, changing this is a contract amendment: raise a change request in TSA Changes (the panel does this for you).",
+    "help": "After set-up, changing this is a contract amendment: raise a change request in Change Requests (the panel does this for you).",
     "example": "30",
     "required": true,
     "ai": true
@@ -213,7 +213,7 @@
     "q": "How many days' notice are needed to end a service early?",
     "fmt": "int",
     "dv": null,
-    "help": "After set-up, changing this is a contract amendment: raise a change request in TSA Changes (the panel does this for you).",
+    "help": "After set-up, changing this is a contract amendment: raise a change request in Change Requests (the panel does this for you).",
     "example": "60",
     "required": true,
     "ai": true
@@ -223,7 +223,7 @@
     "q": "How many days' notice are needed to extend a service?",
     "fmt": "int",
     "dv": null,
-    "help": "After set-up, changing this is a contract amendment: raise a change request in TSA Changes (the panel does this for you).",
+    "help": "After set-up, changing this is a contract amendment: raise a change request in Change Requests (the panel does this for you).",
     "example": "60",
     "required": true,
     "ai": true
@@ -567,6 +567,180 @@
     "help": "Y for strict change control. N: only changes that threaten an exit, move another workstream, move a critical-path item or pass the long-stop date need one.",
     "example": "N",
     "required": true,
+    "ai": false
+   }
+  ]
+ },
+ {
+  "group": "Which parts you use",
+  "qs": [
+   {
+    "name": "Use_INV",
+    "q": "Do you want to use the Invoices Log?",
+    "fmt": "",
+    "dv": [
+     "Y",
+     "N"
+    ],
+    "help": "Highly recommended. Without it, actual TSA fees are not filled in automatically and invoice checks stop.",
+    "example": "Y",
+    "required": false,
+    "ai": false
+   },
+   {
+    "name": "Use_SLA",
+    "q": "Do you want to track service levels each month (SLA tracker)?",
+    "fmt": "",
+    "dv": [
+     "Y",
+     "N"
+    ],
+    "help": "Highly recommended. It drives the suggested service delivery RAG.",
+    "example": "Y",
+    "required": false,
+    "ai": false
+   },
+   {
+    "name": "Use_SP",
+    "q": "Do you want to use the TransitionSuite exit plan (Plan & Gantt)?",
+    "fmt": "",
+    "dv": [
+     "Y",
+     "N"
+    ],
+    "help": "Say No if you already plan the exits in another tool, for example MS Project. Exit dates, readiness and the reports still work; plan progress, late items and the Gantt are left out.",
+    "example": "Y",
+    "required": false,
+    "ai": false
+   },
+   {
+    "name": "Use_XR",
+    "q": "Do you want to use exit readiness and interviews?",
+    "fmt": "",
+    "dv": [
+     "Y",
+     "N"
+    ],
+    "help": "Highly recommended. It drives the exit readiness RAG and the interview dates.",
+    "example": "Y",
+    "required": false,
+    "ai": false
+   },
+   {
+    "name": "Use_CL",
+    "q": "Do you want to track one-off separation costs?",
+    "fmt": "",
+    "dv": [
+     "Y",
+     "N"
+    ],
+    "help": "Needed for the separation budget and cost report.",
+    "example": "Y",
+    "required": false,
+    "ai": false
+   },
+   {
+    "name": "Use_TPC",
+    "q": "Do you want to track third-party contracts and consents?",
+    "fmt": "",
+    "dv": [
+     "Y",
+     "N"
+    ],
+    "help": "Consent alerts and the consent cap check stop without it.",
+    "example": "Y",
+    "required": false,
+    "ai": false
+   },
+   {
+    "name": "Use_OBL",
+    "q": "Do you want to track obligations and entitlements?",
+    "fmt": "",
+    "dv": [
+     "Y",
+     "N"
+    ],
+    "help": "Contract deadlines drop out of the calendar without it.",
+    "example": "Y",
+    "required": false,
+    "ai": false
+   },
+   {
+    "name": "Use_REG",
+    "q": "Do you want to track regulatory approvals?",
+    "fmt": "",
+    "dv": [
+     "Y",
+     "N"
+    ],
+    "help": "Only the regulatory section of reports uses it.",
+    "example": "Y",
+    "required": false,
+    "ai": false
+   },
+   {
+    "name": "Use_D1",
+    "q": "Do you want the Day 1 checklist?",
+    "fmt": "",
+    "dv": [
+     "Y",
+     "N"
+    ],
+    "help": "Mostly used before and just after closing.",
+    "example": "Y",
+    "required": false,
+    "ai": false
+   },
+   {
+    "name": "Use_F100",
+    "q": "Do you want the First 100 Days plan?",
+    "fmt": "",
+    "dv": [
+     "Y",
+     "N"
+    ],
+    "help": "Isolation, security and brand tasks for the first 100 days after closing.",
+    "example": "Y",
+    "required": false,
+    "ai": false
+   },
+   {
+    "name": "Use_DR",
+    "q": "Do you want to track data requests?",
+    "fmt": "",
+    "dv": [
+     "Y",
+     "N"
+    ],
+    "help": "Nothing else depends on it.",
+    "example": "Y",
+    "required": false,
+    "ai": false
+   },
+   {
+    "name": "Use_WO",
+    "q": "Do you want to track work orders?",
+    "fmt": "",
+    "dv": [
+     "Y",
+     "N"
+    ],
+    "help": "Nothing else depends on it.",
+    "example": "Y",
+    "required": false,
+    "ai": false
+   },
+   {
+    "name": "Use_PT",
+    "q": "Do you want to track pass-through expenses (vendor licences and other costs passed on at cost)?",
+    "fmt": "",
+    "dv": [
+     "Y",
+     "N"
+    ],
+    "help": "Finance, the packs and the executive summary add them to the TSA fees.",
+    "example": "Y",
+    "required": false,
     "ai": false
    }
   ]

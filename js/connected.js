@@ -2,10 +2,11 @@
 //  - publishes a snapshot of the Hub to the programme's SharePoint site ("TransitionSuite published"), which the leads' Teams tab
 //    and web page read after they sign in;
 //  - takes in what leads send from there ("TransitionSuite submissions"): workstream reports go into the workstream's paste area
-//    on Workstream Reports (as Import reports does), change requests into TSA Changes as New (as the panel's own form does).
+//    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock } from './wrimport.js?v=0.13.0.20261127225700';
+import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.13.1.20261204200242';
+import { isoToSerial } from './util.js?v=0.13.1.20261204200242';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -61,14 +62,77 @@ export async function publish(store) {
   const snap = await buildSnapshot(store);
   const r = await g.publishSnapshot(snap, PUBLISHED);
   await store.src.setSetting('connected-last', { at: r.stamp || snap.published, parts: r.parts, chars: r.chars });
+  if (publishDue(store)) await store.src.setSetting('connected-due', null);
   return r;
+}
+
+// ---- Automatic publishing (Tim, 4 Dec 2026). Nothing of ours runs in the cloud, so the panel publishes by itself while it is
+// open: when the reporting date changes, after reports or requests are taken in, and on opening the Hub when the last
+// publish is more than a day old. It never opens a sign-in window: when it can't sign in silently, it leaves a
+// "publish due" note that Home and the Connected level screen show, and Publish now does the rest.
+export const isSetUp = (cfg) => !!(cfg && cfg.tenant && cfg.client && cfg.site);
+export const autoOn = (cfg) => isSetUp(cfg) && cfg.auto !== false;
+export function lastPublished(store) { const l = store.src.getSetting('connected-last'); return l && l.at ? l : null; }
+export function publishDue(store) { const d = store.src.getSetting('connected-due'); return d && d.at ? d : null; }
+/** Days since the last publish (null if never). */
+export function publishAge(store) { const l = lastPublished(store); return l ? Math.floor((Date.now() - new Date(l.at).getTime()) / 864e5) : null; }
+
+let autoBusy = null, autoAgain = null;
+/** Publish without asking, if the Connected level is set up and sign-in needs no window. Returns {published} or {skipped}. */
+export async function autoPublish(store, reason) {
+  const cfg = connectConfig(store);
+  if (!autoOn(cfg)) return { skipped: 'not set up' };
+  if (autoBusy) { autoAgain = reason; return autoBusy; }   // one at a time; one more afterwards if something changed meanwhile
+  autoBusy = (async () => {
+    try {
+      const g = await graphClient(cfg);
+      if (g.trySilent && !(await g.trySilent())) {
+        await store.src.setSetting('connected-due', { at: new Date().toISOString(), reason });
+        return { skipped: 'sign-in' };
+      }
+      const r = await publish(store);
+      if (publishDue(store)) await store.src.setSetting('connected-due', null);
+      return { published: r, reason };
+    } catch (e) {
+      await store.src.setSetting('connected-due', { at: new Date().toISOString(), reason, error: String(e.message || e) }).catch(() => {});
+      return { skipped: 'error', error: e };
+    }
+  })();
+  try { return await autoBusy; } finally {
+    autoBusy = null;
+    if (autoAgain) { const again = autoAgain; autoAgain = null; autoPublish(store, again); }
+  }
+}
+/** On opening the Hub: publish if the last publish is more than a day old (or there never was one). */
+export async function autoPublishOnOpen(store) {
+  const age = publishAge(store);
+  if (age !== null && age < 1) return { skipped: 'fresh' };
+  return autoPublish(store, 'opened the Hub');
+}
+/** Submissions waiting to be taken in, as last counted (null until counted). Counted on opening the Hub and by Check for submissions. */
+export let waiting = null, waitingCr = null;
+export async function countWaiting(store) {
+  const cfg = connectConfig(store);
+  if (!isSetUp(cfg)) return null;
+  try { const g = await graphClient(cfg); if (g.trySilent && !(await g.trySilent())) return waiting; await inbox(store); } catch (e) { /* leave as it was */ }
+  return waiting;
+}
+/** A line saying what happened, for a quiet toast. */
+export function autoLine(res) {
+  if (res && res.published) return `Published to the programme's SharePoint site (${res.reason}). Teams and the web page show it now.`;
+  if (res && res.skipped === 'sign-in') return 'Not published to SharePoint: sign-in is needed. Use Publish now on Reports › Connected level.';
+  if (res && res.skipped === 'error') return 'Not published to SharePoint: ' + (res.error && res.error.message || res.error);
+  return '';
 }
 
 /** Submissions not yet taken in, newest first: [{id, title, by, on, kind, body, error}]. */
 export async function inbox(store) {
   const g = await graphClient(connectConfig(store));
   const items = await g.listItems(SUBMISSIONS, '', 'Title,Payload,Status');
-  return items.filter((f) => !/^Taken in|^Declined/.test(String(f.Status || ''))).map((f) => {
+  const open = items.filter((f) => !/^Taken in|^Declined/.test(String(f.Status || '')));
+  waiting = open.length;
+  waitingCr = open.filter((f) => { try { return JSON.parse(f.Payload || '').kind === 'cr'; } catch (e) { return false; } }).length;
+  return open.map((f) => {
     let body = null, error = '';
     try { body = JSON.parse(f.Payload || ''); } catch (e) { error = 'the submission could not be read'; }
     return { id: f._id, title: f.Title, by: (body && body.by) || f._by || '', on: (body && body.at) || f._on || '', kind: body && body.kind, body, error };
@@ -79,21 +143,29 @@ export async function inbox(store) {
 export async function takeIn(store, sub) {
   if (sub.error || !sub.body) throw new Error(sub.error || 'empty submission');
   let line;
+  let added = null;
   if (sub.kind === 'report') {
-    await writeBlock(store, sub.body.code, sub.body.block);
-    line = `${sub.body.code} report`;
+    const om = otherMonth(store, Number(sub.body.month) || Number((sub.body.block || [[]])[0][2]) || 0);
+    if (om) throw new Error(`the ${sub.body.code} report is for ${om}, not the reporting month. Change the reporting month first, then import it`);
+    added = (await writeBlock(store, sub.body.code, sub.body.block)).added;
+    const al = addedLine(added);
+    line = `${sub.body.code} report${al ? ' (' + al + ')' : ''}`;
   } else if (sub.kind === 'cr') {
     await store.need(['tblChange']);
     const rec = Object.assign({}, sub.body.record, { Status: 'New' });
+    // the date it was sent in (the lead's page works out "today" from the published snapshot, which can be days old)
+    if (sub.on && /^\d{4}-\d{2}-\d{2}/.test(String(sub.on))) rec['Raised on'] = isoToSerial(String(sub.on).slice(0, 10));
     if (store.t.tblChange.idx['Received through'] != null) rec['Received through'] = 'Teams or web page';
     const key = (r) => [r['Requested by'], r['What should change'], r['Raised on']].map((x) => String(x || '').trim().toLowerCase()).join('|');
     const dup = store.records('tblChange').some((r) => key({ 'Requested by': r.get('Requested by'), 'What should change': r.get('What should change'), 'Raised on': r.get('Raised on') }) === key(rec));
     if (!dup) await store.add('tblChange', Object.fromEntries(Object.entries(rec).filter(([k]) => store.t.tblChange.idx[k] != null && !(store.t.tblChange.cols[k] && store.t.tblChange.cols[k].t === 'C'))));
-    line = dup ? 'a change request already in TSA Changes' : `change request from ${sub.by || 'a lead'}`;
+    line = dup ? 'a change request already in Change Requests' : `change request from ${sub.by || 'a lead'}`;
   } else throw new Error('a kind of submission this version does not know');
   const g = await graphClient(connectConfig(store));
   await g.listUpdate(SUBMISSIONS, sub.id, { Status: 'Taken in ' + new Date().toISOString().slice(0, 10) });
-  return line;
+  if (waiting) waiting--;
+  if (sub.kind === 'cr' && waitingCr) waitingCr--;
+  return { line, added };
 }
 
 export async function decline(store, sub) {

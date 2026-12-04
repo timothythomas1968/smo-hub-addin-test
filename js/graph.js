@@ -128,7 +128,9 @@
       get scopes() { try { const b = tok.access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); const j = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4))); return String(j.scp || (j.roles || []).join(' ')); } catch (e) { return ''; } },
       get host() { return host; }, get method() { return state.method; }, get silentError() { return state.silentError; },
       async start() { host = await detectHost(); return host; },
-      signIn, call, siteId, listId, listItems, listAdd, listUpdate, listDelete,
+      signIn, call, siteId,
+      /** Signed in, or able to sign in without a window (for automatic publishing, which must never pop one up). */
+      async trySilent() { if (tok && Date.now() < tok.until) return true; return silent(); }, listId, listItems, listAdd, listUpdate, listDelete,
       async json(path) { const sid = await siteId(); const t = await call(`/sites/${sid}/drive/root:/${inFolder(path)}:/content`); return typeof t === 'string' ? JSON.parse(t) : t; },
       async put(path, obj) { const sid = await siteId(); return call(`/sites/${sid}/drive/root:/${inFolder(path)}:/content`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj, null, 2) }); },
       /** The Hub publishes a snapshot as numbered parts of one JSON text. */

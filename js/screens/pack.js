@@ -1,14 +1,14 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile } from '../util.js?v=0.13.0.20261127225700';
-import { packDeck } from '../packdeck.js?v=0.13.0.20261127225700';
-import { financeData } from '../findata.js?v=0.13.0.20261127225700';
-import { countTests, serviceCounts, COUNT_RULES } from '../counts.js?v=0.13.0.20261127225700';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile } from '../util.js?v=0.13.1.20261204200242';
+import { packDeck } from '../packdeck.js?v=0.13.1.20261204200242';
+import { financeData } from '../findata.js?v=0.13.1.20261204200242';
+import { countTests, serviceCounts, COUNT_RULES } from '../counts.js?v=0.13.1.20261204200242';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
   ['status', 'Workstream status', ''], ['exits', 'Closing in the next 90 days', ''], ['raid', 'Top risks and issues', ''], ['decisions', 'Decisions needed', ''],
-  ['changes', 'TSA changes and extensions', ''], ['data', 'Data requests', ''], ['sla', 'Service levels', ''],
+  ['changes', 'Change requests and extensions', ''], ['data', 'Data requests', ''], ['sla', 'Service levels', ''],
   ['obl', 'Obligations due', ''], ['consents', 'Vendor consents', 'internal'],
   ['reg', 'Regulatory approvals', 'internal'], ['costs', 'TSA fees', 'internal'], ['d1', 'Day 1 and first 100 days', 'auto']
 ];
@@ -183,7 +183,7 @@ function buildPack(store, f, on, commentary, go) {
     const mine = forumNames.has(f.name) ? open.filter((r) => r.get('Approval forum') === f.name) : open;   // this forum's own requests, when it has any
     const approved = all.filter((r) => r.get('Status') === 'Approved');
     const crRow = (r) => [drill(r.get('CR ID'), 'changes', { id: r.get('CR ID') }), [r.get('Title'), r.get('Impact summary') ? h('div.small.muted', r.get('Impact summary')) : null], fmtMoney(r.get('Fee impact (calculated, reporting currency)'), sym) || '–', fmtDate(r.get('Decision due')), r.get('Status')];
-    parts.push(cap('TSA changes and extensions', forumNames.has(f.name) ? `TSA Changes: outstanding for ${f.name}` : 'TSA Changes, open requests'));
+    parts.push(cap('Change requests and extensions', forumNames.has(f.name) ? `Change Requests: outstanding for ${f.name}` : 'Change Requests, open requests'));
     parts.push(table(['CR', 'Change', 'Fee impact ', 'Decision due', 'Status'], mine.map(crRow), 'No change requests waiting for a decision.'));
     if (approved.length) { parts.push(h('div.small', { style: { margin: '10px 0 4px', fontWeight: 700 } }, 'Approved, not yet implemented')); note('Approved, not yet implemented'); parts.push(table(['CR', 'Change', 'Fee impact ', 'Decision due', 'Status'], approved.map(crRow), '')); }
   }

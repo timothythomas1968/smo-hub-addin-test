@@ -6,8 +6,8 @@
 //   Rules            the exit plan change rules: the impact preview, then a logged forecast change or a change request
 //   CR               a Pending change request; the date moves only when the request is approved
 // Keep RULES in step with DATE_RULES in workbook/builder/lib3.py (the defaults, for workbooks that predate the table).
-import { h, toast, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.13.0.20261127225700';
-import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.13.0.20261127225700';
+import { h, toast, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.13.1.20261204200242';
+import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.13.1.20261204200242';
 
 export const RULES = {   // key: [calendar item, where the date comes from, default rule, note]
   deal: ['Closing and long-stop dates', 'Deal set-up (Start Here)', 'Fixed', 'A deal amendment, outside the Hub.'],
@@ -170,7 +170,7 @@ function openDateCR(ctx, ev, date, why) {
         Status: 'Pending'
       });
       back.remove();
-      toast('Change request raised. The date moves when it is approved (TSA changes › Record decision).');
+      toast('Change request raised. The date moves when it is approved (Change requests › Record decision).');
       ctx.rerender();
     } catch (x) { go.disabled = false; toast('Could not raise it: ' + (x.message || x), true); }
   });
@@ -178,7 +178,7 @@ function openDateCR(ctx, ev, date, why) {
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('p', { style: { margin: 0 } }, `${ev.short || ev.title}: from ${fmtDate(ev.d)} to ${fmtDate(date)}.`),
       h('div.banner.warn', { style: { margin: 0 } }, ed(why || `${RULES[ev.key] ? RULES[ev.key][0] : 'This date'}: ${RULES[ev.key] && RULES[ev.key][3] ? RULES[ev.key][3] + ' ' : ''}A change request is needed.`)),
-      h('p.small.muted', { style: { margin: 0 } }, 'It goes into TSA Changes as Pending and on the change forum\'s agenda. The date stays as it is until the request is approved.'),
+      h('p.small.muted', { style: { margin: 0 } }, 'It goes into Change Requests as Pending and on the change forum\'s agenda. The date stays as it is until the request is approved.'),
       h('div.field', h('label.field-label', 'Reason'), reason)),
     [h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Cancel'), go]);
 }

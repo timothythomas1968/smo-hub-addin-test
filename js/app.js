@@ -1,32 +1,33 @@
 // TransitionSuite add-in shell (repository and code names keep the old smo-hub names): header, navigation, routing.
-import { h, toast, fmtDate, setEdition, ed, realToday, installSelectFix } from './util.js?v=0.13.0.20261127225700';
-import { ExcelSource, PreviewSource, Store } from './data.js?v=0.13.0.20261127225700';
-import { openRDDialog } from './rd.js?v=0.13.0.20261127225700';
-import home from './screens/home.js?v=0.13.0.20261127225700';
-import register from './screens/register.js?v=0.13.0.20261127225700';
-import raid from './screens/raid.js?v=0.13.0.20261127225700';
-import dates from './screens/dates.js?v=0.13.0.20261127225700';
-import interview from './screens/interview.js?v=0.13.0.20261127225700';
-import report from './screens/report.js?v=0.13.0.20261127225700';
-import invoice from './screens/invoice.js?v=0.13.0.20261127225700';
-import pack from './screens/pack.js?v=0.13.0.20261127225700';
-import plan from './screens/plan.js?v=0.13.0.20261127225700';
-import setup from './screens/setup.js?v=0.13.0.20261127225700';
-import contents from './screens/contents.js?v=0.13.0.20261127225700';
-import { tidyTabs } from './tabs.js?v=0.13.0.20261127225700';
-import { inWindow, canOpenWindow, openFullWindow, windowOpen, notifyWindow, closeFullWindow, RelaySource } from './window.js?v=0.13.0.20261127225700';
-import { day1, f100 } from './screens/checklist.js?v=0.13.0.20261127225700';
-import consolidated from './screens/consolidated.js?v=0.13.0.20261127225700';
-import finance from './screens/finance.js?v=0.13.0.20261127225700';
-import execSummary from './screens/exec.js?v=0.13.0.20261127225700';
-import people from './screens/people.js?v=0.13.0.20261127225700';
-import request from './screens/request.js?v=0.13.0.20261127225700';
-import changelog from './screens/changelog.js?v=0.13.0.20261127225700';
-import connect from './screens/connect.js?v=0.13.0.20261127225700';
-import dq from './screens/dq.js?v=0.13.0.20261127225700';
-import { changes, invoices, obligations, thirdparties, datareq, workorders, passthrough, baselines } from './screens/registers.js?v=0.13.0.20261127225700';
+import { h, toast, fmtDate, setEdition, ed, realToday, installSelectFix } from './util.js?v=0.13.1.20261204200242';
+import { ExcelSource, PreviewSource, Store } from './data.js?v=0.13.1.20261204200242';
+import { openRDDialog } from './rd.js?v=0.13.1.20261204200242';
+import home from './screens/home.js?v=0.13.1.20261204200242';
+import register from './screens/register.js?v=0.13.1.20261204200242';
+import raid from './screens/raid.js?v=0.13.1.20261204200242';
+import dates from './screens/dates.js?v=0.13.1.20261204200242';
+import interview from './screens/interview.js?v=0.13.1.20261204200242';
+import report from './screens/report.js?v=0.13.1.20261204200242';
+import invoice from './screens/invoice.js?v=0.13.1.20261204200242';
+import pack from './screens/pack.js?v=0.13.1.20261204200242';
+import plan from './screens/plan.js?v=0.13.1.20261204200242';
+import setup from './screens/setup.js?v=0.13.1.20261204200242';
+import contents from './screens/contents.js?v=0.13.1.20261204200242';
+import { tidyTabs, showTabsWhenPanelCloses } from './tabs.js?v=0.13.1.20261204200242';
+import { openHelp } from './help.js?v=0.13.1.20261204200242';
+import { inWindow, canOpenWindow, openFullWindow, windowOpen, notifyWindow, closeFullWindow, RelaySource } from './window.js?v=0.13.1.20261204200242';
+import { day1, f100 } from './screens/checklist.js?v=0.13.1.20261204200242';
+import consolidated from './screens/consolidated.js?v=0.13.1.20261204200242';
+import finance from './screens/finance.js?v=0.13.1.20261204200242';
+import execSummary from './screens/exec.js?v=0.13.1.20261204200242';
+import people from './screens/people.js?v=0.13.1.20261204200242';
+import request from './screens/request.js?v=0.13.1.20261204200242';
+import changelog from './screens/changelog.js?v=0.13.1.20261204200242';
+import connect from './screens/connect.js?v=0.13.1.20261204200242';
+import dq from './screens/dq.js?v=0.13.1.20261204200242';
+import { changes, invoices, obligations, thirdparties, datareq, workorders, passthrough, baselines } from './screens/registers.js?v=0.13.1.20261204200242';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.13.1';
 
 // The menu (0.10 item 2): the monthly routine, then the registers grouped together, then the plans.
 const NAV = [
@@ -41,7 +42,7 @@ const NAV = [
     ['exec', 'Executive summary', execSummary], ['finance', 'Finance', finance], ['dq', 'Data quality', dq], ['connect', 'Connected level', connect]] },
   { group: 'Registers', items: [
     ['register', 'TSA register', register], ['people', 'People', people],
-    ['changes', 'TSA changes', changes], ['invoices', 'Invoices log', invoices],
+    ['changes', 'Change requests', changes], ['invoices', 'Invoices log', invoices],
     ['raid', 'RAID and actions', raid], ['obligations', 'Obligations', obligations],
     ['thirdparties', 'Third parties', thirdparties], ['datareq', 'Data requests', datareq],
     ['workorders', 'Work orders', workorders], ['passthrough', 'Pass-through', passthrough], ['baselines', 'Baselines', baselines], ['changelog', 'Change log', changelog]] },
@@ -120,6 +121,7 @@ function shell() {
         preview ? h('span.pill-top.pill-preview', 'BROWSER PREVIEW') : null,
         inWindow ? h('span.pill-top.pill-preview', { id: 'win-timing', title: 'How long the last screen took to read from the workbook through the panel (full window trial).' }, 'FULL WINDOW (TRIAL)') : null,
         inWindow ? h('button.top-date', { type: 'button', onclick: () => s.src.close() }, 'Back to the panel') : null,
+        h('button.top-date', { type: 'button', id: 'help-btn', title: 'Search for how to do something, and where it is in the Hub', onclick: () => openHelp({ go, store: state.store, screen: state.screen, inExcel: state.inExcel }) }, '? Help'),
         state.inExcel && canOpenWindow() ? h('button.top-date', { type: 'button', title: 'Open TransitionSuite in a large window. Keep this panel open: the window works through it.', onclick: fullWindow }, '⤢ Full window') : null)),
     inWindow ? null : widthHint(),
     h('div.body', nav, h('div.scrim', { onclick: closeNav }), h('main.main', { id: 'main' })));
@@ -130,6 +132,7 @@ function shell() {
 // The panel's own writes are ignored (they re-read already), and a half-filled form is never wiped.
 let watchTimer = null;
 function watchWorkbook() {
+  document.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('#main')) state.mainTyped = true; }, true);
   try {
     Excel.run(async (ctx) => {
       ctx.workbook.worksheets.onChanged.add(async () => {
@@ -149,7 +152,9 @@ function watchWorkbook() {
 async function onWorkbookChanged() {
   if (Date.now() - (state.store.lastWrite || 0) < 3000) return;   // our own save (in the full window the panel tells us about it too)
   // Screens with their own sheet forms keep what is being typed: they only get a reminder.
-  const ownForms = ['report', 'interview', 'invoice', 'setup'].includes(state.screen);
+  // Our invoice re-reads unless one of its boxes has been typed in (Tim, test 75: a charge taxed on the sheet didn't show).
+  const typed = !!state.mainTyped;
+  const ownForms = ['report', 'interview', 'setup'].includes(state.screen) || (state.screen === 'invoice' && typed);
   const editing = ownForms || document.querySelector('.field.dirty, .modal-back');
   if (editing) { toast('The workbook has changed. When you have saved your edits, choose Refresh from the workbook to see the changes.'); return; }
   try { await state.store.refresh(); await render(); } catch (e) { /* the next change or Refresh will try again */ }
@@ -192,6 +197,7 @@ function updateTop() {
 }
 
 async function render() {
+  state.mainTyped = false;
   const sc = SCREENS[state.screen];
   updateTop();
   document.querySelectorAll('.nav-item').forEach((b) => (b.dataset.k === sc.k ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
@@ -225,7 +231,9 @@ function showTiming(label) {
 }
 
 // The panel opens the full window and steps aside: it shows a note, and relays the window's reads and writes until it closes.
+const ALREADY_OPEN = 'The full window is already open. It may be hidden behind Excel: look for it on the taskbar (Windows) or in the Window menu (Mac). To start it again, close it first.';
 function fullWindow() {
+  if (windowOpen()) { toast(ALREADY_OPEN, true); return; }   // Tim, 2 Dec: Office's own message didn't say what was wrong
   openFullWindow(state.store.src, {
     onOpen: () => {
       document.getElementById('main').replaceChildren(h('div.page',
@@ -234,7 +242,9 @@ function fullWindow() {
         h('button.btn', { type: 'button', onclick: () => { closeFullWindow(); backFromWindow(); } }, 'Close the full window')));
     },
     onClosed: backFromWindow,
-    onError: (e) => toast('The full window could not open: ' + ((e && e.message) || e), true)
+    onError: (e) => toast(e && e.code === 12007
+      ? 'Another TransitionSuite window is already open (the full window, or a sign-in window). It may be hidden behind Excel: close it, then try again.'
+      : 'The full window could not open: ' + ((e && e.message) || e), true)
   });
 }
 async function backFromWindow() { try { await state.store.refresh(); shell(); await render(); } catch (e) { /* Refresh still works */ } }
@@ -249,7 +259,7 @@ function loading(msg) { return h('div.loading', h('div.spinner'), msg); }
 async function start(inExcel) {
   document.body.replaceChildren(loading('Opening TransitionSuite…'));
   try {
-    const schema = await (await fetch('data/schema.json?v=0.13.0.20261127225700')).json();
+    const schema = await (await fetch('data/schema.json?v=0.13.1.20261204200242')).json();
     let src;
     if (inWindow) { src = new RelaySource(); await src.connect(); }
     else if (inExcel) src = new ExcelSource();
@@ -274,7 +284,20 @@ async function start(inExcel) {
     state.store = store;
     if (!inExcel) window.__store = store;   // the browser preview only: lets the tests look inside the demo snapshot
     state.inExcel = inExcel && !inWindow;
-    if (state.inExcel) { watchWorkbook(); tidyTabs(store).catch((e) => console.warn('tidy tabs', e)); }
+    if (state.inExcel) {
+      watchWorkbook(); tidyTabs(store).catch((e) => console.warn('tidy tabs', e));
+      if (!inWindow()) {
+        showTabsWhenPanelCloses(store);
+        // Connected level: publish if the last publish is more than a day old, and count what leads have sent (Tim, 4 Dec 2026)
+        import('./connected.js').then(async (C) => {
+          if (!C.autoOn(C.connectConfig(store))) return;
+          const r = await C.autoPublishOnOpen(store);
+          if (r.published || r.skipped === 'sign-in') toast(C.autoLine(r), r.skipped === 'sign-in');
+          await C.countWaiting(store);
+          if (state.screen === 'home') render();
+        }).catch((e) => console.warn('automatic publish', e));
+      }
+    }
     if (inWindow) src.onEvent = (msg) => { if (msg.t === 'changed') onWorkbookChanged(); };
     installSelectFix(new URLSearchParams(location.search).get('pick') === '1');   // Windows Excel; ?pick=1 tries it in a browser
     try { const k = localStorage.getItem('smohub.screen'); if (SCREENS[k]) state.screen = k; } catch (e) { /* ignore */ }

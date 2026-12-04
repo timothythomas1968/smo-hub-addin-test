@@ -1,11 +1,12 @@
 // Set-up wizard: the Start Here questions, the people in each role, the services marked in the Library,
 // and the letterhead, in five steps. Every answer is written straight to the workbook cell the sheets use.
-import { h, fmtDate, toast, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf } from '../util.js?v=0.13.0.20261127225700';
-import { buildForm, personLabel } from '../form.js?v=0.13.0.20261127225700';
+import { h, fmtDate, toast, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf } from '../util.js?v=0.13.1.20261204200242';
+import { buildForm, personLabel } from '../form.js?v=0.13.1.20261204200242';
 
 const STEPS = [
   ['deal', 'The deal', ['About the programme', 'Key dates', 'Money']],
   ['terms', 'Contract terms', ["The TSA's terms", 'Extension fee mark-ups', 'Invoices and payment', 'Readiness and service levels']],
+  ['parts', 'Which parts you use', ['Which parts you use']],
   ['workstreams', 'Workstreams', null], ['people', 'People', null], ['services', 'Services', null], ['review', 'Letterhead and review', null]
 ];
 const ui = { step: 0, qs: null, vals: null, edits: {}, libQ: '', libWs: '', libOnly: false, peopleEdit: null };
@@ -58,7 +59,8 @@ function build(ctx) {
   const marked = lib.filter((r) => r.get(USE)).length;
   const reqMissing = ui.qs.flatMap((g) => g.qs).filter((q) => q.required && relevant(q) && blank(V[q.name]));
 
-  const counts = [`${answered(stepQs(0))} of ${stepQs(0).length}`, `${answered(stepQs(1))} of ${stepQs(1).length}`, `${wsActive} in use`, `${people.length} people`, `${marked} marked`, reqMissing.length ? `${reqMissing.length} to do` : 'ready'];
+  const nParts = stepQs(2).filter((q) => String(V[q.name] ?? 'Y').toUpperCase() !== 'N').length;
+  const counts = [`${answered(stepQs(0))} of ${stepQs(0).length}`, `${answered(stepQs(1))} of ${stepQs(1).length}`, `${nParts} of ${stepQs(2).length} in use`, `${wsActive} in use`, `${people.length} people`, `${marked} marked`, reqMissing.length ? `${reqMissing.length} to do` : 'ready'];
   const totalQ = stepQs(0).length + stepQs(1).length, doneQ = answered(stepQs(0)) + answered(stepQs(1));
   const pct = Math.round((doneQ + (marked ? 1 : 0) + (unnamed ? 0 : 1)) / (totalQ + 2) * 100);
   const go = (i) => { ui.step = i; ui.edits = {}; ctx.rerender(); window.scrollTo(0, 0); };
@@ -75,14 +77,14 @@ function build(ctx) {
 
   let body;
   const k = STEPS[ui.step][0];
-  if (k === 'deal' || k === 'terms') body = questionsStep(ctx, STEPS[ui.step][2], groups, relevant);
+  if (k === 'deal' || k === 'terms' || k === 'parts') body = questionsStep(ctx, STEPS[ui.step][2], groups, relevant);
   else if (k === 'workstreams') body = workstreamsStep(ctx);
   else if (k === 'people') body = peopleStep(ctx);
   else if (k === 'services') body = servicesStep(ctx, lib, USE);
   else body = reviewStep(ctx, reqMissing, unnamed, marked, go);
 
   return h('div',
-    h('div.page-head', h('div', h('h1', 'Set-up wizard'), h('p.lede', 'Everything the Hub needs to know, in six steps. Your answers fill in the Start Here sheet. You don\'t need to fill it in as well. People and services go into People and Library, and you can stop and come back at any time.')),
+    h('div.page-head', h('div', h('h1', 'Set-up wizard'), h('p.lede', 'Everything the Hub needs to know, in seven steps. Your answers fill in the Start Here sheet. You don\'t need to fill it in as well. People and services go into People and Library, and you can stop and come back at any time.')),
       h('button.btn', { type: 'button', onclick: () => store.showRange('Start Here', 'B1').catch((e) => toast(e.message, true)) }, 'Start Here sheet')),
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px', marginTop: '18px' } }, progress, body,
       h('div', { style: { display: 'flex', gap: '8px' } },
@@ -108,7 +110,7 @@ async function saveEdits(ctx) {
           'Impact summary': `${CONTRACT_TERMS[k]} changes from ${ui.vals[k]} to ${v}. Every service's notice deadline moves with it. The answer changes when this request is approved.` });
         delete ui.edits[k];
       }
-      toast(`${plural(terms.length, 'notice period')} is a contract term: a change request is raised, and the answer changes when it is approved (TSA changes › Record decision).`);
+      toast(`${plural(terms.length, 'notice period')} is a contract term: a change request is raised, and the answer changes when it is approved (Change requests › Record decision).`);
     } catch (e) { toast('Could not raise the change request: ' + (e.message || e), true); return false; }
     pairs = pairs.filter(([k]) => !terms.some(([t]) => t === k));
     if (!pairs.length) return true;

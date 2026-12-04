@@ -6,8 +6,8 @@ export const ROWS = 28, COLS = 8;
 export const TEXTS = [['Sum', 'Summary for governance forums'], ['Ach', 'Achievements this month'], ['Next', 'Next month'],
   ['PTG', 'Path to green (if amber or red)'], ['Help', 'Help needed or escalations']];
 export const TABLES = {
-  risk: { first: 9, n: 6, fields: ['Title', 'Desc', 'TSA', 'L', 'I', 'Owner', 'Resp', 'Status'] },
-  iss: { first: 17, n: 6, fields: ['Title', 'Desc', 'TSA', 'Pri', 'Due', 'Owner', 'XP', 'Status'] },
+  risk: { first: 9, n: 5, fields: ['Title', 'Desc', 'TSA', 'L', 'I', 'Owner', 'Resp', 'Status'] },
+  iss: { first: 17, n: 5, fields: ['Title', 'Desc', 'TSA', 'Pri', 'Due', 'Owner', 'XP', 'Status'] },
   dec: { first: 25, n: 3, fields: ['Title', 'Desc', 'TSA', 'Due', 'Forum', 'Owner', 'Dec', 'Status'] }
 };
 

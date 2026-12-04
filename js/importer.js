@@ -3,8 +3,8 @@
 //   3. checks before writing, with matching of workstreams and people;  4. how to write (replace, add, update);
 //   5. a summary of what will be written, then write it and show the result.
 // The file is read in the browser (xlsxread.js) and never leaves the computer.
-import { h, toast, fmtDate, ed, isUS, plural } from './util.js?v=0.13.0.20261127225700';
-import { readFile } from './xlsxread.js?v=0.13.0.20261127225700';
+import { h, toast, fmtDate, ed, isUS, plural } from './util.js?v=0.13.1.20261204200242';
+import { readFile } from './xlsxread.js?v=0.13.1.20261204200242';
 
 const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11 };
 const serial = (y, m, d) => { const t = Date.UTC(y, m, d); const x = new Date(t); return x.getUTCMonth() === m && x.getUTCDate() === d ? Math.round(t / 864e5) + 25569 : null; };
@@ -19,7 +19,9 @@ export function parseDate(v, us = isUS()) {
   if (m) return serial(+m[1], +m[2] - 1, +m[3]);
   m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/.exec(s);
   if (m) { const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; const [d, mo] = us ? [+m[2], +m[1]] : [+m[1], +m[2]]; return serial(y, mo - 1, d); }
-  m = /^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})$/.exec(s);
+  // 2-Dec-27 or 2 Dec 2027 (a date typed as text; Tim's schedule, test 49)
+  m = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+(\d{2}|\d{4})$/.exec(s);
+  if (m && MON[m[2].slice(0, 3).toLowerCase()] != null) return serial(+m[3] < 100 ? 2000 + +m[3] : +m[3], MON[m[2].slice(0, 3).toLowerCase()], +m[1]);
   if (m && MON[m[2].slice(0, 3).toLowerCase()] != null) return serial(+m[3], MON[m[2].slice(0, 3).toLowerCase()], +m[1]);
   m = /^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/.exec(s);
   if (m && MON[m[1].slice(0, 3).toLowerCase()] != null) return serial(+m[3], MON[m[1].slice(0, 3).toLowerCase()], +m[2]);
@@ -84,7 +86,12 @@ export function importWizard(ctx, cfg) {
       h('div.imp-steps', steps.map((s, i) => h('span', { class: i + 1 === st.step ? 'on' : i + 1 < st.step ? 'done' : null }, `${i + 1}. ${s}`))));
     let body;
     if (st.step === 1) {
-      const inp = h('input', { type: 'file', accept: '.xlsx,.csv,.txt', 'aria-label': 'Pick the file' });
+      // The screen is redrawn after reading, which makes a new (empty) file input: so the
+      // native input stays hidden and its name is shown beside our own button (Tim, test 48).
+      const inp = h('input', { type: 'file', accept: '.xlsx,.csv,.txt', 'aria-label': 'Pick the file', style: { display: 'none' } });
+      const chooser = h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' } },
+        h('button.btn', { type: 'button', onclick: () => inp.click() }, st.file ? 'Choose another file' : 'Choose a file'),
+        h('span.small', { class: st.file ? null : 'muted' }, st.file ? st.file.name : 'No file chosen yet'), inp);
       inp.addEventListener('change', async () => {
         const f = inp.files[0]; if (!f) return;
         try { st.file = f; st.book = await readFile(f); st.sheet = st.book.sheets[0]; await loadSheet(); render(); }
@@ -94,7 +101,7 @@ export function importWizard(ctx, cfg) {
         st.book.sheets.map((s) => h('option', { value: s, selected: s === st.sheet || null }, s))) : null;
       body = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
         h('p.small', { style: { margin: 0 } }, cfg.intro),
-        h('div.field', h('label.field-label', 'Your file (.xlsx or .csv)'), inp),
+        h('div.field', h('label.field-label', 'Your file (.xlsx or .csv)'), chooser),
         pick ? h('div.field', h('label.field-label', 'Sheet'), pick) : null,
         st.rows.length ? h('p.small.muted', { style: { margin: 0 } }, `${st.file.name}: ${plural(data().length, 'row')} under the headings in row ${st.head + 1}.`) : null,
         h('div.small', { style: { display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' } },

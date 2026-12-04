@@ -177,11 +177,58 @@ export function dateBox(serial, attrs = {}) {
     txt.classList.remove('bad'); txt.title = ''; cur = v;
   });
   txt.addEventListener('blur', () => { if (parseDate(txt.value) !== null) show(); });
-  btn.addEventListener('click', () => { pick.value = serialToIso(cur); try { pick.showPicker(); } catch (e) { pick.focus(); pick.click(); } });
-  pick.addEventListener('change', () => { cur = isoToSerial(pick.value); show(); txt.dispatchEvent(new Event('input', { bubbles: true })); txt.dispatchEvent(new Event('change', { bubbles: true })); });
+  // The browser's own calendar can't open inside another site's frame (a Teams tab: Tim, 4 Dec 2026), so there, or wherever
+  // it refuses, the page draws its own.
+  const setIso = (iso) => { cur = isoToSerial(iso); show(); txt.dispatchEvent(new Event('input', { bubbles: true })); txt.dispatchEvent(new Event('change', { bubbles: true })); };
+  btn.addEventListener('click', () => {
+    pick.value = serialToIso(cur);
+    if (inForeignFrame() || !pick.showPicker) { miniCalendar(btn, serialToIso(cur), setIso); return; }
+    try { pick.showPicker(); } catch (e) { miniCalendar(btn, serialToIso(cur), setIso); }
+  });
+  pick.addEventListener('change', () => setIso(pick.value));
   Object.defineProperty(box, 'value', { get: () => serialToIso(cur), set: (v) => { cur = isoToSerial(v); show(); } });
   box.focus = () => txt.focus();
   return box;
+}
+
+/** True inside a frame from another site (a Teams tab, Excel on the web), where the browser's own pickers may not open. */
+export function inForeignFrame() { try { if (window.self === window.top) return false; void window.top.location.href; return false; } catch (e) { return true; } }
+
+/** A small calendar under `anchor`; calls done(iso) with the day picked. */
+export function miniCalendar(anchor, iso, done) {
+  document.querySelector('.mini-cal')?.remove();
+  const today = new Date(), start = /^\d{4}-\d\d-\d\d$/.test(iso || '') ? new Date(iso + 'T00:00:00Z') : new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  let y = start.getUTCFullYear(), m = start.getUTCMonth();
+  const first = US ? 0 : 1;   // weeks start on Sunday in the US edition, Monday in the UK
+  const days = US ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+  const pad = (n) => String(n).padStart(2, '0');
+  const cal = h('div.mini-cal', { role: 'dialog', 'aria-label': 'Pick a date' });
+  const close = () => { cal.remove(); document.removeEventListener('mousedown', away, true); document.removeEventListener('keydown', esc, true); };
+  const away = (e) => { if (!cal.contains(e.target) && e.target !== anchor) close(); };
+  const esc = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); anchor.focus(); } };
+  const draw = () => {
+    const lead = (new Date(Date.UTC(y, m, 1)).getUTCDay() - first + 7) % 7, n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push(h('span'));
+    for (let d = 1; d <= n; d++) {
+      const key = `${y}-${pad(m + 1)}-${pad(d)}`;
+      cells.push(h('button', { type: 'button', class: key === iso ? 'on' : null, onclick: () => { close(); done(key); } }, String(d)));
+    }
+    cal.replaceChildren(
+      h('div.mini-cal-head',
+        h('button', { type: 'button', 'aria-label': 'Previous month', onclick: () => { m--; if (m < 0) { m = 11; y--; } draw(); } }, '‹'),
+        h('b', `${MONTHS[m]} ${y}`),
+        h('button', { type: 'button', 'aria-label': 'Next month', onclick: () => { m++; if (m > 11) { m = 0; y++; } draw(); } }, '›')),
+      h('div.mini-cal-grid', days.map((d) => h('span.dow', d)), cells));
+  };
+  draw();
+  document.body.appendChild(cal);
+  const r = anchor.getBoundingClientRect(), w = 238;
+  cal.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+  const below = r.bottom + 4, hgt = cal.offsetHeight || 250;
+  cal.style.top = (below + hgt > window.innerHeight - 8 && r.top - hgt - 4 > 8 ? r.top - hgt - 4 : below) + 'px';
+  setTimeout(() => { document.addEventListener('mousedown', away, true); document.addEventListener('keydown', esc, true); }, 0);
+  (cal.querySelector('button.on') || cal.querySelector('.mini-cal-grid button'))?.focus();
 }
 
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
@@ -217,12 +264,22 @@ async function saveAsPage(node, title) {
   toast('Saved to your Downloads as a web page. Open it, then choose File > Print (or Save as PDF).');
 }
 
+/** A copy of the node for printing, without the parts marked .no-print (screen-only notes and footers). */
+function printCopy(node) {
+  const c = node.cloneNode(true);
+  // a comment box prints as its text (a copy doesn't carry what was typed, so it is read from the original); an empty one is left out
+  const typed = [...node.querySelectorAll('textarea')].map((t) => t.value);
+  c.querySelectorAll('textarea').forEach((t, i) => { const v = String(typed[i] || '').trim(); if (!v) { t.remove(); return; } const d = document.createElement('div'); d.className = 'print-comment'; d.textContent = v; d.style.cssText = 'margin-top:8px;font-size:12px;font-style:italic;white-space:pre-wrap'; t.replaceWith(d); });
+  c.querySelectorAll('.no-print').forEach((e) => e.remove());
+  return c;
+}
+
 export function printNode(node, title) {
-  if (printNeedsFile()) { saveAsPage(node, title); return; }
+  if (printNeedsFile()) { saveAsPage(printCopy(node), title); return; }
   document.getElementById('print-root')?.remove();
   const root = document.createElement('div');
   root.id = 'print-root';
-  root.appendChild(node.cloneNode(true));
+  root.appendChild(printCopy(node));
   document.body.appendChild(root);
   document.body.classList.add('printing');
   const done = () => { document.body.classList.remove('printing'); root.remove(); window.removeEventListener('afterprint', done); };
@@ -282,4 +339,11 @@ export function saveBlob(blob, filename) {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     return true;
   } catch (e) { toast('Download is not available here', true); return false; }
+}
+
+/** Open an email (mailto:) without the panel leaving its page. A mailto link with target _blank asks the Windows panel for a
+ *  new window, which can take the panel's page with it, so an open pop-up is lost (Tim, test 36). Going to a mailto address
+ *  in the same window hands it to the mail program and leaves the page where it is. */
+export function openMail(url) {
+  try { window.location.href = url; } catch (e) { window.open(url, '_blank'); }
 }

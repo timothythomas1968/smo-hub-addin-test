@@ -1,10 +1,26 @@
 // The change request form (P1, Tim 20 Nov 2026): any stakeholder can ask the programme office for a change, at every level.
 // One model for every way in: the panel's Request a change screen, the standalone form file (crimport.js), and later the
-// Teams tab and web page (P8). A request is a plain object; requestRecord() turns it into a TSA Changes row with status New.
+// Teams tab and web page (P8). A request is a plain object; requestRecord() turns it into a Change Requests row with status New.
 // Nothing here knows where the data lives: it works through the Store, whatever its source.
-import { h, ed, fmtDate, asOf, dateBox, isoToSerial, fieldBox, theTeam, parseDate as parseTyped } from './util.js?v=0.13.0.20261127225700';
-import { impactOf } from './datechange.js?v=0.13.0.20261127225700';
-import { closest } from './importer.js?v=0.13.0.20261127225700';
+import { h, ed, fmtDate, asOf, dateBox, isoToSerial, fieldBox, theTeam, parseDate as parseTyped } from './util.js?v=0.13.1.20261204200242';
+import { impactOf } from './datechange.js?v=0.13.1.20261204200242';
+import { closest } from './importer.js?v=0.13.1.20261204200242';
+import { planNodes, knockOn, assess } from './planimpact.js?v=0.13.1.20261204200242';
+
+/** The knock-on of moving a plan item to finish on `toDate`: the items downstream that move with it, and any service
+ *  exits it now threatens (Tim, test 38: the form showed none). Returns text lines. */
+export function planKnockOn(store, plan, toDate) {
+  if (!plan || !toDate || !store.has('tblPlan')) return [];
+  const id = String(plan.get('Activity ID')), nodes = planNodes(store.records('tblPlan'));
+  const moves = knockOn(nodes, id, 0, toDate);
+  if (!moves.size) return [];
+  const others = [...moves].filter(([k]) => k !== id);
+  const a = assess(nodes, moves, id, store.records('tblTSA'), store.names);
+  const out = [others.length ? `Moves with it: ${others.map(([k, mv]) => `${k} ${nodes.get(k).name} ${fmtDate(mv.from.f)} → ${fmtDate(mv.to.f)}`).join('; ')}.` : 'Nothing downstream moves.'];
+  a.tsa.filter((t) => t.over).forEach((t) => out.push(`${t.id} ${t.name}: the plan now finishes after its exit on ${fmtDate(t.exit)}.`));
+  if (a.needsCR) out.push('This move needs the change forum\'s approval under the plan change rules.');
+  return out;
+}
 
 /** The kinds of change on the form and the request type each becomes. Keep in step with CR_FORM_TYPES in workbook/builder/lists.py. */
 export const CR_KINDS = [
@@ -37,8 +53,11 @@ export function findService(store, text) {
   const all = store.records('tblTSA');
   const byId = all.find((r) => String(r.get('TSA ID')).toUpperCase() === s.toUpperCase());
   if (byId) return byId;
-  const lead = /^([A-Z]+-[A-Z]+-\d+)\b/i.exec(s);   // "TSA-FIN-001 General ledger hosting", as the panel lists them
-  if (lead) { const r = all.find((x) => String(x.get('TSA ID')).toUpperCase() === lead[1].toUpperCase()); if (r) return r; }
+  // "<TSA ID> <service name>", as the form's service list gives them: any ID format (clients choose their own, Tim 2 Dec)
+  const up = s.toUpperCase();
+  const lead = all.filter((x) => { const id = String(x.get('TSA ID') || '').toUpperCase(); return id && up.startsWith(id + ' '); })
+    .sort((a, b) => String(b.get('TSA ID')).length - String(a.get('TSA ID')).length)[0];
+  if (lead) return lead;
   const name = closest(s, all.map((r) => String(r.get('Service name') || '')).filter(Boolean));
   return name ? all.find((r) => r.get('Service name') === name) : null;
 }
@@ -47,7 +66,7 @@ export const findPlanItem = (store, id) => (id ? store.records('tblPlan').find((
 /** What a service's exit date is now: the planned exit date, or the initial end date. */
 export const exitOf = (rec) => (rec ? num(rec.get('Planned exit date')) || num(rec.get('Initial end date')) : 0);
 
-/** The request type in TSA Changes. Service dates: Extend, or Early exit when the new date is before the current one. */
+/** The request type in Change Requests. Service dates: Extend, or Early exit when the new date is before the current one. */
 export function requestType(kind, fromDate, toDate) {
   const k = CR_KINDS.find(([label, type]) => label === kind || ed(label) === kind || type === kind);
   const t = k ? k[1] : 'Other';
@@ -83,7 +102,7 @@ export function checkRequest(store, req) {
   return { errors, warnings, type, svc, plan, toDate, fromDate };
 }
 
-/** The TSA Changes row for a request, status New. Columns an older Hub lacks are folded into the Impact summary. */
+/** The Change Requests row for a request, status New. Columns an older Hub lacks are folded into the Impact summary. */
 export function requestRecord(store, req, chk = checkRequest(store, req)) {
   const has = (hd) => !!(store.t && store.t.tblChange && store.t.tblChange.idx[hd] != null);   // the workbook's own headings: an older Hub lacks the form's columns
   const { type, svc, plan, toDate, fromDate } = chk;
@@ -103,11 +122,13 @@ export function requestRecord(store, req, chk = checkRequest(store, req)) {
     ['Received through', req.via || 'Panel']];
   const folded = [];
   form.forEach(([hd, v]) => { if (!v) return; if (has(hd)) row[hd] = v; else folded.push(`${hd}: ${v}.`); });
-  if (folded.length) row['Impact summary'] = folded.join(' ');   // a Hub from before the change request form
+  const knock = plan && toDate ? planKnockOn(store, plan, toDate) : [];
+  if (svc && toDate && (type === 'Extend' || type === 'Early exit')) { const im = impactOf(store, svc, fromDate, toDate); if (im.warn) knock.push(im.warn); }
+  if (folded.length || knock.length) row['Impact summary'] = [...knock, ...folded].join(' ');   // the knock-on; and, in a Hub from before the form, its text
   return row;
 }
 
-/** Save a request into TSA Changes as New. Returns the new row's index. */
+/** Save a request into Change Requests as New. Returns the new row's index. */
 export async function saveRequest(store, req) {
   await store.need(['tblChange', 'tblTSA', 'tblPlan']);
   const chk = checkRequest(store, req);
@@ -165,8 +186,15 @@ export function requestForm(store, opts = {}) {
     fromDate.textContent = k === KIND_DATES ? (svc ? `${fmtDate(exitOf(svc))} (planned exit)` : 'Pick the service') : k === KIND_PLAN ? (plan ? `${fmtDate(plan.get('Planned finish'))} (planned finish)` : 'Pick the plan item') : '';
     const lines = [];
     if (k) lines.push(h('div', h('b', 'Recorded as: '), `${chk.type}${svc ? ` for ${svc.get('TSA ID')}` : ''}${plan ? `, plan item ${plan.get('Activity ID')}` : ''}, status New. ${ed(`${theTeamText()} reviews it before it goes to a forum.`)}`));
-    if (k === KIND_DATES && svc && chk.toDate) impactOf(store, svc, chk.fromDate, chk.toDate).lines.forEach((l) => lines.push(h('div.small', l)));
-    if (k === KIND_PLAN && plan && chk.toDate) lines.push(h('div.small', `${plan.get('Activity')}: ${fmtDate(chk.fromDate)} → ${fmtDate(chk.toDate)}. ${ed('The programme office checks the knock-on against the plan change rules when it reviews the request.')}`));
+    if (k === KIND_DATES && svc && chk.toDate) {
+      const im = impactOf(store, svc, chk.fromDate, chk.toDate);
+      im.lines.forEach((l) => lines.push(h('div.small', l)));
+      if (im.warn) lines.push(h('div.small', { style: { color: 'var(--r-fg)', fontWeight: 600 } }, '⚠ ' + im.warn));
+    }
+    if (k === KIND_PLAN && plan && chk.toDate) {
+      lines.push(h('div.small', `${plan.get('Activity')}: ${fmtDate(chk.fromDate)} → ${fmtDate(chk.toDate)}.`));
+      planKnockOn(store, plan, chk.toDate).forEach((l) => lines.push(h('div.small', l)));
+    }
     if (chk.toDate) chk.errors.filter((e) => /date/.test(e)).forEach((e) => lines.push(h('div.small', { style: { color: 'var(--r-fg)', fontWeight: 600 } }, e)));
     chk.warnings.forEach((w) => lines.push(h('div.small', { style: { color: 'var(--a-fg)' } }, w)));
     live.replaceChildren(...(lines.length ? lines : [h('div', 'Pick the kind of change to start.')]));
@@ -192,10 +220,12 @@ const theTeamText = () => { const t = theTeam(); return t.charAt(0).toUpperCase(
 /** A short summary of a saved request, for the review and the import preview. */
 export function requestLines(rec) {
   const g = (hd) => String(rec.get ? rec.get(hd) ?? '' : rec[hd] ?? '').trim();
+  // Excel turns a date typed as text ("1 Mar 2026") into a date serial, so From and To may come back as a number (Tim, test 38)
+  const gd = (hd) => { const v = g(hd); return /^\d{5}(\.\d+)?$/.test(v) && +v > 20000 && +v < 80000 ? fmtDate(Math.floor(+v)) : v; };
   return [
     g('Requested by') ? `Asked by ${g('Requested by')}${g('Requester email') ? ` (${g('Requester email')})` : ''}${g('Received through') ? `, through the ${g('Received through').toLowerCase()}` : ''}.` : null,
     g('What should change') ? `What: ${g('What should change')}` : null,
-    g('Change from') || g('Change to') ? `From ${g('Change from') || '–'} to ${g('Change to') || '–'}.` : null,
+    g('Change from') || g('Change to') ? `From ${gd('Change from') || '–'} to ${gd('Change to') || '–'}.` : null,
     g('Reason for the change') ? `Why: ${g('Reason for the change')}` : null,
     g("Impact (requester's view)") ? `Impact, as they see it: ${g("Impact (requester's view)")}` : null
   ].filter(Boolean);

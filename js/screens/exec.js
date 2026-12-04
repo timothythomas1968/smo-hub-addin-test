@@ -4,11 +4,13 @@
 // Improved for the executives (Tim, 20 Nov 2026; build waves P2): the status trend over the last six reporting periods,
 // the top risks by score, cost against the fee cap and the budget, exits in the next 90 days with their readiness,
 // extensions requested and their cost, milestones slipping, and decisions overdue.
-import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural } from '../util.js?v=0.13.0.20261127225700';
-import { COL, donut, columns, meter } from '../charts.js?v=0.13.0.20261127225700';
-import { financeData } from '../findata.js?v=0.13.0.20261127225700';
-import { serviceCounts } from '../counts.js?v=0.13.0.20261127225700';
-import { mshort } from './health.js?v=0.13.0.20261127225700';
+import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural } from '../util.js?v=0.13.1.20261204200242';
+import { COL, donut, columns, meter, legend } from '../charts.js?v=0.13.1.20261204200242';
+import { financeData } from '../findata.js?v=0.13.1.20261204200242';
+import { serviceCounts } from '../counts.js?v=0.13.1.20261204200242';
+import { mshort } from './health.js?v=0.13.1.20261204200242';
+
+const EXEC_UI = { execChoose: false };   // the section chooser is open (kept between redraws)
 
 export default {
   tables: ['tblTSA', 'tblInvoices', 'tblWO', 'tblCostLines', 'tblStatus', 'tblWorkstreams', 'tblDecisions', 'tblRisks', 'tblChange', 'tblPlan', 'tblPassThrough', 'tblBaselines'],
@@ -60,22 +62,26 @@ export default {
 
     // the headline is written from the figures, not typed
     const reds = byRag('Red').map((r) => wsName[r.get('Workstream')] || r.get('Workstream'));
-    const headline = `${X.actual} of ${X.total} services exited${gap < 0 ? `, ${-gap} behind plan` : gap > 0 ? `, ${gap} ahead of plan` : ', on plan'}; ${cnt.soon} close in the next 90 days. `
+    // reverse services (we provide them): exited too (Tim, test 46)
+    const rev = F.rec.filter((x) => x.dir === 'Reverse'), revOut = rev.filter((x) => /Exited|Terminated/.test(x.status)).length;
+    const headline = `${X.actual} of ${X.total} services exited${gap < 0 ? `, ${-gap} behind plan` : gap > 0 ? `, ${gap} ahead of plan` : ', on plan'}${rev.length ? `, and ${revOut} of ${rev.length} reverse services` : ''}; ${cnt.soon} close in the next 90 days. `
       + (reds.length ? `${reds.join(' and ')} ${reds.length === 1 ? 'is' : 'are'} red.` : prog && prog.get('RAG') === 'Red' ? 'No workstream is red, but the programme is red overall.' : 'No workstream is red.');
 
     const sheet = h('div', { id: 'exec-sheet' }, h('div.pack-page.invoice-page', { style: { background: '#fff', border: '1px solid var(--line)', borderRadius: '4px', padding: '26px 30px', display: 'flex', flexDirection: 'column', gap: '16px' } },
       h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '16px', borderBottom: '3px solid var(--navy)', paddingBottom: '12px' } },
         h('div', h('div.small', { style: { fontWeight: 700, letterSpacing: '1px', color: 'var(--muted)' } }, `${(n.ProgName || '').toUpperCase()} · EXECUTIVE SUMMARY · ${fmtMonth(n.RD).toUpperCase()}`),
           h('div', { style: { fontSize: '20px', fontWeight: 700, color: 'var(--navy)', marginTop: '4px', maxWidth: '760px' } }, headline)),
-        h('div', { style: { textAlign: 'right' } }, prog ? chip(`Overall: ${prog.get('RAG')}`, prog.get('RAG')) : null, h('div.small.muted', { style: { marginTop: '6px' } }, `${n.Perspective === 'Seller' ? n.SellerName : n.BuyerName} · ${team()}`))),
+        h('div', { style: { textAlign: 'right' } }, prog ? chip(`Overall: ${prog.get('RAG')}`, prog.get('RAG')) : null, prog ? h('div.small.muted', { style: { marginTop: '4px' } }, ed(`set by ${theTeam()} on Consolidated WS Reporting`)) : null, h('div.small.muted', { style: { marginTop: '6px' } }, `${n.Perspective === 'Seller' ? n.SellerName : n.BuyerName} · ${team()}`))),
       h('div.tiles',
         kpi('Services exited', `${X.actual} of ${X.total}`, `forward services · ${X.plan} planned by now, ${X.contract} by the contract`, h('div', chip(gap === 0 ? 'On plan' : gap > 0 ? `${gap} ahead` : `${-gap} behind`, gap < 0 ? 'Red' : 'Green')), () => go('register', { filter: 'exited' })),
+        rev.length ? kpi('Reverse services exited', `${revOut} of ${rev.length}`, 'services we provide to the other party', null, () => go('register', { filter: 'exited' })) : null,
         kpi('Monthly run-rate', s(F.runRate), `forward services, ${F.liveNow} running${F.revRate ? ` · reverse ${s(F.revRate)} a month` : ''}`, null, () => go('finance')),
         kpi(`TSA fees ${y0.key}`, s(y0.fc), `forecast · current plan ${s(y0.plan)}${F.cap ? ` · fee cap ${s(F.cap)} overall` : ''}`, null, () => go('finance', { year: y0.key })),
         kpi('One-off costs', s(F.oneoff.fac), `forecast at completion · budget ${s(F.oneoff.budget)}`, null, () => go('finance'))),
       h('div.row-wrap', { style: { alignItems: 'flex-start' } },
         h('section.card', { style: { flex: '2 1 380px', minWidth: 0, overflowX: 'auto' } }, h('h2.cap', 'TSA fees by year: current plan and forecast'),
-          columns(F.years.map((y) => ({ label: String(y.key), bars: [{ v: y.plan, c: COL.n, label: 'Current plan' }, { v: y.fc, c: COL.navy, label: 'Forecast' }] })), { width: Math.max(280, F.years.length * 110), height: 160, fmt: s, label: 'TSA fees by year' })),
+          columns(F.years.map((y) => ({ label: String(y.key), bars: [{ v: y.plan, c: COL.n, label: 'Current plan' }, { v: y.fc, c: COL.navy, label: 'Forecast' }] })), { width: Math.max(280, F.years.length * 110), height: 160, fmt: s, label: 'TSA fees by year' }),
+          legend([{ c: COL.n, label: 'Current plan' }, { c: COL.navy, label: 'Forecast' }])),
         h('section.card', { style: { flex: '1 1 260px', minWidth: 0 } }, h('h2.cap', `Workstreams · ${fmtMonth(per)}`),
           h('div', { style: { display: 'flex', gap: '14px', alignItems: 'center' } },
             donut([{ v: byRag('Green').length, c: COL.g, label: 'Green' }, { v: byRag('Amber').length, c: COL.a, label: 'Amber' }, { v: byRag('Red').length, c: COL.r, label: 'Red' }], { size: 96, centre: String(wsCur.length), caption: 'streams', label: 'Workstreams by RAG' }),
@@ -88,7 +94,7 @@ export default {
         h('section.card', { style: { flex: '1 1 260px', minWidth: 0 } }, h('h2.cap', 'Cost against the cap and the budget'),
           h('div.small', h('b', 'TSA fees, whole programme: '), `${s(feeTotal)} forecast · ${s(feeToDate)} to date`),
           F.cap ? h('div', { style: { margin: '6px 0 2px' } }, meter(feeTotal, F.cap, { width: 240, label: 'TSA fees against the fee cap' }), h('div.small.muted', feeTotal > F.cap ? `${s(feeTotal - F.cap)} over the fee cap of ${s(F.cap)}` : `${s(F.cap - feeTotal)} headroom under the fee cap of ${s(F.cap)}`)) : h('div.small.muted', 'No fee cap in the contract.'),
-          F.pt.length ? h('div.small', { style: { marginTop: '8px' } }, h('b', 'Pass-through on top: '), `${s(F.years.reduce((a, y) => a + y.pt, 0))} over the programme · ${s(F.ptRate)} a month now`) : null,
+          F.pt.length ? h('div.small', { style: { marginTop: '8px' } }, h('b', 'Pass-through costs: '), `${s(F.years.reduce((a, y) => a + y.pt, 0))} over the programme (invoiced and forecast), on top of the TSA fees · ${s(F.ptRate)} in ${fmtMonth(F.T)}`) : null,
           h('div.small', { style: { marginTop: '12px' } }, h('b', 'One-off separation costs: '), `${s(F.oneoff.fac)} forecast · ${s(F.oneoff.actual)} spent`),
           F.oneoff.budget ? h('div', { style: { margin: '6px 0 2px' } }, meter(F.oneoff.fac, F.oneoff.budget, { width: 240, label: 'One-off costs against the budget' }), h('div.small.muted', F.oneoff.fac > F.oneoff.budget ? `${s(F.oneoff.fac - F.oneoff.budget)} over the budget of ${s(F.oneoff.budget)}` : `${s(F.oneoff.budget - F.oneoff.fac)} under the budget of ${s(F.oneoff.budget)}`)) : h('div.small.muted', 'No budget set.'))),
       h('div.row-wrap', { style: { alignItems: 'flex-start' } },
@@ -117,11 +123,42 @@ export default {
         h('section.card', { style: { flex: '1 1 320px', minWidth: 0 } }, h('h2.cap', 'Watch list'),
           watch.length ? watch.map((x) => h('div', { style: { display: 'flex', gap: '10px', padding: '6px 0', borderTop: '1px solid var(--line-soft)' } }, chip('Red', 'Red'),
             h('div', h('button.drill', { type: 'button', onclick: () => go('register', { id: x.id }) }, `${x.name} (${x.id})`), h('div.small.muted', x.ptg || 'No path to green recorded yet')))) : h('p.small.muted', 'No services are red.'))),
-      h('div.small.muted', { style: { borderTop: '1px solid var(--line)', paddingTop: '6px' } }, ed(`Prepared by ${theTeam()} with TransitionSuite · today ${fmtDate(T)} · reporting month ${fmtMonth(n.RD)}.${F.baseline && F.baseline.original ? ` Against baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}; the original contract is on Finance.` : ''} Select a figure, decision or service to see the detail.`))));
+      h('div.small.muted.no-print', { style: { borderTop: '1px solid var(--line)', paddingTop: '6px' } }, ed(`Prepared by ${theTeam()} with TransitionSuite · today ${fmtDate(T)} · reporting month ${fmtMonth(n.RD)}.${F.baseline && F.baseline.original ? ` Against baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}; see the Finance report for the original contract values.` : ''} Select a figure, decision or service to see the detail.`))));
 
+    // Choose sections and tiles, and the programme office's own comment under each section (Tim, test 46).
+    // Both are kept in the Hub's panel settings: 'exec-hide' (keys left out) and 'exec-comm' (per reporting month, per section).
+    const keyOf = (t) => String(t || '').split(' · ')[0].trim();
+    const hidden = new Set(store.src.getSetting('exec-hide') || []);
+    const comms = store.src.getSetting('exec-comm') || {}, mine = comms[String(n.RD)] || {};
+    const parts = [...sheet.querySelectorAll('.tile')].map((el) => ({ el, kind: 'Tile', key: 'tile:' + keyOf(el.querySelector('.tile-label') && el.querySelector('.tile-label').textContent) }))
+      .concat([...sheet.querySelectorAll('section.card')].map((el) => ({ el, kind: 'Section', key: keyOf(el.querySelector('h2') && el.querySelector('h2').textContent) })));
+    let commTimer = null;
+    parts.forEach((p) => {
+      if (hidden.has(p.key)) { p.el.remove(); return; }
+      if (p.kind !== 'Section') return;
+      const box = h('textarea.exec-comm', { rows: 2, placeholder: ed(`${team()} comment: the "so what" for this section (optional; printed with the summary)`), style: { width: '100%', marginTop: '8px', fontSize: '12px' } });
+      box.value = mine[p.key] || '';
+      box.addEventListener('input', () => {
+        clearTimeout(commTimer);
+        commTimer = setTimeout(async () => { const all = store.src.getSetting('exec-comm') || {}; all[String(n.RD)] = { ...(all[String(n.RD)] || {}), [p.key]: box.value }; await store.src.setSetting('exec-comm', all); }, 500);
+      });
+      p.el.appendChild(box);
+    });
+    sheet.querySelectorAll('.row-wrap').forEach((rw) => { if (!rw.children.length) rw.remove(); });
+    const ui = EXEC_UI;
+    const chooser = ui.execChoose ? h('div.card', { style: { padding: '12px 14px', marginBottom: '12px' } },
+      h('div.small', { style: { fontWeight: 700, marginBottom: '6px' } }, 'Show on the summary'),
+      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px 18px' } },
+        parts.map((p) => h('label.small', { style: { display: 'inline-flex', gap: '6px', alignItems: 'center' } },
+          h('input.cb-plain', { type: 'checkbox', checked: !hidden.has(p.key) || null, onchange: async (e) => {
+            const set = new Set(store.src.getSetting('exec-hide') || []);
+            if (e.target.checked) set.delete(p.key); else set.add(p.key);
+            await store.src.setSetting('exec-hide', [...set]); ctx.rerender();
+          } }), `${p.kind === 'Tile' ? 'Tile: ' : ''}${p.key.replace(/^tile:/, '')}`)))) : null;
     return h('div.page',
       h('div.page-head', h('div', h('h1', 'Executive summary'), h('p.lede', 'One page for the steering committee, worked out from the registers.')),
+        h('button.btn', { type: 'button', 'aria-pressed': ui.execChoose ? 'true' : 'false', onclick: () => { ui.execChoose = !ui.execChoose; ctx.rerender(); } }, ui.execChoose ? 'Done choosing' : 'Choose sections'),
         h('button.btn.btn-primary', { type: 'button', onclick: () => printNode(document.getElementById('exec-sheet'), `Executive summary ${fmtMonth(n.RD)}`) }, 'Print or save as PDF')),
-      sheet);
+      chooser, sheet);
   }
 };

@@ -3,13 +3,16 @@
 // A service is "running" in a month from its first month (service start, or closing) until it exits: the actual exit date,
 // or else the date being compared (forecast exit, the current plan's planned exit, or the contract's initial end).
 // Fees are the monthly fee in the reporting currency; extension mark-ups are left out, as on Home.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.13.0.20261127225700';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.13.1.20261204200242';
 
 const num = (v) => Number(v) || 0;
 const mStart = (n) => { const d = fromSerial(n); return d ? toSerial(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) : 0; };
 const addM = (n, k) => { const d = fromSerial(n); return toSerial(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + k, 1))); };
 const yearOf = (n) => fromSerial(n).getUTCFullYear();
 const qOf = (n) => { const d = fromSerial(n); return `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${d.getUTCFullYear()}`; };
+
+/** Pass-through is in use: the register is there and Start Here's Use_PT is not N (test 72). */
+export const ptOn = (store) => store.has('tblPassThrough') && String(store.names.Use_PT ?? 'Y').trim().toUpperCase() !== 'N';
 
 export function financeData(store) {
   const n = store.names, T = asOf(n), RD = num(n.RD), close = num(n.CloseDate);
@@ -44,7 +47,7 @@ export function financeData(store) {
   // pass-through expenses (P7): each charge's amount per month in the reporting currency, for the months it runs
   // (From up to, not including, To; no To: to the end of the programme's span). One-off charges fall in their From month.
   const pt = {};
-  const ptList = store.has('tblPassThrough') ? store.records('tblPassThrough').filter((r) => !/^(Cancelled|Canceled)$/.test(r.get('Status'))).map((r) => ({
+  const ptList = ptOn(store) ? store.records('tblPassThrough').filter((r) => !/^(Cancelled|Canceled)$/.test(r.get('Status'))).map((r) => ({
     id: r.get('PT ID'), charge: r.get('Charge'), cat: r.get('Category'), tsa: r.get('TSA ID'), status: r.get('Status'), freq: r.get('Frequency'),
     pm: num(r.get('Per month (reporting currency)')), from: mStart(num(r.get('From'))), to: mStart(num(r.get('To'))),
     thisY: num(r.get('This year (reporting currency)')), nextY: num(r.get('Next year (reporting currency)')), amount: num(r.get('Amount')), after: r.get('Runs after exit')

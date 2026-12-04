@@ -1,9 +1,9 @@
 // Workstream report: each lead's monthly status, entered into their section of the Workstream Reports sheet
 // (from there it flows into Consolidated WS Reporting and the RAID logs). The programme's team (SMO, IMO, PMO...) sets the reporting date here.
-import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle } from '../util.js?v=0.13.0.20261127225700';
-import { personLabel, SCALE_WORDS } from '../form.js?v=0.13.0.20261127225700';
-import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.13.0.20261127225700';
-import { openReportImport } from '../wrimport.js?v=0.13.0.20261127225700';
+import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle } from '../util.js?v=0.13.1.20261204200242';
+import { personLabel, SCALE_WORDS } from '../form.js?v=0.13.1.20261204200242';
+import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.13.1.20261204200242';
+import { openReportImport } from '../wrimport.js?v=0.13.1.20261204200242';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35;
@@ -57,6 +57,8 @@ export default {
           h('span.small', { style: { fontWeight: 600, color: 'var(--muted)' } }, `Reporting date (set by ${theTeam()})`),
           [h('b', fmtDate(RD)), h('button.link-btn', { type: 'button', onclick: () => ctx.changeRD() }, 'Change')]),
           h('button.btn.btn-sm', { type: 'button', title: 'Bring in the report files the leads sent you', onclick: () => openReportImport(ctx, () => { ui.sec = null; ui.summ = null; }) }, 'Import reports')),
+      // the sheet still holds an earlier period's reports (Tim, test 77: changing the reporting month seemed to do nothing)
+      sheetP && RD && pk(RD) > pk(sheetP) ? h('div.banner.warn', `The reports on Workstream Reports are for ${periodLabel(sheetP)}, not ${periodLabel(RD)}. They stay there until this ${unit()}'s reports come in: each report brought in or saved replaces its workstream's. Import reports only takes reports for ${periodLabel(RD)}.`) : null,
       h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' } },
         h('span.small', { style: { fontWeight: 700, color: 'var(--navy)' } }, `${nDone} of ${list.length} reports in`),
         h('div.bar', { style: { maxWidth: '240px' } }, h('div', { style: { width: (list.length ? Math.round(nDone / list.length * 100) : 0) + '%' } }))),

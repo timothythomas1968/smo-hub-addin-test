@@ -5,13 +5,16 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle } from './util.js?v=0.13.0.20261127225700';
+import { ed, isUS, setTeam, setCycle } from './util.js?v=0.13.1.20261204200242';
+
+/** Sheets renamed since an earlier Hub: the new name and the old one. */
+const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
 
 const SCALAR_NAMES = ['Today', 'RepFreq', 'RepDay', 'PlanXWS', 'PlanMSCR', 'RevPt1', 'RevPt2', 'RevPt3', 'RevPt4',
   // this month's workflow ticks, shared with Home on the sheet (workbook v0.11)
   'QDone', 'QReq',   // set-up progress, the same cells Start Here shows
   'WF_Mark', 'WF_ToDo', 'WF_cal', 'WF_start', 'WF_cost', 'WF_inv', 'WF_ourinv', 'WF_cons', 'WF_pack', 'ConsentCap', 'TPC_OurTotal', 'ProgName', 'TeamName', 'TeamShort', 'BuyerName', 'SellerName', 'Perspective', 'HubOwner', 'SignDate', 'CloseDate', 'RepCcy', 'CcySym', 'Edition',
-  'RD', 'RP', 'LongStop', 'FEE_Start', 'MkPct1', 'MkCum1', 'InvC2S', 'InvC2B', 'PayTerms', 'DQ_Errors', 'DQ_Warnings', 'FeeCap', 'FEE_FwdFcTot', 'FEE_FwdActTot', 'FEE_Headroom', 'Use_D1', 'Use_F100', 'Use_XR', 'Use_OBL', 'Use_SP', 'Use_TPC', 'Use_DR', 'Use_WO', 'Use_INV', 'Use_SLA', 'Use_REG', 'Use_CL', 'Mod_CR', 'SpanEnd', 'SpanMonths', 'WR_Period'];
+  'RD', 'RP', 'LongStop', 'FEE_Start', 'MkPct1', 'MkCum1', 'InvC2S', 'InvC2B', 'PayTerms', 'DQ_Errors', 'DQ_Warnings', 'FeeCap', 'FEE_FwdFcTot', 'FEE_FwdActTot', 'FEE_Headroom', 'Use_D1', 'Use_F100', 'Use_XR', 'Use_OBL', 'Use_SP', 'Use_TPC', 'Use_DR', 'Use_WO', 'Use_INV', 'Use_SLA', 'Use_REG', 'Use_CL', 'Use_PT', 'Mod_CR', 'SpanEnd', 'SpanMonths', 'WR_Period'];
 const LIST_NAMES = ['WS_Code', 'WS_Name', 'WS_Active', 'L_People', 'TSA_ID', 'WRS_WS', 'WRS_Sum', 'TSA_NoTax', 'DCR_Key', 'DCR_Rule', 'MV_Forum', 'MV_From', 'MV_To'];
 // Columns that have no dropdown in the workbook but are easier to fill from a list.
 const FALLBACK_LISTS = { Workstream: 'WS_Code', Owner: 'L_People', 'TSA ID': 'TSA_ID' };
@@ -78,6 +81,17 @@ export class ExcelSource {
     });
   }
 
+  /** Several rows of one table in one trip to the workbook: [{row, writes}]. (One trip each made a 200-row log take minutes.) */
+  async writeRows(name, rows, unhide) {
+    if (!rows.length) return;
+    return Excel.run(async (ctx) => {
+      const body = ctx.workbook.tables.getItem(name).getDataBodyRange();
+      for (const r of rows) for (const w of r.writes) body.getCell(r.row, w.col).values = [[w.value]];
+      await ctx.sync();
+      if (unhide) { try { for (const r of rows) body.getRow(r.row).rowHidden = false; await ctx.sync(); } catch (e) { /* protected sheet */ } }
+    });
+  }
+
   /** Values of a plain range, e.g. readRange('Readiness Interview', 'B22:I37'). */
   async readRange(sheet, addr) {
     return Excel.run(async (ctx) => {
@@ -113,9 +127,54 @@ export class ExcelSource {
 
   async showRange(sheet, addr) {
     return Excel.run(async (ctx) => {
-      const ws = ctx.workbook.worksheets.getItem(sheet);
+      let ws = ctx.workbook.worksheets.getItemOrNullObject(sheet);
+      await ctx.sync();
+      // a sheet renamed since: an older Hub still has its old name (Change Requests was TSA Changes before 0.13.1)
+      if (ws.isNullObject && OLD_SHEET_NAMES[sheet]) ws = ctx.workbook.worksheets.getItem(OLD_SHEET_NAMES[sheet]);
+      else if (ws.isNullObject) throw new Error(`There is no sheet called ${sheet} in this workbook.`);
       ws.visibility = Excel.SheetVisibility.visible;   // a sheet the panel tidied away comes back when it is opened (tabs.js)
       ws.activate(); ws.getRange(addr).select();
+      await ctx.sync();
+    });
+  }
+
+  /** Links on Home and Contents to a sheet the panel tidied away (Tim, tests 32 and 34). Excel can't follow a link to a hidden
+   *  sheet, but clicking the link still selects its cell: so the panel watches the selection on those sheets and, when the cell
+   *  holds a link to a hidden sheet, shows that sheet and opens it. Needs ExcelApi 1.9; older Excel just keeps the old behaviour. */
+  async watchLinks(sheetsWithLinks = ['Home', 'Contents']) {
+    if (!(Office.context.requirements && Office.context.requirements.isSetSupported('ExcelApi', '1.9'))) return;
+    const links = new Map();   // "<worksheet id>|<cell>" -> target sheet name
+    await Excel.run(async (ctx) => {
+      const found = [];
+      for (const name of sheetsWithLinks) {
+        const ws = ctx.workbook.worksheets.getItemOrNullObject(name); ws.load('id');
+        const used = ws.getUsedRangeOrNullObject(true);
+        await ctx.sync();
+        if (ws.isNullObject || used.isNullObject) continue;
+        found.push({ ws, props: used.getCellProperties({ address: true, hyperlink: true }) });
+      }
+      await ctx.sync();
+      for (const { ws, props } of found) {
+        for (const row of props.value) for (const c of row) {
+          const ref = c.hyperlink && c.hyperlink.documentReference;
+          if (!ref) continue;
+          const m = /^'?(.+?)'?!/.exec(ref); if (!m) continue;
+          links.set(`${ws.id}|${String(c.address).split('!').pop().replace(/\$/g, '')}`, m[1].replace(/''/g, "'"));
+        }
+      }
+      if (!links.size) return;
+      ctx.workbook.worksheets.onSelectionChanged.add(async (ev) => {
+        const cell = String(ev.address || '').split(':')[0].replace(/\$/g, '');
+        const target = links.get(`${ev.worksheetId}|${cell}`);
+        if (!target) return;
+        await Excel.run(async (c2) => {
+          const t = c2.workbook.worksheets.getItemOrNullObject(target); t.load('visibility');
+          await c2.sync();
+          if (t.isNullObject || t.visibility !== 'Hidden') return;   // a visible sheet: Excel follows the link itself
+          t.visibility = Excel.SheetVisibility.visible; t.activate(); t.getRange('A1').select();
+          await c2.sync();
+        }).catch(() => {});
+      });
       await ctx.sync();
     });
   }
@@ -233,7 +292,7 @@ export class PreviewSource {
 
 /** The Connected level (build waves P8): the same screens on the snapshot the Hub publishes to the programme's SharePoint site
  *  ("TransitionSuite published"), read live after sign-in and never kept on the web host. It reads like PreviewSource. It writes
- *  nothing back to the Hub: a change request saved by the screens (a row added to TSA Changes) becomes one item on the
+ *  nothing back to the Hub: a change request saved by the screens (a row added to Change Requests) becomes one item on the
  *  "TransitionSuite submissions" list, which the programme office takes in from the panel. Reports are sent by sendReport().
  *  `client` is the Graph client (graph.js) or, for tests and demos, any object with listAdd(list, title, payload). */
 export class GraphSource extends PreviewSource {
@@ -489,13 +548,17 @@ export class Store {
       this.stale.delete('tblChangeLog');
       const t = this.t.tblChangeLog; if (!t) return;
       const who = await this.who(), when = Math.round((Date.now() / 864e5 + 25569) * 1e5) / 1e5;   // Excel serial date and time, in UTC
+      const batch = [];
       for (const e of entries) {
-        const r = t.rows.find((x) => x.v[0] === '' || x.v[0] == null);
-        if (!r) { if (!this._logFull) { this._logFull = true; console.warn('The change log is full.'); } return; }
+        const r = t.rows.find((x) => (x.v[0] === '' || x.v[0] == null) && !batch.some((b) => b.r === x));
+        if (!r) { if (!this._logFull) { this._logFull = true; console.warn('The change log is full.'); } break; }
         const vals = [when, who, e.where || where || '', e.item, e.field, e.from, e.to];
-        await this.src.write('tblChangeLog', r.i, vals.map((value, col) => ({ col, value })), true);
-        r.v = vals;
+        batch.push({ r, vals });
       }
+      const rows = batch.map(({ r, vals }) => ({ row: r.i, writes: vals.map((value, col) => ({ col, value })) }));
+      if (this.src.writeRows) await this.src.writeRows('tblChangeLog', rows, true);
+      else for (const x of rows) await this.src.write('tblChangeLog', x.row, x.writes, true);
+      batch.forEach(({ r, vals }) => { r.v = vals; });
     } catch (err) { console.warn('change log', err); }
   }
 
@@ -530,7 +593,11 @@ export class Store {
   async writeCells(sheet, cells) {
     this.lastWrite = Date.now();
     await this.src.writeCells(sheet, cells);
-    await this.writeLog(cells.map((c) => ({ where: sheet, item: c.addr, field: 'Cell ' + c.addr, from: '', to: String(c.value ?? '').slice(0, 500) })));
+    // a block of cells (a report taken in) is one line in the log, not one per cell
+    const filled = cells.filter((c) => c.value !== '' && c.value != null);
+    await this.writeLog(cells.length > 20
+      ? [{ where: sheet, item: `${cells[0].addr}:${cells[cells.length - 1].addr}`, field: 'Cells', from: '', to: `${filled.length} of ${cells.length} cells filled in` }]
+      : cells.map((c) => ({ where: sheet, item: c.addr, field: 'Cell ' + c.addr, from: '', to: String(c.value ?? '').slice(0, 500) })));
     this.lastWrite = Date.now();
     Object.keys(this.t).forEach((n) => this.stale.add(n));   // formulas elsewhere depend on these cells
     await this.reloadNames();

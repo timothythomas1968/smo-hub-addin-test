@@ -517,7 +517,7 @@
     "dv": {
      "date": true
     },
-    "n": "The contract exit date: the initial end date, or the new date from the latest approved extension, early exit or termination on TSA Changes (applied automatically).",
+    "n": "The contract exit date: the initial end date, or the new date from the latest approved extension, early exit or termination on Change Requests (applied automatically).",
     "sec": "Term"
    },
    {
@@ -3094,8 +3094,8 @@
  },
  "tblChange": {
   "prefix": "CR",
-  "sheet": "TSA Changes",
-  "title": "TSA change control log (A7)",
+  "sheet": "Change Requests",
+  "title": "Change request log (A7)",
   "live": "Request type",
   "mode": "list",
   "cols": [
@@ -3605,7 +3605,7 @@
     "t": "I",
     "f": "money",
     "dv": null,
-    "n": "The part of the invoice you are disputing, in the invoice currency. Raise the dispute in TSA Changes and put its ID in the next column.",
+    "n": "The part of the invoice you are disputing, in the invoice currency. Raise the dispute in Change Requests and put its ID in the next column.",
     "sec": "Amounts"
    },
    {

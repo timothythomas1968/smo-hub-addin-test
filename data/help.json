@@ -1,0 +1,999 @@
+{
+"items": [
+{
+"title": "Process a date change",
+"text": "To change a service's planned exit date: TSA register, pick the service, Exit tab, Process a date change. It raises a change request with its impact; the date moves once the forum approves it (Record decision).",
+"kind": "How to",
+"screen": "register",
+"screenLabel": "TSA register",
+"sheet": "Change Requests",
+"kw": "extend extension early exit move exit date planned exit change date"
+},
+{
+"title": "Extend a service",
+"text": "TSA register, Apply an extension. The panel checks the service qualifies for an extension, shows the impact and raises an Extend request for the forum.",
+"kind": "How to",
+"screen": "register",
+"screenLabel": "TSA register",
+"sheet": "Change Requests",
+"kw": "extension extend term longer"
+},
+{
+"title": "Request a change",
+"text": "Anyone can ask for a change: dates, fees, scope, service levels, an omitted service, plan dates or something else. Request a change (Every month) saves it to Change requests as New, for the programme office to review.",
+"kind": "How to",
+"screen": "request",
+"screenLabel": "Request a change",
+"sheet": "Change Requests",
+"kw": "change request CR raise ask new request"
+},
+{
+"title": "Review a new change request",
+"text": "Change requests: new requests are amber. Pick one and click Review: service dates go through Process a date change, plan dates through the plan change rules, anything else to its forum; or reject it with a reason.",
+"kind": "How to",
+"screen": "changes",
+"screenLabel": "Change requests",
+"sheet": "Change Requests",
+"kw": "review approve reject new CR decide"
+},
+{
+"title": "Record a decision on a change request",
+"text": "Change requests: pick the request, set its decision and date. For a date change, Record decision moves the planned exit date to the approved one.",
+"kind": "How to",
+"screen": "changes",
+"screenLabel": "Change requests",
+"sheet": "Change Requests",
+"kw": "approve decision record forum approved rejected"
+},
+{
+"title": "Send the change request form to people without the Hub",
+"text": "Change requests, Form with your services: saves a copy of the form with your services in its list (fees only if you tick them). People fill it in and send it back; Import change requests brings it in.",
+"kind": "How to",
+"screen": "changes",
+"screenLabel": "Change requests",
+"sheet": "Change Requests",
+"kw": "form file standalone send leads stakeholders import"
+},
+{
+"title": "Import change request forms",
+"text": "Change requests, Import change requests: pick the form files people sent back. Each comes in as a New request; one already in is refused.",
+"kind": "How to",
+"screen": "changes",
+"screenLabel": "Change requests",
+"sheet": "Change Requests",
+"kw": "import form file"
+},
+{
+"title": "Import the TSA schedule",
+"text": "TSA register, Import the schedule: pick the seller's schedule (.xlsx or .csv), match its columns, check, then import. A new version of the schedule is compared with the register and each change is logged.",
+"kind": "How to",
+"screen": "register",
+"screenLabel": "TSA register",
+"sheet": "TSA Register",
+"kw": "schedule import seller upload load services"
+},
+{
+"title": "Add a service",
+"text": "TSA register, + Add a service; or import the seller's schedule. Without the panel, type it in the first empty row of the TSA Register sheet.",
+"kind": "How to",
+"screen": "register",
+"screenLabel": "TSA register",
+"sheet": "TSA Register",
+"kw": "new service add TSA"
+},
+{
+"title": "Move to the new reporting month",
+"text": "Click the reporting month in the title bar (or This month on Home) and pick the month end. Every report and pack follows it.",
+"kind": "How to",
+"screen": "home",
+"screenLabel": "Home",
+"sheet": "Home",
+"kw": "reporting date month RD period change month"
+},
+{
+"title": "This month's workflow",
+"text": "Home lists the 15 steps of the month. Steps the Hub can check tick themselves; tick the others when done.",
+"kind": "How to",
+"screen": "home",
+"screenLabel": "Home",
+"sheet": "Home",
+"kw": "checklist steps workflow month tick"
+},
+{
+"title": "Ask the leads for their reports",
+"text": "Home, Start this month's reporting: opens one email to every workstream lead, for you to attach the report file and send. At the Connected level, leads use the Teams tab instead.",
+"kind": "How to",
+"screen": "home",
+"screenLabel": "Home",
+"sheet": "Workstream Reports",
+"kw": "email leads reports ask chase"
+},
+{
+"title": "Bring in the workstream reports",
+"text": "Workstream report, Import reports: pick the report files the leads sent, and tick what leads sent from Teams or the web page. Only reports for the reporting month come in. Their new risks, issues and decisions go into RAID as New. Without the panel, paste each file's Export block into its section on the Workstream Reports sheet.",
+"kind": "How to",
+"screen": "report",
+"screenLabel": "Workstream report",
+"sheet": "Workstream Reports",
+"kw": "import report file paste lead report teams submissions take in"
+},
+{
+"title": "Bring in change requests sent from Teams",
+"text": "Change requests, Sent in from Teams: tick the requests leads sent from their Teams tab or web page; they arrive as New, dated the day they were sent.",
+"kind": "How to",
+"screen": "changes",
+"screenLabel": "Change requests",
+"sheet": "Change Requests",
+"kw": "change request teams web page submission take in"
+},
+{
+"title": "Publish to Teams automatically",
+"text": "Connected level, Publish automatically: the panel publishes when you set a new reporting date, after you bring in reports and requests, and when you open the Hub if the last publish is over a day old. Publish now publishes at once.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": null,
+"kw": "publish automatic teams sharepoint snapshot"
+},
+{
+"title": "Choose which parts of the Hub you use",
+"text": "Set-up wizard, Which parts you use: switch off the parts you don't need (pass-through, work orders, Day 1 and so on). They leave the menu, Home and the reports.",
+"kind": "How to",
+"screen": "setup",
+"screenLabel": "Set-up wizard",
+"sheet": "Start Here",
+"kw": "parts modules switch off on use pass-through"
+},
+{
+"title": "Write or check a workstream report",
+"text": "Workstream report: pick the workstream, set its RAG and trend, write the summary, path to green and the rest; add risks, issues and decisions.",
+"kind": "How to",
+"screen": "report",
+"screenLabel": "Workstream report",
+"sheet": "Workstream Reports",
+"kw": "RAG status commentary path to green"
+},
+{
+"title": "Accept new risks and issues from the reports",
+"text": "RAID and actions: items raised in this month's reports come in as New (amber). Open each one and set it to Open, or remove it.",
+"kind": "How to",
+"screen": "raid",
+"screenLabel": "RAID and actions",
+"sheet": "Risks",
+"kw": "new risk issue decision report raised accept"
+},
+{
+"title": "Add a risk, issue, action or decision",
+"text": "RAID and actions: choose the tab, then Add.",
+"kind": "How to",
+"screen": "raid",
+"screenLabel": "RAID and actions",
+"sheet": "Risks",
+"kw": "risk issue action decision assumption dependency add"
+},
+{
+"title": "Overdue actions",
+"text": "RAID and actions, Actions tab: the Overdue filter. Home's health check counts them too.",
+"kind": "How to",
+"screen": "raid",
+"screenLabel": "RAID and actions",
+"sheet": "Actions",
+"kw": "overdue late action due"
+},
+{
+"title": "Consolidated report for the month",
+"text": "Consolidated reporting: every workstream's status for the month, from the reports. Edit this month's wording; past months are read-only.",
+"kind": "How to",
+"screen": "consolidated",
+"screenLabel": "Consolidated reporting",
+"sheet": "Consolidated WS Reporting",
+"kw": "consolidated status RAG month history"
+},
+{
+"title": "Prepare a governance pack",
+"text": "Governance pack: pick the forum, choose its sections, add the team's commentary, then print or save as PDF, or save it as PowerPoint.",
+"kind": "How to",
+"screen": "pack",
+"screenLabel": "Governance pack",
+"sheet": null,
+"kw": "pack steering committee forum board PDF PowerPoint slides"
+},
+{
+"title": "Executive summary",
+"text": "Executive summary: one page for the steering committee. Choose sections hides tiles and sections; each section takes a comment, printed with it.",
+"kind": "How to",
+"screen": "exec",
+"screenLabel": "Executive summary",
+"sheet": null,
+"kw": "summary one page steering executives"
+},
+{
+"title": "Fees and costs",
+"text": "Finance: TSA fees by year, forecast against the current plan or the original contract, invoiced actuals, pass-through, work orders and one-off costs.",
+"kind": "How to",
+"screen": "finance",
+"screenLabel": "Finance",
+"sheet": "TSA Cost Tracker",
+"kw": "fees cost budget forecast spend money finance cap"
+},
+{
+"title": "Check invoices received",
+"text": "Invoices log: each invoice from the other party, checked against the TSA fees. A difference shows as a Check; give a reason in Variance accepted to clear it.",
+"kind": "How to",
+"screen": "invoices",
+"screenLabel": "Invoices log",
+"sheet": "Invoices Log",
+"kw": "invoice received check variance"
+},
+{
+"title": "Send our invoice",
+"text": "Our invoice: pick the month, check which lines are taxed, then print or save as PDF.",
+"kind": "How to",
+"screen": "invoice",
+"screenLabel": "Our invoice",
+"sheet": "Our Invoice",
+"kw": "invoice reverse services bill tax VAT"
+},
+{
+"title": "Pass-through expenses",
+"text": "Pass-through: costs the other party passes on at cost, outside the TSA fees (licences, audits and so on).",
+"kind": "How to",
+"screen": "passthrough",
+"screenLabel": "Pass-through",
+"sheet": "Pass-through Expenses",
+"kw": "pass-through pass through expenses recharge"
+},
+{
+"title": "Re-baseline the plan",
+"text": "Baselines: start a re-baseline as a Draft; it becomes current once its decision is Made. Reports measure against the current baseline.",
+"kind": "How to",
+"screen": "baselines",
+"screenLabel": "Baselines",
+"sheet": "Baselines",
+"kw": "baseline rebaseline original contract plan"
+},
+{
+"title": "Readiness interviews",
+"text": "Readiness interviews: one per service before it exits; record the answers, who was there and the agreed actions. Mark one Not needed if it isn't.",
+"kind": "How to",
+"screen": "interview",
+"screenLabel": "Readiness interviews",
+"sheet": "Readiness Interview",
+"kw": "interview readiness exit ready"
+},
+{
+"title": "Exit plan and Gantt",
+"text": "Exit plan: activities and milestones, the Gantt, the critical path and late items. Move a date through the plan change rules.",
+"kind": "How to",
+"screen": "plan",
+"screenLabel": "Exit plan",
+"sheet": "Plan & Gantt",
+"kw": "plan gantt milestone activity critical path"
+},
+{
+"title": "Move a plan date",
+"text": "Exit plan: open the activity and change its date. Moves the plan change rules allow happen at once; others raise a plan change request for the forum.",
+"kind": "How to",
+"screen": "plan",
+"screenLabel": "Exit plan",
+"sheet": "Change Requests",
+"kw": "plan date move slip milestone"
+},
+{
+"title": "Day 1 plan",
+"text": "Day 1 plan: the checklist before and on closing.",
+"kind": "How to",
+"screen": "day1",
+"screenLabel": "Day 1 plan",
+"sheet": "Day 1",
+"kw": "day one closing checklist"
+},
+{
+"title": "First 100 days",
+"text": "First 100 days: isolation, security and brand tasks after closing.",
+"kind": "How to",
+"screen": "f100",
+"screenLabel": "First 100 days",
+"sheet": "First 100 Days",
+"kw": "hundred days post closing"
+},
+{
+"title": "Calendar and key dates",
+"text": "Calendar: exits, notice deadlines, forums, actions, decisions and interviews. Save it to Outlook as an .ics file.",
+"kind": "How to",
+"screen": "dates",
+"screenLabel": "Calendar",
+"sheet": "Calendar",
+"kw": "calendar dates deadlines notice ics outlook key dates"
+},
+{
+"title": "Notice deadlines",
+"text": "The TSA register shows each service's notice deadline; the Calendar and Home list those coming up.",
+"kind": "How to",
+"screen": "register",
+"screenLabel": "TSA register",
+"sheet": "TSA Register",
+"kw": "notice deadline termination notice"
+},
+{
+"title": "Vendor consents",
+"text": "Third parties: the consents the separation needs, when requested and received.",
+"kind": "How to",
+"screen": "thirdparties",
+"screenLabel": "Third parties",
+"sheet": "Third Parties",
+"kw": "consent vendor third party contract"
+},
+{
+"title": "Data requests and work orders",
+"text": "Data requests: data asked of the other party and when it is due. Work orders: extra work under the TSA, quoted and approved.",
+"kind": "How to",
+"screen": "datareq",
+"screenLabel": "Data requests",
+"sheet": "Data Requests",
+"kw": "data request work order"
+},
+{
+"title": "Obligations",
+"text": "Obligations: contract obligations and entitlements with their next due date.",
+"kind": "How to",
+"screen": "obligations",
+"screenLabel": "Obligations",
+"sheet": "Obligations",
+"kw": "obligation entitlement contract"
+},
+{
+"title": "People",
+"text": "People: everyone on the programme, with their role and workstream. Remove someone with Remove from the register.",
+"kind": "How to",
+"screen": "people",
+"screenLabel": "People",
+"sheet": "People",
+"kw": "person people lead owner contact"
+},
+{
+"title": "Data quality",
+"text": "Data quality: every check on the Hub's data, errors first. Each says where to look and how to fix it.",
+"kind": "How to",
+"screen": "dq",
+"screenLabel": "Data quality",
+"sheet": "Data Quality",
+"kw": "errors checks warnings data quality fix"
+},
+{
+"title": "Change log",
+"text": "Change log: every change the panel has made, who made it and when.",
+"kind": "How to",
+"screen": "changelog",
+"screenLabel": "Change log",
+"sheet": "Change Log",
+"kw": "audit log history who changed"
+},
+{
+"title": "Set-up questions",
+"text": "Set-up wizard: the set-up questions, answered once. They fill in the Start Here sheet.",
+"kind": "How to",
+"screen": "setup",
+"screenLabel": "Set-up wizard",
+"sheet": "Start Here",
+"kw": "set up setup start here wizard questions"
+},
+{
+"title": "Workstreams",
+"text": "Set-up wizard, Workstreams step; or Your workstreams on Start Here.",
+"kind": "How to",
+"screen": "setup",
+"screenLabel": "Set-up wizard",
+"sheet": "Start Here",
+"kw": "workstream add rename"
+},
+{
+"title": "Show the hidden tabs",
+"text": "The panel hides the tabs you do not need while it is open and shows them again when you close it. Contents opens any sheet, and turns Tidy the tabs off. Without the panel: right-click any tab, Unhide, select every sheet, OK.",
+"kind": "How to",
+"screen": "contents",
+"screenLabel": "Contents (every sheet)",
+"sheet": "Contents",
+"kw": "hidden tabs sheets unhide show tidy missing"
+},
+{
+"title": "Open the panel in a large window",
+"text": "Click Full window in the title bar. Keep the panel open while you use it.",
+"kind": "How to",
+"screen": null,
+"screenLabel": null,
+"sheet": null,
+"kw": "full window bigger large wider"
+},
+{
+"title": "The Connected level (Teams and web page)",
+"text": "Connected level: the SharePoint site settings, publishing (automatic or Publish now), and Import reports for what leads sent.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": null,
+"kw": "teams sharepoint connected publish web page submissions"
+},
+{
+"title": "Home",
+"text": "The Home screen in the panel.",
+"kind": "Screen",
+"screen": "home",
+"screenLabel": "Home"
+},
+{
+"title": "Calendar",
+"text": "The Calendar screen in the panel.",
+"kind": "Screen",
+"screen": "dates",
+"screenLabel": "Calendar"
+},
+{
+"title": "Workstream report",
+"text": "The Workstream report screen in the panel.",
+"kind": "Screen",
+"screen": "report",
+"screenLabel": "Workstream report"
+},
+{
+"title": "Consolidated reporting",
+"text": "The Consolidated reporting screen in the panel.",
+"kind": "Screen",
+"screen": "consolidated",
+"screenLabel": "Consolidated reporting"
+},
+{
+"title": "Request a change",
+"text": "The Request a change screen in the panel.",
+"kind": "Screen",
+"screen": "request",
+"screenLabel": "Request a change"
+},
+{
+"title": "Readiness interviews",
+"text": "The Readiness interviews screen in the panel.",
+"kind": "Screen",
+"screen": "interview",
+"screenLabel": "Readiness interviews"
+},
+{
+"title": "Our invoice",
+"text": "The Our invoice screen in the panel.",
+"kind": "Screen",
+"screen": "invoice",
+"screenLabel": "Our invoice"
+},
+{
+"title": "Governance pack",
+"text": "The Governance pack screen in the panel.",
+"kind": "Screen",
+"screen": "pack",
+"screenLabel": "Governance pack"
+},
+{
+"title": "Executive summary",
+"text": "The Executive summary screen in the panel.",
+"kind": "Screen",
+"screen": "exec",
+"screenLabel": "Executive summary"
+},
+{
+"title": "Finance",
+"text": "The Finance screen in the panel.",
+"kind": "Screen",
+"screen": "finance",
+"screenLabel": "Finance"
+},
+{
+"title": "Data quality",
+"text": "The Data quality screen in the panel.",
+"kind": "Screen",
+"screen": "dq",
+"screenLabel": "Data quality"
+},
+{
+"title": "Connected level",
+"text": "The Connected level screen in the panel.",
+"kind": "Screen",
+"screen": "connect",
+"screenLabel": "Connected level"
+},
+{
+"title": "TSA register",
+"text": "The TSA register screen in the panel.",
+"kind": "Screen",
+"screen": "register",
+"screenLabel": "TSA register"
+},
+{
+"title": "People",
+"text": "The People screen in the panel.",
+"kind": "Screen",
+"screen": "people",
+"screenLabel": "People"
+},
+{
+"title": "Change requests",
+"text": "The Change requests screen in the panel.",
+"kind": "Screen",
+"screen": "changes",
+"screenLabel": "Change requests"
+},
+{
+"title": "Invoices log",
+"text": "The Invoices log screen in the panel.",
+"kind": "Screen",
+"screen": "invoices",
+"screenLabel": "Invoices log"
+},
+{
+"title": "RAID and actions",
+"text": "The RAID and actions screen in the panel.",
+"kind": "Screen",
+"screen": "raid",
+"screenLabel": "RAID and actions"
+},
+{
+"title": "Obligations",
+"text": "The Obligations screen in the panel.",
+"kind": "Screen",
+"screen": "obligations",
+"screenLabel": "Obligations"
+},
+{
+"title": "Third parties",
+"text": "The Third parties screen in the panel.",
+"kind": "Screen",
+"screen": "thirdparties",
+"screenLabel": "Third parties"
+},
+{
+"title": "Data requests",
+"text": "The Data requests screen in the panel.",
+"kind": "Screen",
+"screen": "datareq",
+"screenLabel": "Data requests"
+},
+{
+"title": "Work orders",
+"text": "The Work orders screen in the panel.",
+"kind": "Screen",
+"screen": "workorders",
+"screenLabel": "Work orders"
+},
+{
+"title": "Pass-through",
+"text": "The Pass-through screen in the panel.",
+"kind": "Screen",
+"screen": "passthrough",
+"screenLabel": "Pass-through"
+},
+{
+"title": "Baselines",
+"text": "The Baselines screen in the panel.",
+"kind": "Screen",
+"screen": "baselines",
+"screenLabel": "Baselines"
+},
+{
+"title": "Change log",
+"text": "The Change log screen in the panel.",
+"kind": "Screen",
+"screen": "changelog",
+"screenLabel": "Change log"
+},
+{
+"title": "Exit plan",
+"text": "The Exit plan screen in the panel.",
+"kind": "Screen",
+"screen": "plan",
+"screenLabel": "Exit plan"
+},
+{
+"title": "Day 1 plan",
+"text": "The Day 1 plan screen in the panel.",
+"kind": "Screen",
+"screen": "day1",
+"screenLabel": "Day 1 plan"
+},
+{
+"title": "First 100 days",
+"text": "The First 100 days screen in the panel.",
+"kind": "Screen",
+"screen": "f100",
+"screenLabel": "First 100 days"
+},
+{
+"title": "Contents (every sheet)",
+"text": "The Contents (every sheet) screen in the panel.",
+"kind": "Screen",
+"screen": "contents",
+"screenLabel": "Contents (every sheet)"
+},
+{
+"title": "Set-up wizard",
+"text": "The Set-up wizard screen in the panel.",
+"kind": "Screen",
+"screen": "setup",
+"screenLabel": "Set-up wizard"
+},
+{
+"title": "Home",
+"text": "Where the programme office starts each day: this month's workflow, the health check and what is coming up.",
+"kind": "Sheet",
+"sheet": "Home"
+},
+{
+"title": "Calendar",
+"text": "Every date in one calendar: exits, notice deadlines, forums, actions, decisions and interviews.",
+"kind": "Sheet",
+"sheet": "Calendar"
+},
+{
+"title": "TSA Register",
+"text": "Every service: owners, fees, exit dates, notice deadlines and RAG.",
+"kind": "Sheet",
+"sheet": "TSA Register"
+},
+{
+"title": "TSA Cost Tracker",
+"text": "TSA fees by month, forecast and actual, against the fee cap.",
+"kind": "Sheet",
+"sheet": "TSA Cost Tracker"
+},
+{
+"title": "One-off Costs",
+"text": "The one-off separation budget, actuals and forecast.",
+"kind": "Sheet",
+"sheet": "One-off Costs"
+},
+{
+"title": "Consolidated WS Reporting",
+"text": "This month's status for every workstream, built from the reports; the history of past months.",
+"kind": "Sheet",
+"sheet": "Consolidated WS Reporting"
+},
+{
+"title": "RAID Summary",
+"text": "Risks, issues, decisions, assumptions and actions on one page.",
+"kind": "Sheet",
+"sheet": "RAID Summary"
+},
+{
+"title": "Actions",
+"text": "Every action, its owner and due date.",
+"kind": "Sheet",
+"sheet": "Actions"
+},
+{
+"title": "Plan & Gantt",
+"text": "The exit plan: activities, milestones and the Gantt.",
+"kind": "Sheet",
+"sheet": "Plan & Gantt"
+},
+{
+"title": "Readiness Interview",
+"text": "The readiness interview for each service before it exits: script and record.",
+"kind": "Sheet",
+"sheet": "Readiness Interview"
+},
+{
+"title": "Day 1",
+"text": "The Day 1 checklist, before and on closing.",
+"kind": "Sheet",
+"sheet": "Day 1"
+},
+{
+"title": "First 100 Days",
+"text": "Isolation, security and brand tasks for the first 100 days after closing.",
+"kind": "Sheet",
+"sheet": "First 100 Days"
+},
+{
+"title": "Workstream Reports",
+"text": "The Hub's inbox for each workstream's monthly report.",
+"kind": "Sheet",
+"sheet": "Workstream Reports"
+},
+{
+"title": "Change Requests",
+"text": "Extensions, early exits and other change requests, with their impact and decision.",
+"kind": "Sheet",
+"sheet": "Change Requests"
+},
+{
+"title": "Invoices Log",
+"text": "Invoices received and issued, checked against the TSA fees.",
+"kind": "Sheet",
+"sheet": "Invoices Log"
+},
+{
+"title": "Our Invoice",
+"text": "The invoice for the services we provide, ready to print or save as PDF.",
+"kind": "Sheet",
+"sheet": "Our Invoice"
+},
+{
+"title": "Risks",
+"text": "The risk log, with the risks raised in this month's reports.",
+"kind": "Sheet",
+"sheet": "Risks"
+},
+{
+"title": "Issues",
+"text": "The issue log, with the issues raised in this month's reports.",
+"kind": "Sheet",
+"sheet": "Issues"
+},
+{
+"title": "Decisions",
+"text": "Decisions needed and made, and the forum that makes them.",
+"kind": "Sheet",
+"sheet": "Decisions"
+},
+{
+"title": "Assumptions & Dependencies",
+"text": "The assumptions the plan rests on and what it depends on.",
+"kind": "Sheet",
+"sheet": "Assumptions & Dependencies"
+},
+{
+"title": "Exit Readiness",
+"text": "How ready each service is to exit, from the interviews.",
+"kind": "Sheet",
+"sheet": "Exit Readiness"
+},
+{
+"title": "Third Parties",
+"text": "Third-party contracts and the consents the separation needs.",
+"kind": "Sheet",
+"sheet": "Third Parties"
+},
+{
+"title": "Regulatory",
+"text": "Regulatory approvals and filings, by regulator.",
+"kind": "Sheet",
+"sheet": "Regulatory"
+},
+{
+"title": "SLA",
+"text": "Monthly service level results for every service.",
+"kind": "Sheet",
+"sheet": "SLA"
+},
+{
+"title": "Obligations",
+"text": "Contract obligations and entitlements, with their next due date.",
+"kind": "Sheet",
+"sheet": "Obligations"
+},
+{
+"title": "Data Requests",
+"text": "Data requested from the other party, and when it is due.",
+"kind": "Sheet",
+"sheet": "Data Requests"
+},
+{
+"title": "Work Orders",
+"text": "Extra work ordered under the TSA, quoted and approved.",
+"kind": "Sheet",
+"sheet": "Work Orders"
+},
+{
+"title": "Pass-through Expenses",
+"text": "Costs passed on at cost, outside the TSA fees.",
+"kind": "Sheet",
+"sheet": "Pass-through Expenses"
+},
+{
+"title": "Baselines",
+"text": "The agreed plans the reports measure against.",
+"kind": "Sheet",
+"sheet": "Baselines"
+},
+{
+"title": "Links",
+"text": "Links between items the registers cannot show.",
+"kind": "Sheet",
+"sheet": "Links"
+},
+{
+"title": "Data Quality",
+"text": "Every check on the Hub's data: errors first, then warnings.",
+"kind": "Sheet",
+"sheet": "Data Quality"
+},
+{
+"title": "Start Here",
+"text": "The set-up questions, answered once.",
+"kind": "Sheet",
+"sheet": "Start Here"
+},
+{
+"title": "Parameters",
+"text": "Your set-up answers, on one page.",
+"kind": "Sheet",
+"sheet": "Parameters"
+},
+{
+"title": "Lists",
+"text": "Workstreams, entities, currencies, forums and the other lists the drop-downs use.",
+"kind": "Sheet",
+"sheet": "Lists"
+},
+{
+"title": "Library",
+"text": "The library of standard TSA services to start from.",
+"kind": "Sheet",
+"sheet": "Library"
+},
+{
+"title": "People",
+"text": "Everyone on the programme, with their role and workstream.",
+"kind": "Sheet",
+"sheet": "People"
+},
+{
+"title": "AI Prompts",
+"text": "Prompts for your AI assistant to pull set-up answers out of the deal documents.",
+"kind": "Sheet",
+"sheet": "AI Prompts"
+},
+{
+"title": "Before you start",
+"text": "- Open the Hub, then the panel: Home tab › TransitionSuite. The menu on the left has five groups: Every month, Reports, Registers, Plans and Set-up. Choose a group's name to fold it away. - Need more room? Choose ⤢ Full window in the panel's title bar, or drag the panel's edge wider. - Today and the reporting month are different. Alerts (what's overdue or due soon) count from today. Reports and pa…",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Move to the new reporting month",
+"text": "Choose the reporting month in the panel's title bar (or This month on Home) and pick the last day of the new month. Every sheet, report and pack follows it. If you move back a month, the panel warns you first, then shows that month's reports from the stored history.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Check the calendar for the coming weeks",
+"text": "Every month › Calendar. It shows contract dates, notice deadlines, forum meetings, actions and decisions. Choose a day to see what falls on it. Download (.ics) saves the dates as a calendar file for Outlook.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Ask the workstream leads for their reports",
+"text": "On Home, choose Start this month's reporting. It writes one email to every lead, ready to send from your own mail. - Leads with the report file (Levels 1 and 2) fill in the file and email it back. - Leads on Teams or the web page (the Connected level) fill in My workstream report there.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Bring the reports in and check them",
+"text": "Every month › Workstream report. - Report files: choose Import reports and pick the files the leads sent. Several at once is fine. Each one goes into its workstream's section. - Teams or web page: choose Reports › Connected level › Check for submissions, then Take in. - Without either: type the report on this screen with the lead. Check each workstream's RAG, summary and path to green. Home shows …",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Review new risks, issues and overdue actions",
+"text": "Registers › RAID and actions. New items raised on reports are marked New: accept each one into the log, or remove it. Starter suggestions are marked Suggested: adopt them (Open) or Remove them. Then look at the overdue actions.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Update plan progress and readiness interviews",
+"text": "- Plans › Exit plan: record progress on tasks and milestones. A task that now clashes with the one before it shows in red. Moving a date follows the plan change rules, and some moves need a change request. - Every month › Readiness interviews: hold the interviews that are due. Use Not needed for any that are not.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Process date changes and change requests",
+"text": "Registers › Change requests. For each request marked New, choose Review: - service dates go through Process a date change, which shows the impact; - plan dates go through the plan change rules; - everything else goes to its forum as Pending. You can also Reject a request, with a reason. Record the forums' decisions with Record decision: the TSA register follows an approved date by itself.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Chase vendor consents",
+"text": "Registers › Third parties. Chase the consents still outstanding, starting with those blocking a service from moving across.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Follow up data requests and work orders",
+"text": "Registers › Data requests and Work orders. Use the Overdue filter, then follow up with the other party.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Check the TSA cost tracker is up to date",
+"text": "Open the TSA Cost Tracker sheet (or Set-up › Contents). Check that this month's fees, changes and credits are in and look right. Reports › Finance shows the year-by-year picture: TSA fees, pass-through, work orders and one-off costs, compared with the current baseline or the original contract.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Check the invoices received against the TSA fees",
+"text": "Registers › Invoices log. Record each invoice received. Lines outside the agreed tolerance are flagged. Accept a difference by giving a reason in \"Variance accepted (reason)\", or query it.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Send our invoice for the reverse services",
+"text": "Every month › Our invoice. Check the month, the lines and which ones are taxed, then print it or save it as a PDF and send it. (On a Mac, the panel saves the invoice as a web page in Downloads: open it and print from there.)",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Clear data quality errors",
+"text": "Reports › Data quality. Fix the errors before you make the packs, so the numbers in them are right. Each check says where to look. Warnings are worth a look too.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Review the consolidated report and save the month",
+"text": "Every month › Consolidated reporting. This is built from the workstream reports. Check each workstream's card and add the programme commentary. Earlier months are kept as history and stay read-only.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Prepare the governance packs",
+"text": "Every month › Governance pack. Pick the forum, choose its sections and write your commentary. - Print or save as PDF for a paper pack. - PowerPoint for slides you can edit before sending. Select an ID or a workstream in the pack to see the detail behind it. For leadership, Reports › Executive summary is one page. At the Connected level, finish with Reports › Connected level › Publish now, so leads…",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "When something changes mid-month",
+"text": "| What | Where | |---|---| | A stakeholder asks for a change | Every month › Request a change. It goes into Change Requests as New. | | The seller sends a new TSA schedule | Registers › TSA register › Import the schedule. Changes are logged in Change Requests. | | Leadership agrees the plan itself has changed | Registers › Baselines › Start a re-baseline. It becomes current once its decision is Ma…",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Help",
+"text": "- Set-up › Contents lists every sheet and what it is for. - Every sheet links to the same sheet in the demo Hub (\"See this sheet with demo data\"), so you can see how it looks when filled in. - Questions: Whisper Consulting, through your usual contact.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "What the client already has",
+"text": "TransitionSuite installs into the client's own Microsoft 365. It doesn't set any of this up: - Microsoft 365 with Excel (Windows, Mac or the web). - SharePoint and Teams, already in use. - Usually a team for the programme. Every team in Teams has its own SharePoint site, and that site becomes the programme site. Its Owners and Members groups are the programme office and the leads. For the dry run …",
+"kind": "Guide",
+"guide": "Getting started"
+},
+{
+"title": "The path",
+"text": "| Step | Who | Rough time | Time taken | Where it got complicated | |---|---|---|---|---| | 1. Deploy the add-in | Client IT | 30 min | | | | 2. Open the empty Hub | Programme office | 5 min | | | | 3. The set-up wizard | Programme office | 1 to 2 hours | | | | 4. The first month | Programme office, leads | half a day across the month | | | | 5. The Connected level (optional) | Client IT, then the…",
+"kind": "Guide",
+"guide": "Getting started"
+},
+{
+"title": "Deploy the add-in (client IT)",
+"text": "Follow INSTALL-CLIENT-IT.md, Steps 1 to 5. - A client hosts the add-in files on its own web address and deploys the manifest through the Microsoft 365 admin center, under Integrated apps. - For the dry run, the test site is the host. Deploy the test site's manifest, manifest.xml at https://timothythomas1968.github.io/smo-hub-addin-test/, through Integrated apps to yourself and Test Lead. Your side…",
+"kind": "Guide",
+"guide": "Getting started"
+},
+{
+"title": "Open the empty Hub (programme office)",
+"text": "Download TransitionSuite-Hub-UK-blank-with-panel.xlsx from the test site's workbooks/ folder, and the DEMO beside it. Save both in the same folder: every sheet links to the same sheet in the DEMO. Open the Hub. What you should see: the Hub opens on Home and the TransitionSuite panel opens by itself, on the set-up wizard.",
+"kind": "Guide",
+"guide": "Getting started"
+},
+{
+"title": "The set-up wizard (programme office)",
+"text": "The panel's wizard writes the same answers as the Start Here sheet, so do it once, in one of the two. Each step has Save and continue, and you can come back to any step. | Wizard step | What it asks | Rough time | |---|---|---| | The deal | About the programme (6 questions), key dates (2), money (5) | 15 min | | Contract terms | The TSA's terms (11), extension fee mark-ups (8), invoices and paymen…",
+"kind": "Guide",
+"guide": "Getting started"
+},
+{
+"title": "The first month (programme office, with the leads)",
+"text": "Follow USER-GUIDE.md, steps 1 to 15. For a dry run, the useful ones to time are: - move to the reporting month (step 1); - ask the leads for reports (step 3) and bring one in (step 4); - record a change request (step 7); - clear the data quality errors (step 13); - make one governance pack, printed and as PowerPoint (step 15).",
+"kind": "Guide",
+"guide": "Getting started"
+},
+{
+"title": "The Connected level (optional; client IT, then the programme office)",
+"text": "Only if the client wants leads and executives in Teams or a web page. Follow CONNECTED-SETUP.md. It goes into the programme's existing team and site: - Client IT: - the app registration (Sites.Selected, redirect to the host's auth.html); - the lists script, tools/connected/setup-lists.ps1, on the programme site, with the team's Owners as the office and its Members as the leads; - the Teams app pac…",
+"kind": "Guide",
+"guide": "Getting started"
+},
+{
+"title": "After the dry run",
+"text": "Send back the timings and the \"where it got complicated\" notes. Each one becomes either a fix to the product or a line in this guide.",
+"kind": "Guide",
+"guide": "Getting started"
+}
+]
+}

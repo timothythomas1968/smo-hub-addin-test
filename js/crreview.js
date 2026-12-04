@@ -1,10 +1,10 @@
 // The programme office's review of a New change request (P1, Tim 20 Nov 2026): send it to its forum (status Pending) or
 // reject it. There is one route for each kind of change: service dates go through Process a date change (datechange.js),
 // plan dates through the exit plan change rules (planimpact.js via daterules.js), everything else straight to the forum.
-import { h, toast, fmtDate, ed, asOf, team, theTeam } from './util.js?v=0.13.0.20261127225700';
-import { openDateChange } from './datechange.js?v=0.13.0.20261127225700';
-import { openPlanChange } from './daterules.js?v=0.13.0.20261127225700';
-import { findService, findPlanItem, readDate, requestLines, exitOf } from './crform.js?v=0.13.0.20261127225700';
+import { h, toast, fmtDate, ed, asOf, team, theTeam, openMail } from './util.js?v=0.13.1.20261204200242';
+import { openDateChange } from './datechange.js?v=0.13.1.20261204200242';
+import { openPlanChange } from './daterules.js?v=0.13.1.20261204200242';
+import { findService, findPlanItem, readDate, requestLines, exitOf } from './crform.js?v=0.13.1.20261204200242';
 
 const isNew = (cr) => /^New\b/i.test(String(cr.get('Status') || ''));
 export { isNew };
@@ -25,7 +25,8 @@ export function replyLink(cr, outcome) {
   if (!to) return null;
   const subj = `Your change request ${cr.get('CR ID') || ''}: ${cr.get('Title') || cr.get('Request type')}`.trim();
   const body = `Hello ${String(cr.get('Requested by') || '').split(' ')[0] || ''},\n\n${outcome}\n\n${team()}`;
-  return h('a.small', { href: `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`, target: '_blank', rel: 'noopener' }, `Email ${cr.get('Requested by') || 'the person who asked'}`);
+  const url = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+  return h('a.small', { href: url, onclick: (e) => { e.preventDefault(); openMail(url); } }, `Email ${cr.get('Requested by') || 'the person who asked'}`);
 }
 
 /** The route a request takes: 'exit' (Process a date change), 'plan' (the plan change rules) or 'forum'. With what it needs. */
@@ -50,7 +51,8 @@ export function openReview(ctx, cr) {
   const { store } = ctx;
   const route = routeOf(store, cr);
   const forums = store.options({ h: 'Approval forum', t: 'I', dv: { name: 'L_Forum' } }) || [];
-  const forum = h('select', { 'aria-label': 'Forum' }, forums.map((f) => h('option', { value: f }, f)));
+  // Starts on "Choose…", not the first forum, so a request can't go to a forum nobody picked (Tim, test 37).
+  const forum = h('select', { 'aria-label': 'Forum' }, h('option', { value: '' }, 'Choose the forum'), forums.map((f) => h('option', { value: f }, f)));
   if (cr.get('Approval forum') && forums.includes(cr.get('Approval forum'))) forum.value = cr.get('Approval forum');
   const note = h('textarea', { rows: 2, placeholder: 'Your note: for a rejection, say why (the person who asked sees it if you email them)' });
   const lines = requestLines(cr);
@@ -65,6 +67,7 @@ export function openReview(ctx, cr) {
     } catch (e) { toast('Could not save: ' + (e.message || e), true); }
   };
   const sendOn = async () => {
+    if (!forum.value) { toast('Choose the forum that decides', true); forum.focus(); return; }
     try {
       const ch = { Status: 'Pending', 'Approval forum': forum.value };
       if (note.value.trim()) ch['Impact summary'] = [String(cr.get('Impact summary') || '').trim(), `${team()}: ${note.value.trim()}`].filter(Boolean).join(' ');

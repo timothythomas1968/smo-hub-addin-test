@@ -1,9 +1,9 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.13.0.20261127225700';
-import { h, fmtDate, fmtMoney, toast, ed, asOf } from '../util.js?v=0.13.0.20261127225700';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.13.0.20261127225700';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.13.0.20261127225700';
-import { buildForm } from '../form.js?v=0.13.0.20261127225700';
+import { openTsaImport } from '../tsaimport.js?v=0.13.1.20261204200242';
+import { h, fmtDate, fmtMoney, toast, ed, asOf } from '../util.js?v=0.13.1.20261204200242';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.13.1.20261204200242';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.13.1.20261204200242';
+import { buildForm } from '../form.js?v=0.13.1.20261204200242';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);
@@ -141,7 +141,7 @@ function detailPanel(ctx, rec) {
         ui.logged = true;
       }
       if (ch['TSA ID']) ui.sel = ch['TSA ID'];
-      toast((n ? `Saved ${n} change${n === 1 ? '' : 's'} to the workbook` : 'Nothing changed') + (ui.logged ? '. The forecast move is logged in TSA Changes.' : '')); ui.logged = false;
+      toast((n ? `Saved ${n} change${n === 1 ? '' : 's'} to the workbook` : 'Nothing changed') + (ui.logged ? '. The forecast move is logged in Change Requests.' : '')); ui.logged = false;
       ctx.rerender();
     } catch (e) { toast('Could not save: ' + (e.message || e), true); }
   };
@@ -154,7 +154,7 @@ function detailPanel(ctx, rec) {
     const showF = () => {
       const f = Number(form.collect()['Forecast exit date'] ?? ui.pending['Forecast exit date'] ?? rec.get('Forecast exit date')) || 0;
       const i = f && planned && f > planned ? impactOf(store, rec, planned, f) : null;
-      fImpact.replaceChildren(...(i ? [h('b', 'Forecast after the planned exit. '), i.lines.join(' '), h('br'), 'Saving logs this in TSA Changes. To move the planned date itself, process a date change.'] : []));
+      fImpact.replaceChildren(...(i ? [h('b', 'Forecast after the planned exit. '), i.lines.join(' '), h('br'), 'Saving logs this in Change Requests. To move the planned date itself, process a date change.'] : []));
     };
     form.el.addEventListener('input', showF); form.el.addEventListener('change', showF);
     showF();

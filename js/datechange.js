@@ -1,10 +1,11 @@
 // Change control on exit dates (evaluation brief B, Tim 6 Nov 2026).
 // The programme office runs change control, so the action is "Process a date change": it raises a change request
-// in TSA Changes (status Pending) with the impact worked out. The planned exit date only moves when the forum
+// in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
-// A forecast exit date stays editable; moving it is logged in TSA Changes as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox } from './util.js?v=0.13.0.20261127225700';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.13.0.20261127225700';
+// A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox } from './util.js?v=0.13.1.20261204200242';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.13.1.20261204200242';
+import { ptOn } from './findata.js?v=0.13.1.20261204200242';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -20,8 +21,18 @@ export function impactOf(store, rec, from, to) {
   const later = to > from;
   out.lines.push(`${later ? 'Exit moves later' : 'Exit moves earlier'} by ${plural(Math.abs(out.months), 'month')} (${fmtDate(from)} → ${fmtDate(to)}).`);
   if (out.fees) out.lines.push(`${out.fees > 0 ? 'Adds about' : 'Saves about'} ${fmtMoney(Math.abs(out.fees), sym)} in fees.`);
-  const notice = num(rec.get('On-time exit notice (days)'));
-  if (notice) out.lines.push(`The exit notice deadline becomes ${fmtDate(to - notice)}${to - notice < asOf(n) ? ' (already passed)' : ''}.`);
+  // Notice (Tim, 4 Dec 2026, test 84): an early exit needs the early exit notice before the new date; an extension needs the
+  // extension notice before the current exit date. Warn when the date chosen doesn't leave it.
+  const T = asOf(n);
+  const notice = num(rec.get(later ? 'On-time exit notice (days)' : 'Early exit notice (days)')) || num(rec.get('On-time exit notice (days)'));
+  if (notice) out.lines.push(`The exit notice deadline becomes ${fmtDate(to - notice)}${to - notice < T ? ' (already passed)' : ''}.`);
+  if (!later && notice && to - notice < T) {
+    out.warn = `Notice period not met: an early exit needs ${notice} days' notice, so ${fmtDate(to)} needed notice by ${fmtDate(to - notice)}. Giving notice today (${fmtDate(T)}), the earliest exit date is ${fmtDate(T + notice)}. Agree a shorter notice with the provider, or choose a later date.`;
+  }
+  const extN = num(rec.get('Extension notice (days)'));
+  if (later && extN && from - extN < T) {
+    out.warn = `Extension notice not met: an extension needs ${extN} days' notice before the current exit (${fmtDate(from)}), so by ${fmtDate(from - extN)}${from - extN < T ? ', which has passed' : ''}. The provider would have to agree to it.`;
+  }
   const long = num(n.LongStop);
   if (long && to > long) out.lines.push(`Beyond the long-stop date (${fmtDate(long)}): this needs a special approval.`);
   const id = rec.get('TSA ID');
@@ -30,7 +41,7 @@ export function impactOf(store, rec, from, to) {
     : plan.filter((r) => num(r.get('Planned finish')) > to);
   if (hit.length) out.lines.push(`${plural(hit.length, 'exit plan item')} ${later ? 'can move with it' : 'now finish after the new exit date and need re-planning'}.`);
   // pass-through charges linked to the service (P7) run on or stop with it
-  if (store.has('tblPassThrough')) {
+  if (ptOn(store)) {
     const ptr = store.records('tblPassThrough').filter((r) => r.get('TSA ID') === id && !/^(Cancelled|Canceled|Ended)$/.test(r.get('Status')) && r.get('Frequency') !== 'One-off');
     const pm = ptr.reduce((a, r) => a + num(r.get('Per month (reporting currency)')), 0);
     if (pm) { out.pt = out.months * pm; out.lines.push(`Linked pass-through (${ptr.map((r) => r.get('PT ID')).join(', ')}) ${out.pt > 0 ? 'adds about' : 'saves about'} ${fmtMoney(Math.abs(out.pt), sym)}: move ${ptr.length === 1 ? 'its' : 'their'} To date with the exit.`); }
@@ -72,7 +83,8 @@ export function openDateChange(ctx, rec, proposed, opts = {}) {
   const show = () => {
     const to = isoToSerial(date.value);
     const i = impactOf(store, rec, planned, to);
-    imp.replaceChildren(...(i.lines.length ? i.lines.map((l) => h('div', l)) : [h('div', 'Pick the new exit date to see the impact.')]));
+    imp.replaceChildren(...(i.lines.length ? i.lines.map((l) => h('div', l)) : [h('div', 'Pick the new exit date to see the impact.')]),
+      ...(i.warn ? [h('div', { style: { color: 'var(--r-fg)', fontWeight: 600, marginTop: '4px' } }, '⚠ ' + i.warn)] : []));
   };
   date.addEventListener('input', show);
   const go = h('button.btn.btn-primary', { type: 'button' }, cr ? 'Send to the forum' : 'Raise the change request');
@@ -88,7 +100,7 @@ export function openDateChange(ctx, rec, proposed, opts = {}) {
         'Request type': to > planned ? 'Extend' : 'Early exit', 'TSA ID': rec.get('TSA ID'),
         Title: `${to > planned ? 'Extend' : 'Early exit'}: ${rec.get('Service name')} to ${fmtDate(to)}`,
         'Raised on': cr ? cr.get('Raised on') || asOf(store.names) : asOf(store.names), 'Exit date before change': planned, 'Proposed exit date': to,
-        'Impact summary': `${reason.value.trim()} ${i.lines.join(' ')}`.trim(), 'Approval forum': forum.value, Status: 'Pending'
+        'Impact summary': `${reason.value.trim()} ${i.lines.join(' ')}${i.warn ? ' ' + i.warn : ''}`.trim(), 'Approval forum': forum.value, Status: 'Pending'
       };
       if (cr) await store.save('tblChange', cr.i, row); else await store.add('tblChange', row);
       back.remove();
@@ -98,7 +110,7 @@ export function openDateChange(ctx, rec, proposed, opts = {}) {
   });
   const back = modal(cr ? `Process a date change: ${cr.get('CR ID') || 'new request'}` : 'Process a date change',
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-      h('p.small.muted', { style: { margin: 0 } }, `${rec.get('TSA ID')} ${rec.get('Service name')}. The planned exit date is part of the agreed plan (now ${fmtDate(planned)}). This raises a change request in TSA Changes, shown in the forum's governance pack under outstanding items. The date moves only when the forum approves it.`),
+      h('p.small.muted', { style: { margin: 0 } }, `${rec.get('TSA ID')} ${rec.get('Service name')}. The planned exit date is part of the agreed plan (now ${fmtDate(planned)}). This raises a change request in Change Requests, shown in the forum's governance pack under outstanding items. The date moves only when the forum approves it.`),
       h('div.field', h('label.field-label', 'New planned exit date'), date),
       h('div.field', h('label.field-label', 'Approval forum'), forum),
       h('div.field', h('label.field-label', 'Reason'), reason),
@@ -145,7 +157,7 @@ export function openDecision(ctx, cr) {
     [h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Cancel'), h('button.btn', { type: 'button', onclick: decide(false) }, 'Reject'), h('button.btn.btn-primary', { type: 'button', onclick: decide(true) }, 'Approve')]);
 }
 
-/** A forecast exit date was saved: log it in TSA Changes so every move has a record. */
+/** A forecast exit date was saved: log it in Change Requests so every move has a record. */
 export async function logForecast(store, rec, from, to) {
   if (!to || from === to) return;
   const i = impactOf(store, rec, from || to, to);
@@ -211,14 +223,14 @@ export function openExtension(ctx) {
           'Approval forum': forum.value, Status: 'Approved', Decision: `Agreed by the parties (${forum.value}); applied to ${plural(chosen.size, 'service')}`, 'Decision date': T });
       }
       back.remove();
-      toast(`Extension applied: ${plural(chosen.size, 'service')} moved by ${m} months and logged in TSA Changes`);
+      toast(`Extension applied: ${plural(chosen.size, 'service')} moved by ${m} months and logged in Change Requests`);
       ctx.rerender();
     } catch (e) { go.disabled = false; toast('Could not apply it: ' + (e.message || e), true); }
   });
   const back = modal('Apply an extension',
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('p.small.muted', { style: { margin: 0 } }, EXTEND_HELP),
-      h('div.banner.warn', h('b', 'Only apply this after management or Legal confirm the extension has been agreed. '), 'Every service you pick gets an approved change request in TSA Changes, and its planned exit date moves.'),
+      h('div.banner.warn', h('b', 'Only apply this after management or Legal confirm the extension has been agreed. '), 'Every service you pick gets an approved change request in Change Requests, and its planned exit date moves.'),
       h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' } }, h('span.small', { style: { fontWeight: 600 } }, 'Extend by'), months, h('span.small', 'months'), h('span.small', { style: { fontWeight: 600, marginLeft: '12px' } }, 'Agreed at'), forum),
       h('div.small', 'Services (all open services that qualify are picked):'), list, total,
       h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px' } }, confirm, 'Management or Legal have confirmed the extension is agreed')),

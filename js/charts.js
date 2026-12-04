@@ -1,5 +1,6 @@
 // Hand-drawn SVG charts for the panel. No libraries; every label is set as text.
 // Colours come from the design tokens (option B): navy, blue, and the status bars.
+import { h } from './util.js?v=0.13.1.20261204200242';
 const NS = 'http://www.w3.org/2000/svg';
 export const COL = { navy: '#003A70', blue: '#007BFF', soft: '#9DBBE0', line: '#ECEFF3', g: '#3AA265', a: '#E0A030', r: '#D9534F', n: '#AAB8C9', ink: '#212529', muted: '#5A6573' };
 
@@ -104,4 +105,11 @@ export function stackColumns(groups, { width = 640, height = 220, fmt = String, 
     el(s, 'text', { x: gi * gw + gw / 2, y: height - 6, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 700, fill: COL.navy }, g.label);
   });
   return s;
+}
+
+/** A small key under a chart: [{c: colour, label}]. */
+export function legend(items) {
+  return h('div.small', { style: { display: 'flex', gap: '14px', flexWrap: 'wrap', marginTop: '6px', color: 'var(--ink-muted)' } },
+    items.map((it) => h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+      h('span', { 'aria-hidden': 'true', style: { width: '10px', height: '10px', borderRadius: '2px', background: it.c, display: 'inline-block' } }), it.label)));
 }

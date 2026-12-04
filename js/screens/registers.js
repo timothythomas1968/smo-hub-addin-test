@@ -1,14 +1,17 @@
 // The other registers (0.10 item 2): one screen design, set up per table. A searchable list with status filters,
 // and the same edit panel as the TSA register, built from the workbook's column definitions (schema.json).
 // Each has a worksheet behind it, so the workbook still works without the add-in.
-import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf } from '../util.js?v=0.13.0.20261127225700';
-import { buildForm, personLabel } from '../form.js?v=0.13.0.20261127225700';
-import { LIVE } from '../live.js?v=0.13.0.20261127225700';
-import { openDecision, OPEN_CR } from '../datechange.js?v=0.13.0.20261127225700';
-import { openReview, isNew } from '../crreview.js?v=0.13.0.20261127225700';
-import { openCRImport } from '../crimport.js?v=0.13.0.20261127225700';
-import { requestLines } from '../crform.js?v=0.13.0.20261127225700';
-import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.13.0.20261127225700';
+import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf } from '../util.js?v=0.13.1.20261204200242';
+import { buildForm, personLabel } from '../form.js?v=0.13.1.20261204200242';
+import { LIVE } from '../live.js?v=0.13.1.20261204200242';
+import { openDecision, OPEN_CR } from '../datechange.js?v=0.13.1.20261204200242';
+import { openReview, isNew } from '../crreview.js?v=0.13.1.20261204200242';
+import { makeServicesForm } from '../crformfile.js?v=0.13.1.20261204200242';
+import { openCRImport } from '../crimport.js?v=0.13.1.20261204200242';
+import { openReportImport } from '../wrimport.js?v=0.13.1.20261204200242';
+import * as CN from '../connected.js?v=0.13.1.20261204200242';
+import { requestLines } from '../crform.js?v=0.13.1.20261204200242';
+import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.13.1.20261204200242';
 
 /** cfg: t (table), title, lede, id (ID column), name (title column), cols [[header, label, kind]], status (column),
  *  search [headers], use (set-up answer that switches the module on), late(r, T) for the "Overdue" filter. */
@@ -70,7 +73,7 @@ export function registerScreen(cfg) {
           h('div', h('h1', ed(cfg.title)), h('p.lede', ed(cfg.lede))),
           h('button.btn', { type: 'button', onclick: () => store.show(cfg.t, sel ? sel.i : null).catch((e) => toast(e.message, true)) }, 'Show in the worksheet'),
           cfg.head ? cfg.head(ctx) : null,
-          h('button.btn.btn-primary', { type: 'button', onclick: () => { ui.adding = true; ui.sel = null; rerender(); } }, `+ Add ${cfg.one || 'an item'}`)),
+          cfg.noAdd ? null : h('button.btn.btn-primary', { type: 'button', onclick: () => { ui.adding = true; ui.sel = null; rerender(); } }, `+ Add ${cfg.one || 'an item'}`)),
         cfg.banner ? cfg.banner(ctx, all, (k) => { ui.f = k; rerender(); }) : null,
         h('div.filters', search,
           Object.entries(tests).map(([k, [label, fn]]) => h('button.fchip', { type: 'button', 'aria-pressed': String(ui.f === k), onclick: () => { ui.f = k; rerender(); } }, label, h('span.n', String(all.filter(fn).length))))),
@@ -80,7 +83,7 @@ export function registerScreen(cfg) {
 }
 
 function fieldsFor(store, cfg) {
-  return store.schema[cfg.t].cols.filter((c) => !(c.h === cfg.id && c.t === 'C')).map((c) => (c.h === cfg.name ? { h: c.h, full: true } : c.f === 'long' ? { h: c.h, full: true } : c.h));
+  return store.schema[cfg.t].cols.filter((c) => !(c.h === cfg.id && c.t === 'C') && !(cfg.hide || []).includes(c.h)).map((c) => (c.h === cfg.name ? { h: c.h, full: true } : c.f === 'long' ? { h: c.h, full: true } : c.h));
 }
 
 export function editPanel(ctx, cfg, ui, rec) {
@@ -95,7 +98,7 @@ export function editPanel(ctx, cfg, ui, rec) {
   };
   return h('aside.panel', { 'aria-label': 'Details' },
     h('div.panel-head', h('span.panel-id', `${rec.get(cfg.id)}${cfg.status && rec.get(cfg.status) ? ' · ' + rec.get(cfg.status) : ''}`), h('h2.panel-title', rec.get(cfg.name) || rec.get(cfg.id))),
-    h('div.panel-body', form.el),
+    h('div.panel-body', cfg.intro ? cfg.intro(rec) : null, form.el),
     h('div.panel-foot',
       h('button.btn.btn-primary', { type: 'button', onclick: save }, 'Save'),
       h('button.btn', { type: 'button', onclick: () => store.show(cfg.t, rec.i).catch((e) => toast(e.message, true)) }, 'Show row'),
@@ -164,14 +167,26 @@ export const PEOPLE_CFG = {
   cols: [['Name', 'Name'], ['Role'], ['Workstream or function'], ['Organisation']]
 };
 export const changes = registerScreen({
-  t: 'tblChange', title: 'TSA changes', one: 'a change request', id: 'CR ID', name: 'Title', status: 'Status', live: 'Request type', also: ['tblTSA', 'tblPassThrough'],
+  t: 'tblChange', title: 'Change requests', one: 'a change request', id: 'CR ID', name: 'Title', status: 'Status', live: 'Request type', also: ['tblTSA', 'tblPassThrough'],
   lede: 'Every change request: extensions, early exits, fees, scope, service levels, plan and date changes, disputes and their decisions. Requests from the change request form arrive as New: review each one to send it to its forum or reject it.',
   placeholder: 'Search by CR, service, title or who asked', search: ['CR ID', 'TSA ID', 'Title', 'Request type', 'Requested by', 'Item ID'],
   cols: [['CR ID'], ['Title'], ['Request type'], ['TSA ID'], ['Decision due', null, 'date'], ['Status', null, 'chip']],
   late: (r, T) => /^(Draft|Submitted|Pending|Under review)$/.test(r.get('Status')) && num(r.get('Decision due')) && num(r.get('Decision due')) < T,
-  head: (ctx) => [h('button.btn', { type: 'button', title: 'Change request form files sent in by people without the Hub', onclick: () => openCRImport(ctx) }, 'Import change requests'),
-    h('button.btn', { type: 'button', onclick: () => ctx.go('request') }, 'Request a change')],
-  // New requests from the change request form (P1): an amber banner, as on the TSA Changes sheet
+  head: (ctx) => [h('button.btn', { type: 'button', title: 'The change request form file, with your services in its "Which service?" list, to send to anyone without the Hub', onclick: () => makeServicesForm(ctx.store) }, 'Form with your services'),
+    h('button.btn', { type: 'button', title: 'Change request form files sent in by people without the Hub', onclick: () => openCRImport(ctx) }, 'Import change requests'),
+    // requests sent from the leads' Teams tab or web page wait on SharePoint until brought in (Tim, 4 Dec 2026, test 84)
+    CN.isSetUp(CN.connectConfig(ctx.store)) ? h('button.btn', { type: 'button', title: 'Change requests sent from the leads\' Teams tab or web page', onclick: () => openReportImport(ctx, null, { crOnly: true }) },
+      CN.waitingCr ? `Sent in from Teams (${CN.waitingCr} waiting)` : 'Sent in from Teams') : null,
+    h('button.btn.btn-primary', { type: 'button', onclick: () => ctx.go('request') }, '+ Request a change')],
+  // The requester's own words once, as a card at the top; the form below holds the programme office's fields (Tim, test 35)
+  hide: ['Requested by', 'Requester email', 'What should change', 'Change from', 'Change to', 'Reason for the change', "Impact (requester's view)", 'Received through'],
+  intro: (rec) => {
+    const fee = Number(rec.get('Fee impact (calculated, reporting currency)')) || 0, other = Number(rec.get('Other cost impact')) || 0, term = Number(rec.get('Termination fees quoted')) || 0;
+    const l = [...requestLines(rec), fee || other || term ? null : 'Cost impact: none (no change to fees, and no other costs entered).'].filter(Boolean);
+    return l.length ? h('div.card', { style: { padding: '10px 12px', background: 'var(--page)', marginBottom: '12px' } }, h('div.small', { style: { fontWeight: 700, marginBottom: '4px' } }, 'The request'), l.map((x) => h('div.small', x))) : null;
+  },
+  noAdd: true,   // one way in: Request a change does the checks and works out the impact as you type (Tim, test 35)
+  // New requests from the change request form (P1): an amber banner, as on the Change Requests sheet
   banner: (ctx, all, pick) => { const k = all.filter(isNew).length; return k ? h('div.banner.warn', { style: { display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' } }, h('span', h('b', `${k} new change request${k === 1 ? '' : 's'} to review. `), 'Select one and choose Review: send it to its forum, or reject it.'), h('button.btn.btn-sm', { type: 'button', onclick: () => pick('s:New') }, 'Show them')) : null; },
   // New: the programme office's review. Then the forum's decision on anything waiting (exit date changes also from the TSA register)
   actions: (ctx, rec) => (isNew(rec) ? [h('button.btn', { type: 'button', style: { background: 'var(--a-bg)' }, onclick: () => openReview(ctx, rec), title: requestLines(rec).join(' ') }, 'Review')]
