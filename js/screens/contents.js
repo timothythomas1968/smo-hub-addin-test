@@ -1,6 +1,6 @@
 // Contents: every sheet in the Hub, opened from here even when the panel has tidied it away (Stage 2b), and the tidy-tabs switch.
-import { h, toast, ed } from '../util.js?v=0.13.2.20261205172453';
-import { GROUPS, isOff, setTidy as applyTidy } from '../tabs.js?v=0.13.2.20261205172453';
+import { h, toast, ed } from '../util.js?v=0.13.3.20261207223723';
+import { GROUPS, isOff, setTidy as applyTidy } from '../tabs.js?v=0.13.3.20261207223723';
 
 export default {
   tables: [],

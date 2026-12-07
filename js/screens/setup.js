@@ -1,11 +1,11 @@
 // Set-up wizard: the Start Here questions, the people in each role, the services marked in the Library,
 // and the letterhead, in five steps. Every answer is written straight to the workbook cell the sheets use.
-import { h, fmtDate, toast, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf } from '../util.js?v=0.13.2.20261205172453';
-import { buildForm, personLabel } from '../form.js?v=0.13.2.20261205172453';
+import { h, fmtDate, toast, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf } from '../util.js?v=0.13.3.20261207223723';
+import { buildForm, personLabel } from '../form.js?v=0.13.3.20261207223723';
 
 const STEPS = [
   ['deal', 'The deal', ['About the programme', 'Key dates', 'Money']],
-  ['terms', 'Contract terms', ["The TSA's terms", 'Extension fee mark-ups', 'Invoices and payment', 'Readiness and service levels']],
+  ['terms', 'Contract terms', ["The TSA's terms", 'Extension fee mark-ups', 'Invoices and payment', 'Readiness and service levels', 'Reporting and change control']],
   ['parts', 'Which parts you use', ['Which parts you use']],
   ['workstreams', 'Workstreams', null], ['people', 'People', null], ['services', 'Services', null], ['review', 'Letterhead and review', null]
 ];
@@ -46,6 +46,10 @@ function build(ctx) {
   const { store } = ctx;
   const V = ui.vals;
   const groups = Object.fromEntries(ui.qs.map((g) => [g.group, g.qs]));
+  // The wizard must ask everything Start Here asks (Tim, 4 and 7 Dec 2026): a group of questions that no step names
+  // (one added to the builder later) is shown at the end of Contract terms, never dropped.
+  const named = new Set(STEPS.flatMap((x) => x[2] || []));
+  ui.qs.forEach((g) => { if (!named.has(g.group)) { STEPS[1][2].push(g.group); named.add(g.group); } });
   const extCount = Number(V.ExtCount) || 0;
   const relevant = (q) => !(/^Ext(Months|Pct)(\d)$/.test(q.name) && Number(q.name.slice(-1)) > Math.max(1, extCount));
   const stepQs = (i) => (STEPS[i][2] || []).flatMap((g) => (groups[g] || []).filter(relevant));

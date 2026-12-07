@@ -136,6 +136,15 @@
 "kw": "publish automatic teams sharepoint snapshot"
 },
 {
+"title": "Set how often the workstreams report",
+"text": "Set-up wizard, Contract terms, Reporting and change control: monthly, fortnightly or weekly, and the day each period ends. The reporting dates on Home and the wording of the workflow follow it. The same questions are on the Start Here sheet.",
+"kind": "How to",
+"screen": "setup",
+"screenLabel": "Set-up wizard",
+"sheet": "Start Here",
+"kw": "weekly fortnightly monthly frequency reporting cycle period how often"
+},
+{
 "title": "Choose which parts of the Hub you use",
 "text": "Set-up wizard, Which parts you use: switch off the parts you don't need (pass-through, work orders, Day 1 and so on). They leave the menu, Home and the reports.",
 "kind": "How to",
