@@ -6,8 +6,8 @@
 // Dates: the import writes Service start and Initial term (worked out from the seller's terminate date when only that is
 // given). It doesn't overwrite Planned exit date: that column follows approved change requests, so the contract end comes
 // from the start and the term, and any row where the Hub's end date differs from the seller's is flagged.
-import { ed, plural, isUS, fmtDate, fmtMoney, asOf } from './util.js?v=0.13.3.20261207223723';
-import { importWizard, parseDate, closest } from './importer.js?v=0.13.3.20261207223723';
+import { ed, plural, isUS, fmtDate, fmtMoney, asOf } from './util.js?v=0.13.4.20261207233043';
+import { importWizard, parseDate, closest } from './importer.js?v=0.13.4.20261207233043';
 
 const F = (key, label, syn, extra = {}) => ({ key, label, syn, ...extra });
 export const TSA_FIELDS = [
@@ -292,7 +292,7 @@ export async function openTsaImport(ctx) {
     saved,
     onHeaders: (hd, map) => { feeHeading = map.fee >= 0 ? hd[map.fee] : ''; },
     template: { name: `TransitionSuite TSA schedule template (${isUS() ? 'US' : 'UK'}).csv`, rows: [tplHead,
-      ['FIN', 'FIN-01', 'General ledger processing', 'Run the general ledger, month-end close and management accounts for the transferred business.', '12', '2027-02-28', '2026-03-01', '18500', 'GBP', 'Monthly', 'Fernhallow Mutual Assurance Ltd', 'Quillmere Life Ltd', 'UK', 'UK', '', 'Ledger software vendor', 'Month-end close within 8 working days', '']] },
+      ['FIN', 'FIN-01', 'General ledger processing', 'Run the general ledger, month-end close and management accounts for the transferred business.', '12', '2027-02-28', '2026-03-01', '18500', 'GBP', 'Monthly', 'Farnholt Mutual Assurance Ltd', 'Quillmere Life Ltd', 'UK', 'UK', '', 'Ledger software vendor', 'Month-end close within 8 working days', '']] },
     prompt: TSA_PROMPT,
     promptLabel: 'Schedule in Word or PDF?',
     modes: byRef.size ? [

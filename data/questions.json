@@ -8,7 +8,7 @@
     "fmt": "text",
     "dv": null,
     "help": "Shown in every report and form header.",
-    "example": "Project Fernhallow separation",
+    "example": "Project Farnholt separation",
     "required": true,
     "ai": false
    },
@@ -47,7 +47,7 @@
     "fmt": "text",
     "dv": null,
     "help": "Legal or trading name used in reports. Also suggested as an entity on the Lists sheet.",
-    "example": "Fernhallow Mutual",
+    "example": "Farnholt Mutual",
     "required": true,
     "ai": false
    },

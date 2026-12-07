@@ -2,12 +2,12 @@
 // change") and it lists the places in the Hub that cover it: how-to steps, panel screens, sheets and sections of the guides,
 // each with a button to go there. The index is src/data/help.json, built by tools/make_help.py. Nothing leaves the
 // computer: the index comes with the add-in's own files and the search runs here.
-import { h, ed, toast } from './util.js?v=0.13.3.20261207223723';
+import { h, ed, toast } from './util.js?v=0.13.4.20261207233043';
 
 let INDEX = null;
 async function index() {
   if (!INDEX) {
-    const res = await fetch('data/help.json?v=0.13.3.20261207223723');
+    const res = await fetch('data/help.json?v=0.13.4.20261207233043');
     if (!res.ok) throw new Error('the help index is missing from the add-in\'s files');
     INDEX = (await res.json()).items.map((x) => ({ ...x, hay: norm(`${x.title} ${x.kw || ''} ${x.text} ${x.sheet || ''} ${x.screenLabel || ''}`), t: norm(x.title) }));
   }

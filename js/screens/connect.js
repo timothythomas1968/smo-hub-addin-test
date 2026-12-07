@@ -1,8 +1,8 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam } from '../util.js?v=0.13.3.20261207223723';
-import { connectConfig, saveConnectConfig, publish, inbox, publishDue } from '../connected.js?v=0.13.3.20261207223723';
-import { openReportImport } from '../wrimport.js?v=0.13.3.20261207223723';
+import { h, toast, plural, theTeam } from '../util.js?v=0.13.4.20261207233043';
+import { connectConfig, saveConnectConfig, publish, inbox, publishDue } from '../connected.js?v=0.13.4.20261207233043';
+import { openReportImport } from '../wrimport.js?v=0.13.4.20261207233043';
 
 const ui = { subs: null, loading: false, error: '', busy: false };
 
