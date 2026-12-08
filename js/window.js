@@ -7,7 +7,7 @@
 const PART = 30000;   // characters per message part (well inside every platform's limit)
 const SETTINGS = ['tidy-tabs', 'ri-waive', 'ri-others', 'inv-taxable', 'office-name', 'logo', 'pack-sections', 'pack-comm'];
 // what the dialog may ask the panel to do: exactly the ExcelSource calls the screens use
-const CALLS = ['fileName', 'readNames', 'readTables', 'write', 'readRange', 'writeNames', 'writeNameItem', 'writeCells', 'showRange', 'setVisibleSheets', 'setSetting', 'show'];
+const CALLS = ['fileName', 'readNames', 'readTables', 'write', 'readRange', 'writeNames', 'writeNameItem', 'writeCells', 'showRange', 'setVisibleSheets', 'setTabColours', 'setSetting', 'show'];
 
 export const MODE = (() => { try { return new URLSearchParams(location.search).get('mode') || ''; } catch (e) { return ''; } })();
 export const inWindow = MODE === 'window';
@@ -109,6 +109,7 @@ export class RelaySource {
   writeCells(sheet, cells) { return this.call('writeCells', sheet, cells); }
   showRange(sheet, addr) { return this.call('showRange', sheet, addr); }
   setVisibleSheets(show, never) { return this.call('setVisibleSheets', show, never); }
+  setTabColours(c, f) { return this.call('setTabColours', c, f); }
   show(name, row) { return this.call('show', name, row); }
   getSetting(k) { return this.settings[k] ?? null; }
   async setSetting(k, v) { this.settings[k] = v; await this.call('setSetting', k, v); }

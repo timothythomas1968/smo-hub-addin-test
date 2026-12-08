@@ -3,13 +3,13 @@
 // It reads the snapshot the Hub publishes to the programme's SharePoint site and runs the panel's own screens on it
 // (GraphSource in data.js). Leads send their workstream report and change requests back as items on the submissions list;
 // nothing is written to the Hub from here, and nothing is kept on the web host.
-import { h, toast, fmtDate, setEdition, ed, theTeam } from './util.js?v=0.13.4.20261207233043';
-import { GraphSource, Store } from './data.js?v=0.13.4.20261207233043';
-import myreport from './screens/myreport.js?v=0.13.4.20261207233043';
-import request from './screens/request.js?v=0.13.4.20261207233043';
-import execSummary from './screens/exec.js?v=0.13.4.20261207233043';
-import finance from './screens/finance.js?v=0.13.4.20261207233043';
-import { PUBLISHED } from './connected.js?v=0.13.4.20261207233043';
+import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial } from './util.js?v=0.13.5.20261208220423';
+import { GraphSource, Store } from './data.js?v=0.13.5.20261208220423';
+import myreport from './screens/myreport.js?v=0.13.5.20261208220423';
+import request from './screens/request.js?v=0.13.5.20261208220423';
+import execSummary from './screens/exec.js?v=0.13.5.20261208220423';
+import finance from './screens/finance.js?v=0.13.5.20261208220423';
+import { PUBLISHED } from './connected.js?v=0.13.5.20261208220423';
 
 const VIEWS = { report: ['My workstream report', myreport], request: ['Request a change', request], exec: ['Executive summary', execSummary], finance: ['Finance', finance] };
 const q = new URLSearchParams(location.search);
@@ -51,7 +51,7 @@ function askSettings() {
 async function start() {
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.13.4.20261207233043')).json();
+    const schema = await (await fetch('data/schema.json?v=0.13.5.20261208220423')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {
@@ -85,7 +85,7 @@ async function render() {
   const main = h('main.main', { id: 'main' }, h('div.loading', h('div.spinner'), 'Reading…'));
   document.body.replaceChildren(h('div.app.app-connected',
     h('header.top', h('div.brand', h('div.brand-text', h('span.brand-name', h('b', 'Transition'), h('span.brand-suite', 'Suite')), h('span.brand-sub', `${n.ProgName || ed('Separation programme')}`))),
-      h('div.top-right', h('span.top-label', 'Published'), h('span.top-date', s.src.snap.published ? fmtDate(Date.parse(s.src.snap.published) / 864e5 + 25569) : 'not dated'),
+      h('div.top-right', h('span.top-label', 'Published'), h('span.top-date', s.src.snap.published ? fmtDate(localSerial(new Date(s.src.snap.published))) : 'not dated'),
         s.src.who ? h('span.top-label', s.src.who) : null)),
     h('nav', { 'aria-label': 'Views', style: { display: 'flex', gap: '6px', flexWrap: 'wrap', padding: '10px max(16px, env(safe-area-inset-left, 0px))' } },
       Object.entries(VIEWS).map(([k, [l]]) => h('button.fchip', { type: 'button', 'data-k': k, 'aria-pressed': String(k === state.view), onclick: () => go(k) }, l))),

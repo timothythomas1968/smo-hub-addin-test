@@ -1,16 +1,13 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam } from '../util.js?v=0.13.4.20261207233043';
-import { connectConfig, saveConnectConfig, publish, inbox, publishDue } from '../connected.js?v=0.13.4.20261207233043';
-import { openReportImport } from '../wrimport.js?v=0.13.4.20261207233043';
+import { h, toast, plural, theTeam, fmtDate, localSerial } from '../util.js?v=0.13.5.20261208220423';
+import { connectConfig, saveConnectConfig, publish, inbox, publishDue, leadsPage } from '../connected.js?v=0.13.5.20261208220423';
+import { openReportImport } from '../wrimport.js?v=0.13.5.20261208220423';
 
-const ui = { subs: null, loading: false, error: '', busy: false };
+const ui = { subs: null, loading: false, error: '', busy: false, checked: 0 };
+// a time where the reader is, not in UTC
+const when = (iso) => { const d = new Date(iso); return isNaN(d) ? String(iso) : `${fmtDate(localSerial(d))} at ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-const pageAddress = (cfg) => {
-  const u = new URL('connected.html', location.href);
-  u.search = new URLSearchParams({ tenant: cfg.tenant || '', client: cfg.client || '', site: cfg.site || '' });
-  return u.href;
-};
 
 export default {
   tables: ['tblChange', 'tblWorkstreams'],
@@ -35,20 +32,24 @@ export default {
     const check = async () => {
       ui.loading = true; ui.error = ''; ctx.rerender();
       try { ui.subs = await inbox(store); } catch (e) { ui.error = e.message || String(e); ui.subs = null; }
+      ui.checked = Date.now();
       ui.loading = false; ctx.rerender();
     };
-    // One button (Tim, 4 Dec 2026): Import reports lists what leads sent (and report files), and brings in what you tick.
+    // What is waiting is read again whenever this screen is drawn more than 15 seconds after the last check (Tim, 8 Dec 2026: the screen kept saying
+    // "Nothing waiting" from a check made before a request was sent). The button opens the list to choose what to bring in.
     const subsCard = () => {
       if (!ready) return h('p.small.muted', 'Connect to the site first.');
-      if (ui.loading) return h('div.loading', h('div.spinner'), 'Reading the submissions…');
+      if (ui.loading) return h('div.loading', h('div.spinner'), 'Checking what leads have sent…');
       const subs = ui.subs || [];
       const nRep = subs.filter((s) => s.kind === 'report').length, nCr = subs.filter((s) => s.kind === 'cr').length;
+      const at = ui.checked ? when(new Date(ui.checked).toISOString()) : '';
       return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
-        ui.error ? h('div.banner.warn', 'Could not read the submissions: ' + ui.error) : null,
-        ui.subs ? h('p.small', subs.length ? `Waiting: ${[nRep && plural(nRep, 'report'), nCr && plural(nCr, 'change request')].filter(Boolean).join(' and ')}.` : 'Nothing waiting just now.') : null,
-        h('div', h('button.btn.btn-primary', { type: 'button', onclick: () => openReportImport(ctx, () => { ui.subs = null; }) }, 'Import reports')));
+        ui.error ? h('div.banner.warn', `Could not check what leads have sent (${ui.error}). Choose Check for new submissions: it asks you to sign in if that is needed.`) : null,
+        ui.subs ? h('p.small', subs.length ? h('b', `Waiting: ${[nRep && plural(nRep, 'report'), nCr && plural(nCr, 'change request')].filter(Boolean).join(' and ')}.`) : 'Nothing was waiting', ` when last checked (${at}).`) : null,
+        h('div', h('button.btn.btn-primary', { type: 'button', onclick: () => openReportImport(ctx, () => { ui.subs = null; ui.checked = 0; }) }, 'Check for new submissions')));
     };
-    if (ready && !ui.subs && !ui.loading && !ui.error) setTimeout(check, 0);
+    const stale = !ui.checked || Date.now() - ui.checked > 15000;
+    if (ready && stale && !ui.loading) setTimeout(check, 0);
 
     return h('div.page',
       h('div.page-head', h('div', h('h1', 'Connected level'),
@@ -58,7 +59,7 @@ export default {
           h('p.small.muted', 'Client IT sets these up once (docs/CONNECTED-SETUP.md): an app registration with Sites.Selected, the site, and the two lists. None of them is secret.'),
           box('tenant', 'Tenant ID', 'e.g. 1b2c3d4e-…'), box('client', 'Application (client) ID', 'e.g. 9f8e7d6c-…'), box('site', 'SharePoint site address', 'https://yourcompany.sharepoint.com/sites/Programme'),
           h('button.btn.btn-primary', { type: 'button', onclick: save }, 'Save'),
-          ready ? h('div.small', { style: { marginTop: '10px' } }, h('b', 'The leads\' web page: '), h('span', { style: { wordBreak: 'break-all', userSelect: 'all' } }, pageAddress(cfg)),
+          ready ? h('div.small', { style: { marginTop: '10px' } }, h('b', 'The leads\' web page: '), h('span', { style: { wordBreak: 'break-all', userSelect: 'all' } }, leadsPage(store)),
             h('div.small.muted', 'Send it to the leads, or add the Teams app (tools/build_teams.py), which opens the same page in a tab.')) : null),
         h('section.card', { style: { flex: '1 1 320px', minWidth: 0 } }, h('h2.cap', '2. Publish the Hub'),
           h('p.small.muted', 'Leads see the Hub as it was when you last published. With automatic publishing on, the panel publishes by itself when you set a new reporting date, after you take in reports and requests, and when you open the Hub if the last publish is more than a day old. Publish now publishes straight away.'),
@@ -66,10 +67,10 @@ export default {
             h('input.cb-plain', { type: 'checkbox', checked: cfg.auto !== false || null, onchange: async (e) => { await saveConnectConfig(store, Object.assign({}, cfg, { auto: e.target.checked })); toast(e.target.checked ? 'Automatic publishing on' : 'Automatic publishing off: use Publish now'); ctx.rerender(); } }),
             'Publish automatically'),
           publishDue(store) ? h('p.small', { style: { color: 'var(--amber-ink, #7A4A00)' } }, `A publish is due (${publishDue(store).reason}) but needed you to sign in${publishDue(store).error ? ` (${publishDue(store).error})` : ''}. Choose Publish now.`) : null,
-          last && last.at ? h('p.small', `Last published ${String(last.at).slice(0, 16).replace('T', ' ')} (${plural(last.parts || 1, 'part')}).`) : h('p.small', 'Not published yet.'),
+          last && last.at ? h('p.small', `Last published ${when(last.at)} (${plural(last.parts || 1, 'part')}).`) : h('p.small', 'Not published yet.'),
           h('button.btn.btn-primary', { type: 'button', disabled: !ready, onclick: (e) => doPublish(e.currentTarget) }, 'Publish now')),
         h('section.card', { style: { flex: '2 1 420px', minWidth: 0 } }, h('h2.cap', '3. What leads have sent'),
-          h('p.small.muted', 'Import reports shows what leads sent and brings in what you tick: reports go into their workstream\'s section on Workstream Reports (their new risks, issues and decisions into RAID as New), change requests into Change Requests as New. The same button on Workstream Reports does the same, and takes report files too.'),
+          h('p.small.muted', 'Leads send workstream reports and change requests. Check for new submissions lists what is waiting and brings in what you tick: reports go into their workstream\'s section on Workstream Reports (their new risks, issues and decisions into RAID as New), change requests into Change Requests as New. Import reports on Workstream Reports does the same, and takes report files too.'),
           subsCard())));
   }
 };

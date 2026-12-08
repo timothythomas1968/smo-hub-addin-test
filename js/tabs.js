@@ -1,12 +1,9 @@
-// Tidy tabs (Tim, 11 and 12 Nov 2026; implementation plan, Stage 2b). The workbook on its own keeps every sheet visible,
-// because Excel cannot follow a link to a hidden sheet. With the panel, the tabs are tidied when the workbook opens:
-//  - Home, Contents and the ten main sheets stay;
-//  - Day 1 and First 100 Days stay before closing and for 120 days after it, and later only while they still have open items;
-//  - Start Here stays while set-up questions are unanswered;
-//  - parts switched off in set-up are hidden, and so is everything else (the registers and logs, the dividers).
-// The panel's Contents screen opens any sheet, hidden or not (ExcelSource.showRange shows a hidden sheet first).
-// Users can turn tidying off there (setting 'tidy-tabs' = 'off'); the workbook's own Contents sheet lists everything.
-import { ed, asOf } from './util.js?v=0.13.4.20261207233043';
+// Tabs (Tim, 8 Dec 2026): every sheet stays visible, with or without the panel, and the tab colours say how often a sheet is
+// used: navy = the main sheets, used in every reporting cycle; blue = the registers and logs after the MORE tab, used when
+// needed; grey = set-up, rarely needed. (Before 0.13.5 the panel hid all but the main sheets; Tim found himself unhiding
+// sheets to see them.) When the workbook opens, the panel shows any tab an earlier version hid and sets the colours, so a Hub
+// built before the colours changed gets them too. The Hub's own working sheets stay hidden.
+import { ed } from './util.js?v=0.13.5.20261208220423';
 
 export const MAIN = ['Home', 'Contents', 'Calendar', 'TSA Register', 'TSA Cost Tracker', 'One-off Costs', 'Consolidated WS Reporting', 'RAID Summary',
   'Actions', 'Plan & Gantt', 'Readiness Interview'];
@@ -14,26 +11,22 @@ export const MAIN = ['Home', 'Contents', 'Calendar', 'TSA Register', 'TSA Cost T
 const SWITCH = { 'Plan & Gantt': 'Use_SP', 'Readiness Interview': 'Use_XR', 'Exit Readiness': 'Use_XR', 'One-off Costs': 'Use_CL', 'Day 1': 'Use_D1',
   'First 100 Days': 'Use_F100', 'SLA': 'Use_SLA', 'Invoices Log': 'Use_INV', 'Our Invoice': 'Use_INV', 'Third Parties': 'Use_TPC', 'Obligations': 'Use_OBL',
   'Regulatory': 'Use_REG', 'Data Requests': 'Use_DR', 'Work Orders': 'Use_WO', 'Pass-through Expenses': 'Use_PT' };
-const ALWAYS_HIDDEN = ['Governance dates', 'Fees Summary'];   // the Hub's own working sheets: never shown by tidying
+const ALWAYS_HIDDEN = ['Governance dates', 'Fees Summary', 'Change Log', 'Baseline History'];   // the Hub's own working sheets: never shown
+export const TAB_COLOURS = { main: '#003A70', more: '#007BFF', setup: '#9CA3AF' };
 
-/** Which sheets to show, from the workbook's names and the Day 1 and First 100 Days tables. */
-export function tabsToShow(store) {
-  const n = store.names, T = asOf(n), close = Number(n.CloseDate) || 0;
-  const off = (s) => SWITCH[s] && n[SWITCH[s]] === 'N';
-  const show = new Set(MAIN.filter((s) => !off(s)).map(ed));
-  const nearClosing = !close || T <= close + 120;
-  const open = (t, done) => store.has(t) && store.records(t).some((r) => !done(r));
-  if (!off('Day 1') && (nearClosing || open('tblDay1', (r) => /^(Complete|Not required)$/.test(r.get('Status'))))) show.add(ed('Day 1'));
-  if (!off('First 100 Days') && (nearClosing || open('tblFirst100', (r) => /^(Complete|Not required|Suggested|Remove)$/.test(r.get('Status'))))) show.add(ed('First 100 Days'));
-  if (Number(n.QReq) && (Number(n.QDone) || 0) < Number(n.QReq)) show.add('Start Here');
-  return show;
+/** The colour of each tab, by group (the same as the builder, hub3_e.py). Day 1 and First 100 Days keep the colour of the
+ *  place they sit in: with the main sheets in a client Hub, after MORE in the DEMO. */
+export function tabColours() {
+  const out = {};
+  GROUPS.forEach(([g, items]) => items.forEach(([s]) => { out[ed(s)] = g === 'Set-up' ? TAB_COLOURS.setup : g === 'Registers and logs' ? TAB_COLOURS.more : TAB_COLOURS.main; }));
+  out[ed('Contents')] = TAB_COLOURS.main; out['▸ MORE'] = TAB_COLOURS.more; out['▸ SET-UP'] = TAB_COLOURS.setup;
+  return out;
 }
 
 export async function tidyTabs(store) {
   if (!store.src.setVisibleSheets) return;   // the preview has no tabs
-  if (store.src.getSetting('tidy-tabs') === 'off') return;
-  await store.need(['tblDay1', 'tblFirst100']).catch(() => {});
-  await store.src.setVisibleSheets(tabsToShow(store), ALWAYS_HIDDEN.map(ed));
+  await store.src.setVisibleSheets(null, ALWAYS_HIDDEN.map(ed));
+  if (store.src.setTabColours) await store.src.setTabColours(tabColours(), ['Day 1', 'First 100 Days'].map(ed)).catch((e) => console.warn('tab colours', e));
   if (store.src.watchLinks) await store.src.watchLinks().catch((e) => console.warn('links to hidden sheets', e));
   // the monthly grids hold five years: hide the months after the programme's span (SpanEnd, on Home)
   if (store.src.hideMonthsAfter && Number(store.names.SpanEnd)) await store.src.hideMonthsAfter(['FEE_Months', 'CM_Hdr', 'SLA_Hdr'], Number(store.names.SpanEnd));
@@ -78,29 +71,4 @@ export const GROUPS = [
     ['Library', 'The library of standard TSA services to start from.'],
     ['People', 'Everyone on the programme, with their role and workstream.'],
     ['AI Prompts', 'Prompts for your AI assistant to pull set-up answers out of the deal documents.']]]];
-/** Turn tab tidying on or off (the switch on Contents and the line at the foot of Home). */
-export async function setTidy(store, on) {
-  await store.src.setSetting('tidy-tabs', on ? 'on' : 'off');
-  if (on) await tidyTabs(store);
-  else if (store.src.setVisibleSheets) await store.src.setVisibleSheets(null, ALWAYS_HIDDEN.map(ed));
-}
-/** Closing the panel puts every tab back (Tim, 3 Dec 2026: with the panel closed there was no easy way to see the hidden
- *  sheets, and Excel can't follow a link to a hidden sheet). When the panel is closed or hidden, the browser inside it says so
- *  (visibilitychange, pagehide) and the panel asks Excel to show every tab; when it shows again, it tidies them again.
- *  This is a best effort: Office may close the panel before Excel has the request, so Contents and Home also say how to
- *  show them by hand. */
-export function showTabsWhenPanelCloses(store) {
-  if (!store.src.setVisibleSheets) return;
-  let shown = false;
-  const showAll = () => {
-    if (shown || store.src.getSetting('tidy-tabs') === 'off') return;
-    shown = true;
-    store.src.setVisibleSheets(null, ALWAYS_HIDDEN.map(ed)).catch(() => {});
-  };
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') showAll();
-    else if (shown) { shown = false; tidyTabs(store).catch(() => {}); }
-  });
-  window.addEventListener('pagehide', showAll);
-}
 export const isOff = (store, sheet) => !!(SWITCH[sheet] && store.names[SWITCH[sheet]] === 'N');

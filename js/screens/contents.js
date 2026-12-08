@@ -1,28 +1,18 @@
-// Contents: every sheet in the Hub, opened from here even when the panel has tidied it away (Stage 2b), and the tidy-tabs switch.
-import { h, toast, ed } from '../util.js?v=0.13.4.20261207233043';
-import { GROUPS, isOff, setTidy as applyTidy } from '../tabs.js?v=0.13.4.20261207233043';
+// Contents: every sheet in the Hub, opened from here, with what the tab colours mean (Tim, 8 Dec 2026: every tab shows).
+import { h, toast, ed } from '../util.js?v=0.13.5.20261208220423';
+import { GROUPS, isOff, TAB_COLOURS } from '../tabs.js?v=0.13.5.20261208220423';
 
 export default {
   tables: [],
   render(ctx) {
     const { store } = ctx;
-    const inExcel = !!store.src.setVisibleSheets;
-    const tidy = store.src.getSetting('tidy-tabs') !== 'off';
     const open = (sheet) => store.showRange(ed(sheet), 'A1').then(() => toast(`${ed(sheet)} is open in the workbook.`)).catch((e) => toast(e.message, true));
-    const setTidy = async (on) => {
-      await applyTidy(store, on).catch((e) => toast(e.message, true));
-      toast(on ? 'Tabs tidied: only the main sheets show.' : 'Every tab shows again.');
-      ctx.rerender();
-    };
+    const key = (c, text) => h('span.small', { style: { display: 'inline-flex', gap: '6px', alignItems: 'center' } }, h('span', { style: { width: '22px', height: '6px', borderRadius: '2px', background: c, display: 'inline-block' } }), text);
     return h('div.page',
       h('div.page-head', h('div', h('h1', 'Contents'),
-        h('p.lede', 'Every sheet in the Hub. Select one to open it in the workbook, even if its tab is tidied away.'))),
-      h('section.card', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' } },
-        h('div', h('b', 'Tidy the tabs'),
-          h('div.small.muted', 'When the workbook opens, show only the main sheets: Day 1 and First 100 Days around closing or while they have open items, and Start Here until set-up is done.')),
-        h('div.seg', { role: 'group', 'aria-label': 'Tidy the tabs' },
-          h('button', { type: 'button', 'aria-pressed': String(tidy), disabled: !inExcel || null, onclick: () => setTidy(true) }, 'On'),
-          h('button', { type: 'button', 'aria-pressed': String(!tidy), disabled: !inExcel || null, onclick: () => setTidy(false) }, 'Off'))),
+        h('p.lede', 'Every sheet in the Hub. Select one to open it in the workbook.'))),
+      h('section.card', { style: { display: 'flex', gap: '8px 22px', alignItems: 'center', flexWrap: 'wrap' } },
+        h('b', 'Tab colours'), key(TAB_COLOURS.main, 'Navy: used in every reporting cycle'), key(TAB_COLOURS.more, 'Blue: registers and logs, used when needed'), key(TAB_COLOURS.setup, 'Grey: set-up, rarely needed')),
       GROUPS.map(([g, items]) => h('section.card',
         h('h2.cap', g),
         h('div', items.map(([sheet, what]) => {

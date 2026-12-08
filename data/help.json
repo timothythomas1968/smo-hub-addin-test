@@ -397,13 +397,13 @@
 "kw": "workstream add rename"
 },
 {
-"title": "Show the hidden tabs",
-"text": "The panel hides the tabs you do not need while it is open and shows them again when you close it. Contents opens any sheet, and turns Tidy the tabs off. Without the panel: right-click any tab, Unhide, select every sheet, OK.",
+"title": "Find a sheet, and what the tab colours mean",
+"text": "Every sheet's tab shows. Navy tabs are the main sheets, used in every reporting cycle. Blue tabs, after the MORE tab, are the registers and logs you use when needed. Grey tabs are set-up. Contents lists every sheet and opens it. If a tab is hidden (an older version of the panel hid some): right-click any tab, Unhide, select every sheet, OK.",
 "kind": "How to",
 "screen": "contents",
 "screenLabel": "Contents (every sheet)",
 "sheet": "Contents",
-"kw": "hidden tabs sheets unhide show tidy missing"
+"kw": "hidden tabs sheets unhide show tidy missing colour color navy blue grey gray"
 },
 {
 "title": "Open the panel in a large window",
@@ -416,7 +416,7 @@
 },
 {
 "title": "The Connected level (Teams and web page)",
-"text": "Connected level: the SharePoint site settings, publishing (automatic or Publish now), and Import reports for what leads sent.",
+"text": "Connected level: the SharePoint site settings, publishing (automatic or Publish now), and Check for new submissions, which lists the reports and change requests leads have sent and brings in what you tick.",
 "kind": "How to",
 "screen": "connect",
 "screenLabel": "Connected level",

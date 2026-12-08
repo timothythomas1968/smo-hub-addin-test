@@ -1,33 +1,33 @@
 // TransitionSuite add-in shell (repository and code names keep the old smo-hub names): header, navigation, routing.
-import { h, toast, fmtDate, setEdition, ed, realToday, installSelectFix } from './util.js?v=0.13.4.20261207233043';
-import { ExcelSource, PreviewSource, Store } from './data.js?v=0.13.4.20261207233043';
-import { openRDDialog } from './rd.js?v=0.13.4.20261207233043';
-import home from './screens/home.js?v=0.13.4.20261207233043';
-import register from './screens/register.js?v=0.13.4.20261207233043';
-import raid from './screens/raid.js?v=0.13.4.20261207233043';
-import dates from './screens/dates.js?v=0.13.4.20261207233043';
-import interview from './screens/interview.js?v=0.13.4.20261207233043';
-import report from './screens/report.js?v=0.13.4.20261207233043';
-import invoice from './screens/invoice.js?v=0.13.4.20261207233043';
-import pack from './screens/pack.js?v=0.13.4.20261207233043';
-import plan from './screens/plan.js?v=0.13.4.20261207233043';
-import setup from './screens/setup.js?v=0.13.4.20261207233043';
-import contents from './screens/contents.js?v=0.13.4.20261207233043';
-import { tidyTabs, showTabsWhenPanelCloses } from './tabs.js?v=0.13.4.20261207233043';
-import { openHelp } from './help.js?v=0.13.4.20261207233043';
-import { inWindow, canOpenWindow, openFullWindow, windowOpen, notifyWindow, closeFullWindow, RelaySource } from './window.js?v=0.13.4.20261207233043';
-import { day1, f100 } from './screens/checklist.js?v=0.13.4.20261207233043';
-import consolidated from './screens/consolidated.js?v=0.13.4.20261207233043';
-import finance from './screens/finance.js?v=0.13.4.20261207233043';
-import execSummary from './screens/exec.js?v=0.13.4.20261207233043';
-import people from './screens/people.js?v=0.13.4.20261207233043';
-import request from './screens/request.js?v=0.13.4.20261207233043';
-import changelog from './screens/changelog.js?v=0.13.4.20261207233043';
-import connect from './screens/connect.js?v=0.13.4.20261207233043';
-import dq from './screens/dq.js?v=0.13.4.20261207233043';
-import { changes, invoices, obligations, thirdparties, datareq, workorders, passthrough, baselines } from './screens/registers.js?v=0.13.4.20261207233043';
+import { h, toast, fmtDate, setEdition, ed, realToday, installSelectFix } from './util.js?v=0.13.5.20261208220423';
+import { ExcelSource, PreviewSource, Store } from './data.js?v=0.13.5.20261208220423';
+import { openRDDialog } from './rd.js?v=0.13.5.20261208220423';
+import home from './screens/home.js?v=0.13.5.20261208220423';
+import register from './screens/register.js?v=0.13.5.20261208220423';
+import raid from './screens/raid.js?v=0.13.5.20261208220423';
+import dates from './screens/dates.js?v=0.13.5.20261208220423';
+import interview from './screens/interview.js?v=0.13.5.20261208220423';
+import report from './screens/report.js?v=0.13.5.20261208220423';
+import invoice from './screens/invoice.js?v=0.13.5.20261208220423';
+import pack from './screens/pack.js?v=0.13.5.20261208220423';
+import plan from './screens/plan.js?v=0.13.5.20261208220423';
+import setup from './screens/setup.js?v=0.13.5.20261208220423';
+import contents from './screens/contents.js?v=0.13.5.20261208220423';
+import { tidyTabs } from './tabs.js?v=0.13.5.20261208220423';
+import { openHelp } from './help.js?v=0.13.5.20261208220423';
+import { inWindow, canOpenWindow, openFullWindow, windowOpen, notifyWindow, closeFullWindow, RelaySource } from './window.js?v=0.13.5.20261208220423';
+import { day1, f100 } from './screens/checklist.js?v=0.13.5.20261208220423';
+import consolidated from './screens/consolidated.js?v=0.13.5.20261208220423';
+import finance from './screens/finance.js?v=0.13.5.20261208220423';
+import execSummary from './screens/exec.js?v=0.13.5.20261208220423';
+import people from './screens/people.js?v=0.13.5.20261208220423';
+import request from './screens/request.js?v=0.13.5.20261208220423';
+import changelog from './screens/changelog.js?v=0.13.5.20261208220423';
+import connect from './screens/connect.js?v=0.13.5.20261208220423';
+import dq from './screens/dq.js?v=0.13.5.20261208220423';
+import { changes, invoices, obligations, thirdparties, datareq, workorders, passthrough, baselines } from './screens/registers.js?v=0.13.5.20261208220423';
 
-export const VERSION = '0.13.4';
+export const VERSION = '0.13.5';
 
 // The menu (0.10 item 2): the monthly routine, then the registers grouped together, then the plans.
 const NAV = [
@@ -259,7 +259,7 @@ function loading(msg) { return h('div.loading', h('div.spinner'), msg); }
 async function start(inExcel) {
   document.body.replaceChildren(loading('Opening TransitionSuite…'));
   try {
-    const schema = await (await fetch('data/schema.json?v=0.13.4.20261207233043')).json();
+    const schema = await (await fetch('data/schema.json?v=0.13.5.20261208220423')).json();
     let src;
     if (inWindow) { src = new RelaySource(); await src.connect(); }
     else if (inExcel) src = new ExcelSource();
@@ -287,7 +287,6 @@ async function start(inExcel) {
     if (state.inExcel) {
       watchWorkbook(); tidyTabs(store).catch((e) => console.warn('tidy tabs', e));
       if (!inWindow) {
-        showTabsWhenPanelCloses(store);
         // Connected level: publish if the last publish is more than a day old, and count what leads have sent (Tim, 4 Dec 2026)
         import('./connected.js').then(async (C) => {
           if (!C.autoOn(C.connectConfig(store))) return;

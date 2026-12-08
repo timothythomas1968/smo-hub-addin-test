@@ -1,6 +1,6 @@
 // Hand-drawn SVG charts for the panel. No libraries; every label is set as text.
 // Colours come from the design tokens (option B): navy, blue, and the status bars.
-import { h } from './util.js?v=0.13.4.20261207233043';
+import { h } from './util.js?v=0.13.5.20261208220423';
 const NS = 'http://www.w3.org/2000/svg';
 export const COL = { navy: '#003A70', blue: '#007BFF', soft: '#9DBBE0', line: '#ECEFF3', g: '#3AA265', a: '#E0A030', r: '#D9534F', n: '#AAB8C9', ink: '#212529', muted: '#5A6573' };
 

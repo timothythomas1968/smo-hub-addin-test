@@ -1,6 +1,10 @@
 // Small helpers: element builder, formatting, toasts. No libraries.
 
 /** h('div.card', {onclick}, child, 'text', [more]) builds DOM safely (text is never parsed as HTML). */
+/** US edition: every piece of text the screens draw goes through ed() here, so a screen cannot show UK spelling by leaving ed()
+ *  out (Tim, 8 Dec 2026: "programme" on the Teams executive summary). Web and email addresses are left alone. */
+const TEXT_ATTRS = new Set(['title', 'placeholder', 'aria-label']);
+const usText = (s) => (US && typeof s === 'string' && !/:\/\/|@/.test(s) ? ed(s) : s);
 export function h(sel, attrs, ...kids) {
   const [tag, ...cls] = sel.split('.');
   const el = document.createElement(tag || 'div');
@@ -13,12 +17,12 @@ export function h(sel, attrs, ...kids) {
     else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
     else if (k === 'value') el.value = v;
     else if (k === 'checked') el.checked = !!v;
-    else el.setAttribute(k, v === true ? '' : v);
+    else el.setAttribute(k, v === true ? '' : (TEXT_ATTRS.has(k) ? usText(v) : v));
   }
   const add = (c) => {
     if (c == null || c === false) return;
     if (Array.isArray(c)) c.forEach(add);
-    else el.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
+    else el.appendChild(c instanceof Node ? c : document.createTextNode(usText(String(c))));
   };
   kids.forEach(add);
   return el;
@@ -95,9 +99,12 @@ export function reportingDates(from, n = 6) {
  *  Live alerts (overdue, due soon, closing soon) measure against this; reports measure against RD. */
 export function asOf(names) {
   const t = Number(names && names.Today);
-  return t > 0 ? Math.floor(t) : Math.floor(Date.now() / 864e5 + 25569);
+  return t > 0 ? Math.floor(t) : realToday();
 }
-export const realToday = () => Math.floor(Date.now() / 864e5 + 25569);
+/** The Excel serial of a moment's date where the reader is (not in UTC: at 6 pm in Chicago it is already tomorrow in UTC,
+ *  and the leads' page showed "Published" a day ahead; Tim, 8 Dec 2026). */
+export const localSerial = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 + 25569);
+export const realToday = () => localSerial();
 export const team = () => TEAM;
 /** "the SMO", "the programme office": an abbreviation keeps its capitals; a phrase is lower case after "the". */
 export const theTeam = () => (/^[A-Z]{2,5}$/.test(TEAM) ? 'the ' + TEAM : 'the ' + TEAM.charAt(0).toLowerCase() + TEAM.slice(1));

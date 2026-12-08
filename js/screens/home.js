@@ -1,10 +1,9 @@
 // Home: the month at a glance, built live from the workbook.
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.13.4.20261207233043';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates } from '../counts.js?v=0.13.4.20261207233043';
-import { readinessOf } from '../readiness.js?v=0.13.4.20261207233043';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.13.4.20261207233043';
-import { setTidy } from '../tabs.js?v=0.13.4.20261207233043';
-import * as C from '../connected.js?v=0.13.4.20261207233043';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.13.5.20261208220423';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates } from '../counts.js?v=0.13.5.20261208220423';
+import { readinessOf } from '../readiness.js?v=0.13.5.20261208220423';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.13.5.20261208220423';
+import * as C from '../connected.js?v=0.13.5.20261208220423';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's
@@ -100,7 +99,7 @@ export default {
       const to = [...new Set(leads.map((l) => mail[l]).filter(Boolean))];
       if (!to.length) { toast('No email addresses for the workstream leads yet: add them on the People sheet or in the set-up wizard', true); return; }
       const subj = `Workstream reports for ${periodLabel(RD)}`;
-      const body = `Hello all,\n\nPlease send your workstream report for ${periodLabel(RD)} by the usual date: open the Hub workbook, then TransitionSuite > Workstream report and pick your workstream${n.Use_WR === 'N' ? '' : ', or fill in your report file and send it back'}.\n\nThank you.`;
+      const body = ed(`Hello all,\n\nPlease send your workstream report for ${periodLabel(RD)} by the usual date. To do that, `) + C.howToReport(store) + ed('.\n\nThank you.');
       window.open(`mailto:?bcc=${encodeURIComponent(to.join(';'))}&subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`, '_blank');
       setTick('start', true).then(() => ctx.rerender());
     };
@@ -292,14 +291,7 @@ export default {
       healthCheck(ctx),
       phaseCards,
       h('div.row-wrap', month, wsList, h('div', { style: { flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: '18px', minWidth: 0 } }, comingUp, milesCard)),
-      // the tab tidying switch, also on Contents (Tim, 12 Nov 2026): a quiet line, only in Excel
-      store.src.setVisibleSheets ? (() => {
-        const tidy = store.src.getSetting('tidy-tabs') !== 'off';
-        const flip = () => setTidy(store, !tidy).then(() => { toast(tidy ? 'Every tab shows again.' : 'Tabs tidied: only the main sheets show.'); ctx.rerender(); }).catch((e) => toast(e.message, true));
-        return h('p.small.muted', { style: { margin: '6px 0 0' } }, tidy ? 'Tabs: only the main sheets show. ' : 'Tabs: every sheet shows. ',
-          h('button.link-btn', { type: 'button', onclick: flip }, tidy ? 'Show all tabs' : 'Tidy the tabs'), ' · ',
-          h('button.link-btn', { type: 'button', onclick: () => go('contents') }, 'Contents'));
-      })() : null);
+      h('p.small.muted', { style: { margin: '6px 0 0' } }, h('button.link-btn', { type: 'button', onclick: () => go('contents') }, 'Contents'), ': every sheet in the Hub and what it is for.'));
   }
 };
 

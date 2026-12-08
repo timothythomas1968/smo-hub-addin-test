@@ -1,9 +1,10 @@
 // Workstream report: each lead's monthly status, entered into their section of the Workstream Reports sheet
 // (from there it flows into Consolidated WS Reporting and the RAID logs). The programme's team (SMO, IMO, PMO...) sets the reporting date here.
-import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle } from '../util.js?v=0.13.4.20261207233043';
-import { personLabel, SCALE_WORDS } from '../form.js?v=0.13.4.20261207233043';
-import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.13.4.20261207233043';
-import { openReportImport } from '../wrimport.js?v=0.13.4.20261207233043';
+import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle } from '../util.js?v=0.13.5.20261208220423';
+import { personLabel, SCALE_WORDS } from '../form.js?v=0.13.5.20261208220423';
+import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.13.5.20261208220423';
+import { openReportImport } from '../wrimport.js?v=0.13.5.20261208220423';
+import { howToReport } from '../connected.js?v=0.13.5.20261208220423';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35;
@@ -226,11 +227,11 @@ function form(ctx, w, wsRow, s) {
     } catch (e) { toast('Could not save: ' + (e.message || e), true); }
   };
 
-  // Only a web address (SharePoint or OneDrive) works as a link in an email; a path on someone's computer does not.
-  const url = (() => { try { const u = Office.context.document.url || ''; return /^https:\/\//i.test(u) ? encodeURI(decodeURI(u)) : ''; } catch (e) { return ''; } })();
+  // The email asks for the report the way this programme's leads send one: their Teams tab or web page at the Connected level,
+  // the report file otherwise (howToReport in connected.js). It no longer links to the Hub workbook (Tim, 8 Dec 2026).
   const RD = Number(store.names.RD) || 0;
   const mail = `mailto:?subject=${encodeURIComponent(`${w.name}: workstream report for ${periodLabel(RD)}`)}&body=${encodeURIComponent(
-    `Hello${lead ? ' ' + lead.split(' ')[0] : ''},\n\nPlease complete the ${w.name} report for ${periodLabel(RD)} in TransitionSuite: open the Hub workbook, then TransitionSuite > Workstream report and pick ${w.code}.\n${url ? '\nWorkbook: ' + url + '\n' : '\nIf you use the report file instead, fill in the attached report file and send it back.\n'}\nThank you.`)}`;
+    ed(`Hello${lead ? ' ' + lead.split(' ')[0] : ''},\n\nPlease send the ${w.name} report for ${periodLabel(RD)}. To do that, `) + howToReport(store, w.code) + ed('.\n\nThank you.'))}`;
 
   return h('div',
     h('div', { style: { padding: '16px 18px 12px', borderBottom: '1px solid var(--line-soft)', display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'flex-start' } },

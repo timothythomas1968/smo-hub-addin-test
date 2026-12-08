@@ -4,11 +4,11 @@
 // Improved for the executives (Tim, 20 Nov 2026; build waves P2): the status trend over the last six reporting periods,
 // the top risks by score, cost against the fee cap and the budget, exits in the next 90 days with their readiness,
 // extensions requested and their cost, milestones slipping, and decisions overdue.
-import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural } from '../util.js?v=0.13.4.20261207233043';
-import { COL, donut, columns, meter, legend } from '../charts.js?v=0.13.4.20261207233043';
-import { financeData } from '../findata.js?v=0.13.4.20261207233043';
-import { serviceCounts } from '../counts.js?v=0.13.4.20261207233043';
-import { mshort } from './health.js?v=0.13.4.20261207233043';
+import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly } from '../util.js?v=0.13.5.20261208220423';
+import { COL, donut, columns, meter, legend } from '../charts.js?v=0.13.5.20261208220423';
+import { financeData } from '../findata.js?v=0.13.5.20261208220423';
+import { serviceCounts } from '../counts.js?v=0.13.5.20261208220423';
+import { mshort } from './health.js?v=0.13.5.20261208220423';
 
 const EXEC_UI = { execChoose: false };   // the section chooser is open (kept between redraws)
 
@@ -17,6 +17,8 @@ export default {
   render(ctx) {
     const { store, go } = ctx;
     const n = store.names, sym = n.CcySym || '', T = asOf(n);
+    // the footer says which day the figures are for: the demo fixes its "today", and Teams shows the Hub as last published
+    const asAt = `figures as of ${fmtDate(T)}` + (T !== realToday() && /DEMO/i.test(store.file || '') ? ' (the date this demo is fixed at)' : '');
     const F = financeData(store), s = (v) => mshort(v, sym);
     const cnt = serviceCounts(store.records('tblTSA'), T);
     const X = F.exits, gap = X.actual - X.plan;
@@ -123,7 +125,7 @@ export default {
         h('section.card', { style: { flex: '1 1 320px', minWidth: 0 } }, h('h2.cap', 'Watch list'),
           watch.length ? watch.map((x) => h('div', { style: { display: 'flex', gap: '10px', padding: '6px 0', borderTop: '1px solid var(--line-soft)' } }, chip('Red', 'Red'),
             h('div', h('button.drill', { type: 'button', onclick: () => go('register', { id: x.id }) }, `${x.name} (${x.id})`), h('div.small.muted', x.ptg || 'No path to green recorded yet')))) : h('p.small.muted', 'No services are red.'))),
-      h('div.small.muted.no-print', { style: { borderTop: '1px solid var(--line)', paddingTop: '6px' } }, ed(`Prepared by ${theTeam()} with TransitionSuite · today ${fmtDate(T)} · reporting month ${fmtMonth(n.RD)}.${F.baseline && F.baseline.original ? ` Against baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}; see the Finance report for the original contract values.` : ''} Select a figure, decision or service to see the detail.`))));
+      h('div.small.muted.no-print', { style: { borderTop: '1px solid var(--line)', paddingTop: '6px' } }, ed(`Prepared by ${theTeam()} with TransitionSuite · ${asAt} · reporting ${monthly() ? 'month' : 'period'} ${periodLabel(n.RD)}.${F.baseline && F.baseline.original ? ` Against baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}; see the Finance report for the original contract values.` : ''} Select a figure, decision or service to see the detail.`))));
 
     // Choose sections and tiles, and the programme office's own comment under each section (Tim, test 46).
     // Both are kept in the Hub's panel settings: 'exec-hide' (keys left out) and 'exec-comm' (per reporting month, per section).
@@ -136,6 +138,8 @@ export default {
     parts.forEach((p) => {
       if (hidden.has(p.key)) { p.el.remove(); return; }
       if (p.kind !== 'Section') return;
+      // Teams and the web page are read-only: the comment typed in the Hub is shown as text, for this reporting period (Tim, 8 Dec 2026)
+      if (ctx.connected) { if (mine[p.key]) p.el.appendChild(h('p.small', { style: { marginTop: '8px', borderLeft: '3px solid var(--navy)', paddingLeft: '8px', whiteSpace: 'pre-wrap' } }, h('b', `${team()} comment: `), mine[p.key])); return; }
       const box = h('textarea.exec-comm', { rows: 2, placeholder: ed(`${team()} comment: the "so what" for this section (optional; printed with the summary)`), style: { width: '100%', marginTop: '8px', fontSize: '12px' } });
       box.value = mine[p.key] || '';
       box.addEventListener('input', () => {
@@ -157,7 +161,7 @@ export default {
           } }), `${p.kind === 'Tile' ? 'Tile: ' : ''}${p.key.replace(/^tile:/, '')}`)))) : null;
     return h('div.page',
       h('div.page-head', h('div', h('h1', 'Executive summary'), h('p.lede', 'One page for the steering committee, worked out from the registers.')),
-        h('button.btn', { type: 'button', 'aria-pressed': ui.execChoose ? 'true' : 'false', onclick: () => { ui.execChoose = !ui.execChoose; ctx.rerender(); } }, ui.execChoose ? 'Done choosing' : 'Choose sections'),
+        ctx.connected ? null : h('button.btn', { type: 'button', 'aria-pressed': ui.execChoose ? 'true' : 'false', onclick: () => { ui.execChoose = !ui.execChoose; ctx.rerender(); } }, ui.execChoose ? 'Done choosing' : 'Choose sections'),
         h('button.btn.btn-primary', { type: 'button', onclick: () => printNode(document.getElementById('exec-sheet'), `Executive summary ${fmtMonth(n.RD)}`) }, 'Print or save as PDF')),
       chooser, sheet);
   }

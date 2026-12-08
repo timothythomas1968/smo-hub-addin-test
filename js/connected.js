@@ -5,8 +5,8 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.13.4.20261207233043';
-import { isoToSerial } from './util.js?v=0.13.4.20261207233043';
+import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.13.5.20261208220423';
+import { isoToSerial } from './util.js?v=0.13.5.20261208220423';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -15,6 +15,22 @@ const SHEET = 'Workstream Reports';
 /** {tenant, client, site}: kept in the panel's settings (the Panel settings table), so they travel with the Hub. */
 export function connectConfig(store) { const c = store.src.getSetting(KEY); return c && typeof c === 'object' ? c : {}; }
 export async function saveConnectConfig(store, cfg) { await store.src.setSetting(KEY, cfg); }
+/** The address of the leads' web page for these settings ('' until the Connected level is set up). */
+export function leadsPage(store) {
+  const cfg = connectConfig(store);
+  if (!(cfg.tenant && cfg.client && cfg.site)) return '';
+  const u = new URL('connected.html', location.href);
+  u.search = new URLSearchParams({ tenant: cfg.tenant, client: cfg.client, site: cfg.site });
+  return u.href;
+}
+/** How a lead sends a report, for the emails that ask for one (Tim, 8 Dec 2026): at the Connected level the leads' own page
+ *  (Teams tab or web page); otherwise the report file. Never a link to the Hub workbook: leads do not work in the Hub, and a
+ *  link to it opens whichever sheet it was last saved on. */
+export function howToReport(store, code) {
+  const page = leadsPage(store);
+  if (page) return `open the TransitionSuite tab in Teams, or this page in your browser, choose My workstream report${code ? ` (${code})` : ''}, and send your report from there:\n${page}`;
+  return 'fill in your workstream report file and send it back by email. Ask if you need a fresh copy of the file';
+}
 
 let client = null, clientKey = '';
 /** The Graph client for these settings (graph.js is loaded as a plain script: window.GraphClient). */

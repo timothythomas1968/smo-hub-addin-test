@@ -5,7 +5,7 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle } from './util.js?v=0.13.4.20261207233043';
+import { ed, isUS, setTeam, setCycle } from './util.js?v=0.13.5.20261208220423';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -192,6 +192,25 @@ export class ExcelSource {
       sheets.items.forEach((w) => { if (w.visibility !== 'VeryHidden' && want(w) && w.visibility !== 'Visible') w.visibility = Excel.SheetVisibility.visible; });
       await ctx.sync();
       sheets.items.forEach((w) => { if (w.visibility !== 'VeryHidden' && !want(w) && w.name !== active.name && w.visibility === 'Visible') w.visibility = Excel.SheetVisibility.hidden; });
+      await ctx.sync();
+    });
+  }
+
+  /** Tab colours by sheet name (tabs.js). `followPlace` sheets take the colour of the divider tab they sit after
+   *  (Day 1 and First 100 Days: with the main sheets in a client Hub, after MORE in the DEMO). */
+  async setTabColours(colours, followPlace = []) {
+    return Excel.run(async (ctx) => {
+      const sheets = ctx.workbook.worksheets; sheets.load('items/name,items/tabColor,items/position');
+      await ctx.sync();
+      if (!sheets.items.some((w) => w.name === 'Contents')) return;   // only a Hub with the v0.11 tab layout
+      const pos = (nm) => { const w = sheets.items.find((x) => x.name === nm); return w ? w.position : Infinity; };
+      const more = pos('▸ MORE'), setup = pos('▸ SET-UP');
+      sheets.items.forEach((w) => {
+        let c = colours[w.name];
+        if (followPlace.includes(w.name)) c = w.position > setup ? colours['▸ SET-UP'] : w.position > more ? colours['▸ MORE'] : colours.Home;
+        if (w.name === 'Start Here' && w.position < more) c = colours.Home;
+        if (c && String(w.tabColor || '').toUpperCase() !== c.toUpperCase()) w.tabColor = c;
+      });
       await ctx.sync();
     });
   }
