@@ -618,6 +618,15 @@
     "sec": "Cost"
    },
    {
+    "k": "MkAgT",
+    "h": "Mark-up agreed",
+    "t": "C",
+    "f": "text",
+    "dv": null,
+    "n": "An extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests). Those months are at that rate in the TSA Cost Tracker.",
+    "sec": "Cost"
+   },
+   {
     "k": "WS",
     "h": "Workstream",
     "t": "C",
@@ -901,7 +910,7 @@
     "t": "D",
     "f": "int",
     "dv": null,
-    "n": "",
+    "n": "Suggested: the extensions allowed in set-up, added together (each extension's length on Start Here). Type over it if this service differs.",
     "sec": "Contract terms"
    },
    {
@@ -1103,6 +1112,15 @@
     "h": "Fees next year (reporting currency)",
     "t": "C",
     "f": "money",
+    "dv": null,
+    "n": "",
+    "sec": "Calculated"
+   },
+   {
+    "k": "MkAgN",
+    "h": "Agreed mark-ups",
+    "t": "C",
+    "f": "int",
     "dv": null,
     "n": "",
     "sec": "Calculated"
@@ -1535,7 +1553,7 @@
     "t": "C",
     "f": "text",
     "dv": null,
-    "n": "The checks the workbook can make by itself: an item that now finishes after its service's exit date or the long-stop date, or a critical-path item later than its baseline. The panel also checks the knock-on to other workstreams.",
+    "n": "The checks the workbook can make by itself: an item that now finishes after its service's exit date or the long-stop date, or a critical-path item later than its baseline. The panel also checks the knock-on to other workstreams. The planned and baseline dates show red until a change request names this activity (its Activity ID in Item ID on Change Requests).",
     "sec": "Change control"
    }
   ]
@@ -3470,6 +3488,33 @@
     },
     "n": "How the request arrived: the panel's Request a change screen, the change request form file, Teams, the web page or email.",
     "sec": "Request form"
+   },
+   {
+    "k": "MkAg",
+    "h": "Mark-up agreed (%)",
+    "t": "I",
+    "f": "pct",
+    "dv": null,
+    "n": "Extend requests only: the mark-up the forum agreed for the months this extension adds. Leave it blank to use the contract mark-up from Start Here; 0% waives it; any other figure replaces it. It applies once the request is Approved or Implemented.",
+    "sec": "Decision"
+   },
+   {
+    "k": "MkOn",
+    "h": "Agreed mark-up applies",
+    "t": "C",
+    "f": "text",
+    "dv": null,
+    "n": "",
+    "sec": "Calculated"
+   },
+   {
+    "k": "MkSaved",
+    "h": "Mark-up saved (reporting currency)",
+    "t": "C",
+    "f": "money",
+    "dv": null,
+    "n": "What the agreed mark-up saves against the contract mark-up.",
+    "sec": "Calculated"
    }
   ]
  },

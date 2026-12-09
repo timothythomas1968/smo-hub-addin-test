@@ -3,9 +3,9 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox } from './util.js?v=0.13.5.20261208220423';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.13.5.20261208220423';
-import { ptOn } from './findata.js?v=0.13.5.20261208220423';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox } from './util.js?v=0.13.6.20261209151315';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.13.6.20261209151315';
+import { ptOn, markupRule } from './findata.js?v=0.13.6.20261209151315';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -17,10 +17,17 @@ export function impactOf(store, rec, from, to) {
   const out = { months: 0, fees: 0, lines: [] };
   if (!from || !to || from === to) return out;
   out.months = monthsBetween(from, to);
-  out.fees = out.months * num(rec.get('Monthly fee (reporting currency)'));
+  // the fees for the months added or removed, with the contract's extension mark-ups (as the Cost Tracker; 9 Dec 2026)
+  const fee = num(rec.get('Monthly fee (reporting currency)')), mks = num(rec.get('Mark-up starts')), MK = markupRule(store);
+  const ms = (d) => { const x = fromSerial(d); return Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), 1) / 864e5 + 25569; };
+  const lo = ms(Math.min(from, to)), k = Math.abs(out.months);
+  let plain = 0, marked = 0;
+  for (let i = 0; i < k; i++) { const x = fromSerial(lo); const m = Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + i, 1) / 864e5 + 25569; plain += fee; marked += fee * MK.contract(m, mks); }
+  const sign = Math.sign(out.months);
+  out.fees = sign * marked; out.plain = sign * plain; out.markup = sign * (marked - plain);
   const later = to > from;
   out.lines.push(`${later ? 'Exit moves later' : 'Exit moves earlier'} by ${plural(Math.abs(out.months), 'month')} (${fmtDate(from)} → ${fmtDate(to)}).`);
-  if (out.fees) out.lines.push(`${out.fees > 0 ? 'Adds about' : 'Saves about'} ${fmtMoney(Math.abs(out.fees), sym)} in fees.`);
+  if (out.fees) out.lines.push(`${out.fees > 0 ? 'Adds about' : 'Saves about'} ${fmtMoney(Math.abs(out.fees), sym)} in fees${out.markup ? `, of which ${fmtMoney(Math.abs(out.markup), sym)} is the extension mark-up` : ''}.`);
   // Notice (Tim, 4 Dec 2026, test 84): an early exit needs the early exit notice before the new date; an extension needs the
   // extension notice before the current exit date. Warn when the date chosen doesn't leave it.
   const T = asOf(n);
@@ -128,12 +135,41 @@ export function openDecision(ctx, cr) {
   if (cr.get('Approval forum')) forum.value = cr.get('Approval forum');
   const date = dateBox(asOf(store.names), { 'aria-label': 'Decision date' });
   const note = h('input', { type: 'text', placeholder: 'Optional: minute reference or conditions' });
+  // an extension's mark-up (Tim, 9 Dec 2026): the forum may waive it or agree another rate for the months the extension adds
+  const isExt = String(cr.get('Request type')) === 'Extend' && store.t.tblChange.idx['Mark-up agreed (%)'] != null;
+  let mkField = null, mkChoice = null, mkOther = null, mkNote = null;
+  if (isExt) {
+    const svc = store.records('tblTSA').find((r) => r.get('TSA ID') === cr.get('TSA ID'));
+    const im = svc ? impactOf(store, svc, num(cr.get('Exit date before change')), num(cr.get('Proposed exit date'))) : null;
+    const sym = store.names.CcySym || '';
+    mkChoice = h('select', { 'aria-label': 'Extension mark-up' },
+      h('option', { value: 'contract' }, 'As in the contract'), h('option', { value: 'waived' }, 'Waived (0%)'), h('option', { value: 'other' }, 'Another rate'));
+    mkOther = h('input', { type: 'number', min: 0, max: 100, step: 0.5, 'aria-label': 'Agreed mark-up (%)', placeholder: '%', style: { width: '80px' }, hidden: true });
+    const was = cr.get('Mark-up agreed (%)');
+    if (was !== '' && was != null) { if (num(was) === 0) mkChoice.value = 'waived'; else { mkChoice.value = 'other'; mkOther.hidden = false; mkOther.value = Math.round(num(was) * 1000) / 10; } }
+    mkNote = h('p.small.muted', { style: { margin: '4px 0 0' } });
+    const show = () => {
+      mkOther.hidden = mkChoice.value !== 'other';
+      if (!im || !im.months) { mkNote.textContent = ''; return; }
+      const pct = mkChoice.value === 'waived' ? 0 : mkChoice.value === 'other' ? num(mkOther.value) / 100 : null;
+      mkNote.textContent = im.markup
+        ? `Fees for the months added: ${fmtMoney(im.fees, sym)} with the contract mark-up (${fmtMoney(im.markup, sym)}); ${fmtMoney(pct == null ? im.fees : im.plain * (1 + pct), sym)} ${pct == null ? 'as agreed' : `at ${Math.round(pct * 1000) / 10}%`}.`
+        : `These months are within the initial term, so no extension mark-up applies (${fmtMoney(im.plain, sym)}).`;
+    };
+    mkChoice.addEventListener('change', show); mkOther.addEventListener('input', show); show();
+    mkField = h('div.field', h('label.field-label', { title: 'The forum can waive the extension mark-up, or agree a different rate, for the months this extension adds. The TSA Cost Tracker and Finance use it once the request is approved.' }, 'Extension mark-up'),
+      h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, mkChoice, mkOther), mkNote);
+  }
   const decide = (ok) => async () => {
     const d = isoToSerial(date.value);
     if (!d) { toast('Pick the decision date', true); return; }
     try {
       const type = String(cr.get('Request type'));
-      await store.save('tblChange', cr.i, { Status: ok ? 'Approved' : 'Rejected', Decision: `${ok ? 'Approved' : 'Rejected'} by ${forum.value}${note.value.trim() ? ': ' + note.value.trim() : ''}`, 'Decision date': d, 'Approval forum': forum.value });
+      const mk = isExt && ok ? (mkChoice.value === 'waived' ? 0 : mkChoice.value === 'other' ? num(mkOther.value) / 100 : '') : null;
+      if (isExt && ok && mkChoice.value === 'other' && !(mkOther.value !== '' && num(mkOther.value) >= 0 && num(mkOther.value) <= 100)) { toast('Type the agreed mark-up, from 0 to 100%', true); return; }
+      const mkWords = mk === 0 ? '; extension mark-up waived' : typeof mk === 'number' ? `; extension mark-up agreed at ${Math.round(mk * 1000) / 10}%` : '';
+      await store.save('tblChange', cr.i, { Status: ok ? 'Approved' : 'Rejected', Decision: `${ok ? 'Approved' : 'Rejected'} by ${forum.value}${mkWords}${note.value.trim() ? ': ' + note.value.trim() : ''}`, 'Decision date': d, 'Approval forum': forum.value,
+        ...(mk != null ? { 'Mark-up agreed (%)': mk } : {}) });
       let msg = ok ? `Approved. The planned exit date is now ${fmtDate(cr.get('Proposed exit date'))}.` : 'Rejected. The planned exit date stays as it was.';
       if (!/^(Extend|Early exit|Terminate|Plan change|Contract change|Date change)$/.test(type)) msg = ok ? `Approved. Make the change where it belongs (the TSA register for a fee, scope or service level), then set the status to Implemented.` : 'Rejected.';
       if (type === 'Plan change') msg = (ok ? 'Approved. ' : '') + await decidePlanCR(store, cr, ok);
@@ -153,6 +189,7 @@ export function openDecision(ctx, cr) {
       h('p.small.muted', { style: { margin: 0 } }, cr.get('Impact summary')),
       h('div.field', h('label.field-label', 'Decided by'), forum),
       h('div.field', h('label.field-label', 'Decision date'), date),
+      mkField,
       h('div.field', h('label.field-label', 'Note'), note)),
     [h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Cancel'), h('button.btn', { type: 'button', onclick: decide(false) }, 'Reject'), h('button.btn.btn-primary', { type: 'button', onclick: decide(true) }, 'Approve')]);
 }
@@ -193,7 +230,7 @@ export function openExtension(ctx) {
     list.replaceChildren(...open.map((r) => {
       const from = Number(r.get('Planned exit date')) || Number(r.get('Initial end date')) || 0;
       const d = fromSerial(from), to = from ? Math.round(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, d.getUTCDate()) / 864e5 + 25569) : 0;
-      const fee = m * (Number(r.get('Monthly fee (reporting currency)')) || 0);
+      const fee = from && m ? impactOf(store, r, from, to).fees : 0;   // with the contract's extension mark-ups (9 Dec 2026)
       const on = chosen.has(r.i), qual = r.get('Qualifies for extension') !== 'N';
       if (on) fees += fee;
       const notice = Number(r.get('On-time exit notice (days)'));

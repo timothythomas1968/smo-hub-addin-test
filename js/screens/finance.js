@@ -1,10 +1,11 @@
 // Finance (Tim, 0.9.5 feedback): the Teams Finance report, inside the Hub. Read only, worked out live from the registers (findata.js):
 // TSA fees forecast for every year the programme runs, against the current plan or the original contract, the reverse services we
 // provide, invoiced actuals, work orders and one-off separation costs. The governance pack's fees section drills into it by year.
-import { h, fmtMoney, fmtMonth, fmtDate, ed, team } from '../util.js?v=0.13.5.20261208220423';
-import { COL, columns, stackColumns, meter } from '../charts.js?v=0.13.5.20261208220423';
-import { financeData, ptOn } from '../findata.js?v=0.13.5.20261208220423';
-import { mshort } from './health.js?v=0.13.5.20261208220423';
+import { h, fmtMoney, fmtMonth, fmtDate, ed, team } from '../util.js?v=0.13.6.20261209151315';
+import { COL, columns, stackColumns, meter } from '../charts.js?v=0.13.6.20261209151315';
+import { financeData, ptOn } from '../findata.js?v=0.13.6.20261209151315';
+import { mshort } from './health.js?v=0.13.6.20261209151315';
+import { commentBox, publishBar } from '../comments.js?v=0.13.6.20261209151315';
 
 const ui = { cmp: 'plan', year: null };
 
@@ -51,7 +52,9 @@ export default {
       td(m(y.rev), true), PT ? td(y.pt ? m(y.pt) : '–', true) : null, td(y.wo ? m(y.wo) : '–', true), td(m(y.oc), true)));
     const qRows = quarters.map((q) => h('tr', td(q.key), td(m(q[ui.cmp]), true), td(m(q.fc), true), td(q.hasAct ? m(q.act) : '–', true), td(m(q.rev), true), PT ? td(q.pt ? m(q.pt) : '–', true) : null, td(q.wo ? m(q.wo) : '–', true), td(m(q.oc), true)));
 
-    return h('div.page',
+    // the programme office's comment under each section (Tim, 8 Dec 2026): a box in the Hub, read-only text in Teams (comments.js)
+    const cm = (section) => commentBox(ctx, 'fin-comm', section, { placeholder: `${team()} comment: what these figures mean (optional)` });
+    const page = h('div.page',
       h('div.page-head',
         h('div', h('h1', 'Finance'), h('p.lede', `TSA fees, the reverse services we provide, ${PT ? 'pass-through expenses, ' : ''}work orders and one-off separation costs, worked out from the registers. Read only. Today ${fmtDate(F.T)}; reporting month ${fmtMonth(F.RD)}.`)),
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-end' } }, h('span.small', { style: { color: '#C9D6E6' } }, 'Compare the forecast with'), seg)),
@@ -77,6 +80,17 @@ export default {
           h('tfoot', h('tr', td(h('b', 'Total')), td(m(total(ui.cmp)), true), td(m(total('fc')), true), td(m(total('act')), true), td(m(total('fc') - total(ui.cmp)), true), td(m(total('rev')), true), PT ? td(m(total('pt')), true) : null, td(m(total('wo')), true), td(m(total('oc')), true))))),
       h('section.card', { style: { overflowX: 'auto' } }, h('h2.cap', ui.year ? `By quarter · ${ui.year}` : 'By quarter'),
         h('table.grid', h('thead', h('tr', th('Quarter'), th(cmpLabel, 1), th('Forecast', 1), th('Invoiced', 1), th('Reverse', 1), PT ? th('Pass-through', 1) : null, th('Work orders', 1), th('One-off costs', 1))), h('tbody', qRows))),
-      h('p.small.muted', ed(`Prepared by ${team()} with TransitionSuite. Fees are monthly fees in the reporting currency for each month a service runs; extension mark-ups are left out.`)));
+      h('p.small.muted', ed(`Prepared by ${team()} with TransitionSuite. Fees are monthly fees in the reporting currency for each month a service runs, with the extension mark-ups (or the rate a forum agreed) after the initial term, as on the TSA Cost Tracker.${F.mkSaved > 0 ? ` Mark-ups waived or reduced by forums: ${m(F.mkSaved)}.` : ''}`)));
+    // a comment under every section, keyed by its heading without the year it is showing
+    page.querySelectorAll('section.card').forEach((sec) => {
+      const t = sec.querySelector('h2'); if (!t) return;
+      const box = cm(String(t.textContent).split(' · ')[0].trim()); if (box) sec.appendChild(box);
+    });
+    // a comment on the year tiles, and the Publish button (only when the Connected level is set up)
+    const tilesBox = cm('Summary');
+    const head = page.querySelector('.page-head');
+    if (tilesBox) { const wrap = h('section.card.fin-summary-comm', h('h2.cap', 'Summary'), tilesBox); page.insertBefore(wrap, page.querySelector('p.small.muted')); }
+    const bar = publishBar(ctx); if (bar && head) head.after(bar);
+    return page;
   }
 };

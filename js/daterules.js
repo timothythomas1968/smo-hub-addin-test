@@ -6,8 +6,8 @@
 //   Rules            the exit plan change rules: the impact preview, then a logged forecast change or a change request
 //   CR               a Pending change request; the date moves only when the request is approved
 // Keep RULES in step with DATE_RULES in workbook/builder/lib3.py (the defaults, for workbooks that predate the table).
-import { h, toast, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.13.5.20261208220423';
-import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.13.5.20261208220423';
+import { h, toast, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.13.6.20261209151315';
+import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.13.6.20261209151315';
 
 export const RULES = {   // key: [calendar item, where the date comes from, default rule, note]
   deal: ['Closing and long-stop dates', 'Deal set-up (Start Here)', 'Fixed', 'A deal amendment, outside the Hub.'],
@@ -23,11 +23,11 @@ export const RULES = {   // key: [calendar item, where the date comes from, defa
   action: ['Action due date', 'Actions', 'Owner', 'The owner and the programme office can move it.'],
   issue: ['Issue due date', 'Issues', 'Owner', 'The owner and the programme office can move it.'],
   decision: ['Decision needed by', 'Decisions', 'Programme office', ''],
-  obl: ['Contractual obligation due', 'Obligations', 'CR', 'The other party must agree.'],
+  obl: ['Contractual obligation due', 'Obligations', 'Programme office', 'Agree the new date with the other party first. No change request (Tim, 9 Dec 2026).'],
   reg: ['Regulatory filing or approval date', 'Regulatory', 'Programme office', 'A change request if it delays closing or an exit.'],
   tpc: ['Third-party consent date', 'Third parties', 'Programme office', 'A change request if it delays an exit.'],
   dr: ['Data request due date', 'Data requests', 'Programme office', ''],
-  wo: ['Work order date', 'Work orders', 'CR', 'It can change the cost.'],
+  wo: ['Work order date', 'Work orders', 'Programme office', 'Check any cost change with the provider. No change request (Tim, 9 Dec 2026).'],
   invoice: ['Invoice date', 'The billing terms (set-up: the invoice day)', 'Fixed', 'Change the invoice day in set-up.']
 };
 const WORDS = ['Fixed', 'Owner', 'Programme office', 'Rules', 'CR'];
@@ -71,7 +71,8 @@ export async function applyDate(store, ev, date) {
   if (ev.key === 'forum') {
     const before = meetingEntry(store, ev.forum, ev.orig);
     await setMeetingMove(store, ev.forum, ev.orig, date);
-    return () => setMeetingMove(store, ev.forum, ev.orig, before ? before.to : ev.orig);
+    const sh = calendarMoves(store).find((m) => m.meeting && m.ref === ev.forum && m.from === ev.orig), extra = sh ? sh.to - sh.from : 0;
+    return () => setMeetingMove(store, ev.forum, ev.orig, (before ? before.to : ev.orig) + extra);
   }
   const tg = TARGETS[ev.key];
   if (!tg) throw new Error('This date cannot be moved here.');
@@ -87,11 +88,30 @@ export async function applyDate(store, ev, date) {
 // Forum meetings come from each forum's first meeting and frequency, so a moved meeting is kept in Meeting moves (Lists):
 // the Governance dates list, the worksheet Calendar and the panel all use the moved date.
 export function meetingMoves(store) {
+  // where the meeting falls: Meeting moves (Lists) plus any move typed with Move a date on the Calendar sheet (Level 1; Tim, 9 Dec 2026),
+  // which the Governance dates list adds on top
+  const mv = listMoves(store), sh = calendarMoves(store).filter((m) => m.meeting);
+  const out = mv.map((m) => { const s = sh.find((x) => x.ref === m.forum && x.from === m.from); return s ? { ...m, to: m.to + s.to - s.from } : m; });
+  sh.forEach((s) => { if (!mv.some((m) => m.forum === s.ref && m.from === s.from)) out.push({ i: -1, forum: s.ref, from: s.from, to: s.to, sheet: true }); });
+  return out;
+}
+function listMoves(store) {
   const n = store.names, f = n.MV_Forum || [], a = n.MV_From || [], b = n.MV_To || [];
   return f.map((x, i) => ({ i, forum: String(x || ''), from: num(a[i]), to: num(b[i]) })).filter((m) => m.forum && m.from && m.to);
 }
-function meetingEntry(store, forum, from) { return meetingMoves(store).find((m) => m.forum === forum && m.from === from) || null; }
+/** Dates moved with Move a date on the Calendar sheet (names MD_*): {type, ref, from, to, meeting, pending}. A row whose date has since been
+ *  changed on its own sheet has no From date (the Calendar shows Done) and is left out. */
+export function calendarMoves(store) {
+  const n = store.names, t = n.MD_Type, r = n.MD_Ref || [], a = n.MD_From || [], b = n.MD_New || [], p = n.MD_Pend || [];
+  if (!Array.isArray(t)) return [];
+  return t.map((x, i) => ({ type: String(x || ''), ref: String(r[i] || ''), from: num(a[i]), to: num(b[i]), meeting: String(x || '') === ed('Forum meeting'), pending: num(p[i]) === 1 }))
+    .filter((m) => m.type && m.ref && m.from && m.to);
+}
+function meetingEntry(store, forum, from) { return listMoves(store).find((m) => m.forum === forum && m.from === from) || null; }
 async function setMeetingMove(store, forum, from, to) {
+  // a move typed on the Calendar sheet (Move a date) still adds its days in the Governance dates list, so the Meeting moves entry allows for it
+  const sh = calendarMoves(store).find((m) => m.meeting && m.ref === forum && m.from === from);
+  if (sh) to -= sh.to - sh.from;
   if (!Array.isArray(store.names.MV_Forum)) throw new Error('This workbook has no Meeting moves table (it comes with workbook v0.11). Change the forum\'s first meeting on the Lists sheet instead.');
   const e = meetingEntry(store, forum, from);
   const back = to === from;

@@ -5,8 +5,8 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.13.5.20261208220423';
-import { isoToSerial } from './util.js?v=0.13.5.20261208220423';
+import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.13.6.20261209151315';
+import { isoToSerial } from './util.js?v=0.13.6.20261209151315';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -86,6 +86,11 @@ export async function publish(store) {
 // open: when the reporting date changes, after reports or requests are taken in, and on opening the Hub when the last
 // publish is more than a day old. It never opens a sign-in window: when it can't sign in silently, it leaves a
 // "publish due" note that Home and the Connected level screen show, and Publish now does the rest.
+/** Hover help for automatic publishing (Tim, 9 Dec 2026), on the Connected level screen and beside Publish to Teams. */
+export const AUTO_HELP = 'Automatic publishing: while the panel is open, it publishes the Hub for Teams and the leads\' web page by itself, with no button to press. '
+  + 'It publishes when you set a new reporting date; after you bring in reports and change requests; when you open the Hub, if the last publish is more than a day old; '
+  + 'and about 20 seconds after you stop typing a comment on the executive summary or Finance. It only works while the panel is open, and never opens a sign-in window: '
+  + 'if you need to sign in, it waits and shows "A publish is due" here and on Home. Turn it off to publish only with Publish now.';
 export const isSetUp = (cfg) => !!(cfg && cfg.tenant && cfg.client && cfg.site);
 export const autoOn = (cfg) => isSetUp(cfg) && cfg.auto !== false;
 export function lastPublished(store) { const l = store.src.getSetting('connected-last'); return l && l.at ? l : null; }

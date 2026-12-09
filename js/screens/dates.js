@@ -2,8 +2,8 @@
 // Restyled after the worksheet (Tim, 17 Nov 2026; brief 4.3): the same pastel event colours and the grey band behind the day names.
 // A day opens in a pop-up; items move by dragging them to another day, or with "Move to another date" in the pop-up,
 // by the Hub's date change rules (brief 4.4, daterules.js).
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, asOf, ed, dateBox, isoToSerial } from '../util.js?v=0.13.5.20261208220423';
-import { ruleFor, ruleText, moveItem, meetingMoves, RULES } from '../daterules.js?v=0.13.5.20261208220423';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, asOf, ed, dateBox, isoToSerial } from '../util.js?v=0.13.6.20261209151315';
+import { ruleFor, ruleText, moveItem, meetingMoves, calendarMoves, RULES } from '../daterules.js?v=0.13.6.20261209151315';
 
 // [label, background, text]: keep in step with KD_COLOURS in workbook/builder/hub3_d.py (the worksheet Calendar)
 export const TYPES = {
@@ -30,7 +30,14 @@ const EXITED = new Set(['Exited', 'Terminated']);
 
 export function events(store) {
   const ev = [];
-  const add = (type, d, title, sub, open, more = {}) => { d = Number(d); if (d > 0) ev.push({ type, key: more.key || type, d, title, sub, open, ...more }); };
+  // a date moved with Move a date on the Calendar sheet shows on its new date until it is changed on its own sheet (Level 1; Tim, 9 Dec 2026)
+  const sheetMoves = calendarMoves(store).filter((m) => !m.meeting);
+  const add = (type, d, title, sub, open, more = {}) => {
+    d = Number(d);
+    const mv = more.ref ? sheetMoves.find((m) => m.ref === more.ref && m.from === d) : null;
+    if (mv) { more = { ...more, calMove: mv }; sub = [sub, `moved on the Calendar sheet from ${fmtDate(d)}: not yet changed on its own sheet`].filter(Boolean).join(' · '); d = mv.to; }
+    if (d > 0) ev.push({ type, key: more.key || type, d, title, sub, open, ...more });
+  };
   const recs = (t) => (store.has(t) ? store.records(t) : []);
   const n = store.names;
   add('deal', n.CloseDate, 'Closing (Day 1)', n.ProgName || '', null, { key: 'deal' });
@@ -63,23 +70,23 @@ export function events(store) {
   recs('tblChange').filter((r) => /^(Draft|Submitted|Pending|Under review)$/.test(r.get('Status'))).forEach((r) =>
     add('cr', r.get('Decision due'), `Change decision due: ${r.get('CR ID')}`, r.get('Title'), { k: 'changes', arg: { id: r.get('CR ID') } }, { key: 'notice', rec: r }));
   recs('tblOBL').filter((r) => r.get('Status (adopt or remove)') === 'Open').forEach((r) =>
-    add('obl', r.get('Next due date'), r.get('Description'), `${r.get('OBL ID')} · ${r.get('Agreement')} ${r.get('Clause')}`.trim(), { k: 'obligations', arg: { id: r.get('OBL ID') } }, { key: 'obl', row: r.i, rec: r, short: r.get('OBL ID'), owner: r.get('Owner') }));
+    add('obl', r.get('Next due date'), r.get('Description'), `${r.get('OBL ID')} · ${r.get('Agreement')} ${r.get('Clause')}`.trim(), { k: 'obligations', arg: { id: r.get('OBL ID') } }, { key: 'obl', ref: r.get('OBL ID'), row: r.i, rec: r, short: r.get('OBL ID'), owner: r.get('Owner') }));
   recs('tblDecisions').filter((r) => ['Open', 'New'].includes(r.get('Status'))).forEach((r) =>
-    add('raid', r.get('Needed by'), `Decision needed: ${r.get('Decision needed')}`, r.get('Decision ID'), { k: 'raid', arg: { tab: 'DEC', id: r.get('Decision ID') } }, { key: 'decision', row: r.i, rec: r, short: r.get('Decision ID'), owner: r.get('Owner') }));
+    add('raid', r.get('Needed by'), `Decision needed: ${r.get('Decision needed')}`, r.get('Decision ID'), { k: 'raid', arg: { tab: 'DEC', id: r.get('Decision ID') } }, { key: 'decision', ref: r.get('Decision ID'), row: r.i, rec: r, short: r.get('Decision ID'), owner: r.get('Owner') }));
   recs('tblIssues').filter((r) => !['Closed', 'Remove'].includes(r.get('Status'))).forEach((r) =>
     add('raid', r.get('Due date'), `Issue due: ${r.get('Issue')}`, r.get('Issue ID'), { k: 'raid', arg: { tab: 'ISS', id: r.get('Issue ID') } }, { key: 'issue', row: r.i, rec: r, short: r.get('Issue ID'), owner: r.get('Owner') }));
   recs('tblActions').filter((r) => r.get('Status') === 'Open').forEach((r) =>
-    add('raid', r.get('Due date'), `Action due: ${r.get('Action')}`, `${r.get('AC ID')} · ${r.get('Owner')}`, { k: 'raid', arg: { tab: 'AC', id: r.get('AC ID') } }, { key: 'action', row: r.i, rec: r, short: r.get('AC ID'), owner: r.get('Owner') }));
+    add('raid', r.get('Due date'), `Action due: ${r.get('Action')}`, `${r.get('AC ID')} · ${r.get('Owner')}`, { k: 'raid', arg: { tab: 'AC', id: r.get('AC ID') } }, { key: 'action', ref: r.get('AC ID'), row: r.i, rec: r, short: r.get('AC ID'), owner: r.get('Owner') }));
   recs('tblAssumpDep').filter((r) => ['Open', 'In progress'].includes(r.get('Status (adopt or remove)'))).forEach((r) =>
-    add('raid', r.get('Needed by'), `${r.get('Type') || 'Assumption or dependency'} needed by: ${r.get('Assumption or dependency')}`, r.get('ID'), { k: 'raid', arg: { tab: 'AD', id: r.get('ID') } }, { key: 'notice' }));
+    add('raid', r.get('Needed by'), `${r.get('Type') || 'Assumption or dependency'} needed by: ${r.get('Assumption or dependency')}`, r.get('ID'), { k: 'raid', arg: { tab: 'AD', id: r.get('ID') } }, { key: 'notice', ref: r.get('ID') }));
   recs('tblDataReq').filter((r) => !['Delivered', 'Rejected', 'Cancelled', 'Canceled'].includes(r.get('Status'))).forEach((r) =>
     add('dr', r.get('Due date'), `Data due: ${r.get('Data set requested')}`, `${r.get('DR ID')} · from ${r.get('Requested from')}`, { k: 'datareq', arg: { id: r.get('DR ID') } }, { key: 'dr', row: r.i, rec: r, short: r.get('DR ID') }));
   recs('tblWO').filter((r) => !['Complete', 'Rejected', 'Cancelled', 'Canceled'].includes(r.get('Status'))).forEach((r) =>
     add('wo', r.get('Target completion'), `Work order: ${r.get('Title')}`, `${r.get('WO ID')} · ${r.get('Status')}`, { k: 'workorders', arg: { id: r.get('WO ID') } }, { key: 'wo', row: r.i, rec: r, short: r.get('WO ID') }));
   recs('tblREG').filter((r) => !String(r.get('Status')).startsWith('Approved') && r.get('Status') !== 'Refused').forEach((r) =>
-    add('reg', r.get('Due date'), r.get('Filing or approval'), `${r.get('REG ID')} · ${r.get('Regulator')}`, null, { key: 'reg', row: r.i, rec: r, short: r.get('REG ID'), owner: r.get('Owner') }));
+    add('reg', r.get('Due date'), r.get('Filing or approval'), `${r.get('REG ID')} · ${r.get('Regulator')}`, null, { key: 'reg', ref: r.get('REG ID'), row: r.i, rec: r, short: r.get('REG ID'), owner: r.get('Owner') }));
   recs('tblTPC').filter((r) => !['Agreed', 'Not needed', 'Refused'].includes(r.get('Status'))).forEach((r) =>
-    add('tpc', r.get('Response due'), `Consent due: ${r.get('Vendor')}`, `${r.get('TPC ID')} · ${r.get('Contract')}`, { k: 'thirdparties', arg: { id: r.get('TPC ID') } }, { key: 'tpc', row: r.i, rec: r, short: r.get('TPC ID'), owner: r.get('Owner') }));
+    add('tpc', r.get('Response due'), `Consent due: ${r.get('Vendor')}`, `${r.get('TPC ID')} · ${r.get('Contract')}`, { k: 'thirdparties', arg: { id: r.get('TPC ID') } }, { key: 'tpc', ref: r.get('TPC ID'), row: r.i, rec: r, short: r.get('TPC ID'), owner: r.get('Owner') }));
   recs('tblPlan').filter((r) => r.get('Activity') && r.get('Status') !== 'Complete' && r.get('Type') !== 'TSA exit').forEach((r) => {
     const ms = ['Milestone', 'Gate'].includes(r.get('Type'));
     add(ms ? 'plan' : 'task', r.get('Planned finish'), r.get('Activity'), `${r.get('Activity ID')} · ${r.get('TSA ID')} · ${r.get('Owner')}${r.get('Proposed finish') ? ` · change requested to ${fmtDate(r.get('Proposed finish'))}` : ''}`,

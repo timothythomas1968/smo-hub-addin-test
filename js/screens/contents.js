@@ -1,6 +1,6 @@
 // Contents: every sheet in the Hub, opened from here, with what the tab colours mean (Tim, 8 Dec 2026: every tab shows).
-import { h, toast, ed } from '../util.js?v=0.13.5.20261208220423';
-import { GROUPS, isOff, TAB_COLOURS } from '../tabs.js?v=0.13.5.20261208220423';
+import { h, toast, ed } from '../util.js?v=0.13.6.20261209151315';
+import { GROUPS, isOff, TAB_COLOURS } from '../tabs.js?v=0.13.6.20261209151315';
 
 export default {
   tables: [],

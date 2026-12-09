@@ -128,7 +128,7 @@
 },
 {
 "title": "Publish to Teams automatically",
-"text": "Connected level, Publish automatically: the panel publishes when you set a new reporting date, after you bring in reports and requests, and when you open the Hub if the last publish is over a day old. Publish now publishes at once.",
+"text": "Connected level, Publish automatically: the panel publishes when you set a new reporting date, after you bring in reports and requests, and when you open the Hub if the last publish is over a day old. Publish now publishes at once. Typed comments on the executive summary and Finance publish about 20 seconds after you stop typing.",
 "kind": "How to",
 "screen": "connect",
 "screenLabel": "Connected level",
@@ -215,6 +215,51 @@
 "screenLabel": "Executive summary",
 "sheet": null,
 "kw": "summary one page steering executives"
+},
+{
+"title": "Comment on the Finance report",
+"text": "Finance: type the team's comment under the summary or any section. It is kept for this reporting date and shows, read only, in Teams and on the leads' web page once published.",
+"kind": "How to",
+"screen": "finance",
+"screenLabel": "Finance",
+"sheet": null,
+"kw": "comment commentary finance note explain figures"
+},
+{
+"title": "Publish comments to Teams",
+"text": "Executive summary or Finance, Publish to Teams (shown when the Connected level is set up): publishes the Hub with your comments at once. With automatic publishing on, a comment publishes by itself about 20 seconds after you stop typing.",
+"kind": "How to",
+"screen": "exec",
+"screenLabel": "Executive summary",
+"sheet": null,
+"kw": "publish teams web page comments share leads"
+},
+{
+"title": "Move a date on the Calendar sheet",
+"text": "Calendar sheet, Move a date (below the Day view): pick an item in the month shown and type its new date. A meeting moves everywhere at once. An action, decision, dependency, obligation, regulatory filing or consent shows on its new date straight away; then follow the Status link and change it on its own sheet, and the row says Done. Until then Data Quality lists it (DQ-36). No change request is needed. With the panel, drag the item on Calendar instead.",
+"kind": "How to",
+"screen": "dates",
+"screenLabel": "Calendar",
+"sheet": "Calendar",
+"kw": "move reschedule date meeting calendar level 1 without panel"
+},
+{
+"title": "Waive or reduce an extension mark-up",
+"text": "Change requests, Record decision on an Extend request: Mark-up agreed, As in the contract, Waived (0%) or Another rate. The Cost Tracker forecast, Finance and Home use the agreed rate for the extension months, and the Cost Tracker shows the total saved. Without the panel, type the rate in the Mark-up agreed (%) column of Change Requests (0 for waived).",
+"kind": "How to",
+"screen": "changes",
+"screenLabel": "Change requests",
+"sheet": "Change Requests",
+"kw": "mark-up markup waive waived extension uplift premium fee forum"
+},
+{
+"title": "A plan date is red",
+"text": "Plan & Gantt: a planned or baseline date turns red when the activity needs a change request (it now finishes after its service's exit or the long-stop date, or a critical-path item is later than its baseline) and no change request names it. Raise one with the activity's ID in Item ID, or move it back.",
+"kind": "How to",
+"screen": "plan",
+"screenLabel": "Exit plan",
+"sheet": "Plan & Gantt",
+"kw": "red date plan change request CR late baseline"
 },
 {
 "title": "Fees and costs",

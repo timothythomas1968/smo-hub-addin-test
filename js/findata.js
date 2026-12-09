@@ -2,10 +2,41 @@
 // (the same rules as the Teams Finance tab's data, design/mockup-spokes/make_data.py, without the simulated parts).
 // A service is "running" in a month from its first month (service start, or closing) until it exits: the actual exit date,
 // or else the date being compared (forecast exit, the current plan's planned exit, or the contract's initial end).
-// Fees are the monthly fee in the reporting currency; extension mark-ups are left out, as on Home.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.13.5.20261208220423';
+// Fees are the monthly fee in the reporting currency, with the extension mark-ups from Start Here after a service's initial
+// term, as on the TSA Cost Tracker (Tim, 9 Dec 2026; before 0.13.6 the panel left them out). Months inside an approved
+// extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests) use that rate instead.
+import { fromSerial, toSerial, asOf } from './util.js?v=0.13.6.20261209151315';
 
 const num = (v) => Number(v) || 0;
+const mdiff = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (x.getUTCFullYear() - y.getUTCFullYear()) * 12 + x.getUTCMonth() - y.getUTCMonth(); };
+
+/** The fee multiplier for month m (a month's first day): the contract tiers from the service's mark-up start (the sheet's
+ *  DF.mult in defs3.py), or an agreed rate for the months an approved extension added. Same rule as the Cost Tracker. */
+export function markupRule(store) {
+  const n = store.names, pct = [1, 2, 3, 4].map((k) => num(n['MkPct' + k])), cum = [1, 2, 3].map((k) => num(n['MkCum' + k]));
+  const agreed = {};
+  if (store.has('tblChange')) store.records('tblChange').forEach((r) => {
+    const v = r.get('Mark-up agreed (%)');
+    if (r.get('Request type') !== 'Extend' || !/^(Approved|Implemented)$/.test(r.get('Status')) || v === '' || v == null) return;
+    const from = num(r.get('Exit date before change')), to = num(r.get('Proposed exit date'));
+    if (!from || !to) return;
+    (agreed[r.get('TSA ID')] = agreed[r.get('TSA ID')] || []).push({ from, to, pct: num(v), id: r.get('CR ID') });
+  });
+  const eom = (m) => { const d = fromSerial(m); return toSerial(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); };
+  const contract = (m, mks) => {
+    if (!mks || m < mks) return 1;
+    const d = mdiff(m, mks);
+    return 1 + (d < cum[0] ? pct[0] : d < cum[1] ? pct[1] : d < cum[2] ? pct[2] : pct[3]);
+  };
+  return {
+    agreed,
+    mult(id, m, mks) {
+      const a = (agreed[id] || []).filter((x) => x.from <= eom(m) && x.to > m);
+      return a.length ? 1 + a.reduce((s, x) => s + x.pct, 0) / a.length : contract(m, mks);
+    },
+    contract
+  };
+}
 const mStart = (n) => { const d = fromSerial(n); return d ? toSerial(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) : 0; };
 const addM = (n, k) => { const d = fromSerial(n); return toSerial(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + k, 1))); };
 const yearOf = (n) => fromSerial(n).getUTCFullYear();
@@ -20,7 +51,7 @@ export function financeData(store) {
   const ours = n.Perspective === 'Seller' ? 'Seller' : 'Buyer';
   const rec = tsa.map((r) => ({
     id: r.get('TSA ID'), name: r.get('Service name'), dir: r.get('Direction') || 'Forward', status: r.get('Status'),
-    fee: num(r.get('Monthly fee (reporting currency)')), start: mStart(num(r.get('Service start')) || close),
+    fee: num(r.get('Monthly fee (reporting currency)')), mks: num(r.get('Mark-up starts')), start: mStart(num(r.get('Service start')) || close),
     actual: num(r.get('Actual exit date')), fc: num(r.get('Forecast exit date')), plan: num(r.get('Planned exit date')), contract: num(r.get('Initial end date')),
     ws: r.get('Workstream'), drag: r.get('Service delivery RAG'), xrag: r.get('Exit readiness RAG'), ptg: r.get('Path to green')
   }));
@@ -78,11 +109,15 @@ export function financeData(store) {
     const end = mStart(num(r.get('Spend to')) || RD), fut = months.filter((m) => m > RD && m <= end), left = Math.max(0, fac - spent);
     fut.forEach((m) => { oc[m] = (oc[m] || 0) + left / fut.length; });
   });
+  const MK = markupRule(store);
+  let mkSaved = 0;
   const burn = months.map((m) => {
     const row = { m, fwd: { fc: 0, plan: 0, contract: 0 }, n: { fc: 0, plan: 0, contract: 0 }, rev: 0, act: act[m] ?? null, wo: wo[m] || 0, oc: oc[m] || 0, pt: pt[m] || 0 };
     rec.forEach((x) => {
-      if (x.dir === 'Reverse') { if (running(x, m, 'fc')) row.rev += x.fee; return; }
-      for (const k of ['fc', 'plan', 'contract']) if (running(x, m, k)) { row.fwd[k] += x.fee; row.n[k]++; }
+      const f = x.fee * MK.mult(x.id, m, x.mks);
+      if (x.dir === 'Reverse') { if (running(x, m, 'fc')) row.rev += f; return; }
+      for (const k of ['fc', 'plan', 'contract']) if (running(x, m, k)) { row.fwd[k] += f; row.n[k]++; }
+      if (running(x, m, 'fc')) mkSaved += x.fee * (MK.contract(m, x.mks) - MK.mult(x.id, m, x.mks));
     });
     // what we expect to pay: the invoiced amount where the month is invoiced, else the forecast
     row.fees = row.act != null && m <= RD ? row.act : row.fwd.fc;
@@ -111,7 +146,7 @@ export function financeData(store) {
       plan: fwd.filter((x) => x.plan && x.plan <= T).length,
       contract: fwd.filter((x) => x.contract && x.contract <= T).length
     },
-    cap: num(n.FeeCap)
+    cap: num(n.FeeCap), mkSaved, mkAgreed: MK.agreed
   };
 }
 

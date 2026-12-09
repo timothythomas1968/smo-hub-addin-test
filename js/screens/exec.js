@@ -4,11 +4,12 @@
 // Improved for the executives (Tim, 20 Nov 2026; build waves P2): the status trend over the last six reporting periods,
 // the top risks by score, cost against the fee cap and the budget, exits in the next 90 days with their readiness,
 // extensions requested and their cost, milestones slipping, and decisions overdue.
-import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly } from '../util.js?v=0.13.5.20261208220423';
-import { COL, donut, columns, meter, legend } from '../charts.js?v=0.13.5.20261208220423';
-import { financeData } from '../findata.js?v=0.13.5.20261208220423';
-import { serviceCounts } from '../counts.js?v=0.13.5.20261208220423';
-import { mshort } from './health.js?v=0.13.5.20261208220423';
+import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly } from '../util.js?v=0.13.6.20261209151315';
+import { COL, donut, columns, meter, legend } from '../charts.js?v=0.13.6.20261209151315';
+import { financeData } from '../findata.js?v=0.13.6.20261209151315';
+import { serviceCounts } from '../counts.js?v=0.13.6.20261209151315';
+import { commentBox, publishBar } from '../comments.js?v=0.13.6.20261209151315';
+import { mshort } from './health.js?v=0.13.6.20261209151315';
 
 const EXEC_UI = { execChoose: false };   // the section chooser is open (kept between redraws)
 
@@ -131,22 +132,14 @@ export default {
     // Both are kept in the Hub's panel settings: 'exec-hide' (keys left out) and 'exec-comm' (per reporting month, per section).
     const keyOf = (t) => String(t || '').split(' · ')[0].trim();
     const hidden = new Set(store.src.getSetting('exec-hide') || []);
-    const comms = store.src.getSetting('exec-comm') || {}, mine = comms[String(n.RD)] || {};
     const parts = [...sheet.querySelectorAll('.tile')].map((el) => ({ el, kind: 'Tile', key: 'tile:' + keyOf(el.querySelector('.tile-label') && el.querySelector('.tile-label').textContent) }))
       .concat([...sheet.querySelectorAll('section.card')].map((el) => ({ el, kind: 'Section', key: keyOf(el.querySelector('h2') && el.querySelector('h2').textContent) })));
-    let commTimer = null;
     parts.forEach((p) => {
       if (hidden.has(p.key)) { p.el.remove(); return; }
       if (p.kind !== 'Section') return;
-      // Teams and the web page are read-only: the comment typed in the Hub is shown as text, for this reporting period (Tim, 8 Dec 2026)
-      if (ctx.connected) { if (mine[p.key]) p.el.appendChild(h('p.small', { style: { marginTop: '8px', borderLeft: '3px solid var(--navy)', paddingLeft: '8px', whiteSpace: 'pre-wrap' } }, h('b', `${team()} comment: `), mine[p.key])); return; }
-      const box = h('textarea.exec-comm', { rows: 2, placeholder: ed(`${team()} comment: the "so what" for this section (optional; printed with the summary)`), style: { width: '100%', marginTop: '8px', fontSize: '12px' } });
-      box.value = mine[p.key] || '';
-      box.addEventListener('input', () => {
-        clearTimeout(commTimer);
-        commTimer = setTimeout(async () => { const all = store.src.getSetting('exec-comm') || {}; all[String(n.RD)] = { ...(all[String(n.RD)] || {}), [p.key]: box.value }; await store.src.setSetting('exec-comm', all); }, 500);
-      });
-      p.el.appendChild(box);
+      // the comment: a box in the Hub, read-only text in Teams and on the web page (comments.js; Tim, 8 Dec 2026)
+      const box = commentBox(ctx, 'exec-comm', p.key, { cls: 'exec-comm', placeholder: `${team()} comment: the "so what" for this section (optional; printed with the summary)` });
+      if (box) p.el.appendChild(box);
     });
     sheet.querySelectorAll('.row-wrap').forEach((rw) => { if (!rw.children.length) rw.remove(); });
     const ui = EXEC_UI;
@@ -163,6 +156,6 @@ export default {
       h('div.page-head', h('div', h('h1', 'Executive summary'), h('p.lede', 'One page for the steering committee, worked out from the registers.')),
         ctx.connected ? null : h('button.btn', { type: 'button', 'aria-pressed': ui.execChoose ? 'true' : 'false', onclick: () => { ui.execChoose = !ui.execChoose; ctx.rerender(); } }, ui.execChoose ? 'Done choosing' : 'Choose sections'),
         h('button.btn.btn-primary', { type: 'button', onclick: () => printNode(document.getElementById('exec-sheet'), `Executive summary ${fmtMonth(n.RD)}`) }, 'Print or save as PDF')),
-      chooser, sheet);
+      publishBar(ctx), chooser, sheet);
   }
 };

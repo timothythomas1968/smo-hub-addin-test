@@ -1,8 +1,8 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam, fmtDate, localSerial } from '../util.js?v=0.13.5.20261208220423';
-import { connectConfig, saveConnectConfig, publish, inbox, publishDue, leadsPage } from '../connected.js?v=0.13.5.20261208220423';
-import { openReportImport } from '../wrimport.js?v=0.13.5.20261208220423';
+import { h, toast, plural, theTeam, fmtDate, localSerial } from '../util.js?v=0.13.6.20261209151315';
+import { connectConfig, saveConnectConfig, publish, inbox, publishDue, leadsPage, AUTO_HELP } from '../connected.js?v=0.13.6.20261209151315';
+import { openReportImport } from '../wrimport.js?v=0.13.6.20261209151315';
 
 const ui = { subs: null, loading: false, error: '', busy: false, checked: 0 };
 // a time where the reader is, not in UTC
@@ -62,10 +62,11 @@ export default {
           ready ? h('div.small', { style: { marginTop: '10px' } }, h('b', 'The leads\' web page: '), h('span', { style: { wordBreak: 'break-all', userSelect: 'all' } }, leadsPage(store)),
             h('div.small.muted', 'Send it to the leads, or add the Teams app (tools/build_teams.py), which opens the same page in a tab.')) : null),
         h('section.card', { style: { flex: '1 1 320px', minWidth: 0 } }, h('h2.cap', '2. Publish the Hub'),
-          h('p.small.muted', 'Leads see the Hub as it was when you last published. With automatic publishing on, the panel publishes by itself when you set a new reporting date, after you take in reports and requests, and when you open the Hub if the last publish is more than a day old. Publish now publishes straight away.'),
-          h('label.small', { style: { display: 'flex', gap: '8px', alignItems: 'center', margin: '6px 0' } },
+          h('p.small.muted', 'Leads see the Hub as it was when you last published. With automatic publishing on, the panel publishes by itself when you set a new reporting date, after you take in reports and requests, when you open the Hub if the last publish is more than a day old, and shortly after you type a comment on the executive summary or Finance. Publish now publishes straight away.'),
+          // hover help on the switch (Tim, 9 Dec 2026): what it does, and when
+          h('label.small', { title: AUTO_HELP, style: { display: 'flex', gap: '8px', alignItems: 'center', margin: '6px 0' } },
             h('input.cb-plain', { type: 'checkbox', checked: cfg.auto !== false || null, onchange: async (e) => { await saveConnectConfig(store, Object.assign({}, cfg, { auto: e.target.checked })); toast(e.target.checked ? 'Automatic publishing on' : 'Automatic publishing off: use Publish now'); ctx.rerender(); } }),
-            'Publish automatically'),
+            'Publish automatically', h('span.help-dot', { title: AUTO_HELP, 'aria-label': AUTO_HELP, style: { display: 'inline-flex', width: '16px', height: '16px', borderRadius: '50%', background: 'var(--line)', color: 'var(--ink-heading)', fontSize: '11px', fontWeight: 700, alignItems: 'center', justifyContent: 'center', cursor: 'help' } }, '?')),
           publishDue(store) ? h('p.small', { style: { color: 'var(--amber-ink, #7A4A00)' } }, `A publish is due (${publishDue(store).reason}) but needed you to sign in${publishDue(store).error ? ` (${publishDue(store).error})` : ''}. Choose Publish now.`) : null,
           last && last.at ? h('p.small', `Last published ${when(last.at)} (${plural(last.parts || 1, 'part')}).`) : h('p.small', 'Not published yet.'),
           h('button.btn.btn-primary', { type: 'button', disabled: !ready, onclick: (e) => doPublish(e.currentTarget) }, 'Publish now')),

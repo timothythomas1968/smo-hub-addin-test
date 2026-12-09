@@ -3,7 +3,7 @@
 // needed; grey = set-up, rarely needed. (Before 0.13.5 the panel hid all but the main sheets; Tim found himself unhiding
 // sheets to see them.) When the workbook opens, the panel shows any tab an earlier version hid and sets the colours, so a Hub
 // built before the colours changed gets them too. The Hub's own working sheets stay hidden.
-import { ed } from './util.js?v=0.13.5.20261208220423';
+import { ed } from './util.js?v=0.13.6.20261209151315';
 
 export const MAIN = ['Home', 'Contents', 'Calendar', 'TSA Register', 'TSA Cost Tracker', 'One-off Costs', 'Consolidated WS Reporting', 'RAID Summary',
   'Actions', 'Plan & Gantt', 'Readiness Interview'];
