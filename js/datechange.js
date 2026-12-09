@@ -3,15 +3,26 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox } from './util.js?v=0.13.6.20261209151315';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.13.6.20261209151315';
-import { ptOn, markupRule } from './findata.js?v=0.13.6.20261209151315';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox } from './util.js?v=0.13.7.20261209172423';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.13.7.20261209172423';
+import { ptOn, markupRule } from './findata.js?v=0.13.7.20261209172423';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
 export const OPEN_CR = /^(Draft|Submitted|Pending|Under review)$/;
 
 /** What moving a service's exit from `from` to `to` does: months, fees, notice deadline, plan items, interviews. */
+/** True when the Hub's own side receives this service's fees: a reverse TSA in a buyer's Hub, or a forward TSA in a seller's. */
+export function weReceive(store, rec) {
+  const id = String(rec.get('TSA ID') || ''), dir = rec.get('Direction') || (/^rTSA/i.test(id) ? 'Reverse' : 'Forward');
+  return (dir === 'Reverse') === (store.names.Perspective !== 'Seller');
+}
+/** "Reverse TSA: Quillmere Life provides this service and Farnholt Mutual pays." */
+export function whoLine(store, rec) {
+  const n = store.names, buyer = n.BuyerName || 'the buyer', seller = n.SellerName || 'the seller';
+  const id = String(rec.get('TSA ID') || ''), rev = (rec.get('Direction') || (/^rTSA/i.test(id) ? 'Reverse' : 'Forward')) === 'Reverse';
+  return rev ? `Reverse TSA: ${buyer} provides this service and ${seller} pays.` : `TSA: ${seller} provides this service and ${buyer} pays.`;
+}
 export function impactOf(store, rec, from, to) {
   const n = store.names, sym = n.CcySym || '';
   const out = { months: 0, fees: 0, lines: [] };
@@ -27,7 +38,13 @@ export function impactOf(store, rec, from, to) {
   out.fees = sign * marked; out.plain = sign * plain; out.markup = sign * (marked - plain);
   const later = to > from;
   out.lines.push(`${later ? 'Exit moves later' : 'Exit moves earlier'} by ${plural(Math.abs(out.months), 'month')} (${fmtDate(from)} → ${fmtDate(to)}).`);
-  if (out.fees) out.lines.push(`${out.fees > 0 ? 'Adds about' : 'Saves about'} ${fmtMoney(Math.abs(out.fees), sym)} in fees${out.markup ? `, of which ${fmtMoney(Math.abs(out.markup), sym)} is the extension mark-up` : ''}.`);
+  // who pays (Tim, 9 Dec 2026): on a reverse TSA a buyer's Hub provides the service, so an extension is income, not a cost
+  out.income = weReceive(store, rec);
+  out.who = whoLine(store, rec);
+  const mk = out.markup ? `, of which ${fmtMoney(Math.abs(out.markup), sym)} is the extension mark-up` : '';
+  if (out.fees) out.lines.push(out.income
+    ? `${out.fees > 0 ? 'Adds about' : 'Removes about'} ${fmtMoney(Math.abs(out.fees), sym)} ${out.fees > 0 ? 'to' : 'from'} the fees we receive${mk}. ${out.who}`
+    : `${out.fees > 0 ? 'Adds about' : 'Saves about'} ${fmtMoney(Math.abs(out.fees), sym)} ${out.fees > 0 ? 'to' : 'in'} the fees we pay${mk}. ${out.who}`);
   // Notice (Tim, 4 Dec 2026, test 84): an early exit needs the early exit notice before the new date; an extension needs the
   // extension notice before the current exit date. Warn when the date chosen doesn't leave it.
   const T = asOf(n);
@@ -143,21 +160,25 @@ export function openDecision(ctx, cr) {
     const im = svc ? impactOf(store, svc, num(cr.get('Exit date before change')), num(cr.get('Proposed exit date'))) : null;
     const sym = store.names.CcySym || '';
     mkChoice = h('select', { 'aria-label': 'Extension mark-up' },
-      h('option', { value: 'contract' }, 'As in the contract'), h('option', { value: 'waived' }, 'Waived (0%)'), h('option', { value: 'other' }, 'Another rate'));
+      h('option', { value: 'contract' }, 'As in the contract'), h('option', { value: 'waived' }, 'Mark-up waived (0%)'), h('option', { value: 'other' }, 'Another rate'),
+      h('option', { value: 'free' }, 'No charge for these months'));
     mkOther = h('input', { type: 'number', min: 0, max: 100, step: 0.5, 'aria-label': 'Agreed mark-up (%)', placeholder: '%', style: { width: '80px' }, hidden: true });
     const was = cr.get('Mark-up agreed (%)');
-    if (was !== '' && was != null) { if (num(was) === 0) mkChoice.value = 'waived'; else { mkChoice.value = 'other'; mkOther.hidden = false; mkOther.value = Math.round(num(was) * 1000) / 10; } }
+    if (was !== '' && was != null) { if (num(was) <= -1) mkChoice.value = 'free'; else if (num(was) === 0) mkChoice.value = 'waived'; else { mkChoice.value = 'other'; mkOther.hidden = false; mkOther.value = Math.round(num(was) * 1000) / 10; } }
     mkNote = h('p.small.muted', { style: { margin: '4px 0 0' } });
     const show = () => {
       mkOther.hidden = mkChoice.value !== 'other';
       if (!im || !im.months) { mkNote.textContent = ''; return; }
-      const pct = mkChoice.value === 'waived' ? 0 : mkChoice.value === 'other' ? num(mkOther.value) / 100 : null;
-      mkNote.textContent = im.markup
-        ? `Fees for the months added: ${fmtMoney(im.fees, sym)} with the contract mark-up (${fmtMoney(im.markup, sym)}); ${fmtMoney(pct == null ? im.fees : im.plain * (1 + pct), sym)} ${pct == null ? 'as agreed' : `at ${Math.round(pct * 1000) / 10}%`}.`
-        : `These months are within the initial term, so no extension mark-up applies (${fmtMoney(im.plain, sym)}).`;
+      const pct = mkChoice.value === 'free' ? -1 : mkChoice.value === 'waived' ? 0 : mkChoice.value === 'other' ? num(mkOther.value) / 100 : null;
+      const side = im.income ? 'we receive' : 'we pay';
+      if (pct === -1) { mkNote.textContent = `No charge: the ${plural(Math.abs(im.months), 'month')} added cost nothing. ${im.income ? `This gives up ${fmtMoney(Math.abs(im.fees), sym)} of income` : `This saves ${fmtMoney(Math.abs(im.fees), sym)}`} against the contract. ${im.who}`; return; }
+      mkNote.textContent = (im.markup
+        ? `Fees ${side} for the months added: ${fmtMoney(im.fees, sym)} with the contract mark-up (${fmtMoney(im.markup, sym)}); ${fmtMoney(pct == null ? im.fees : im.plain * (1 + pct), sym)} ${pct == null ? 'as agreed' : `at ${Math.round(pct * 1000) / 10}%`}.`
+          + (pct === 0 && im.markup ? (im.income ? ` Waiving it gives up ${fmtMoney(Math.abs(im.markup), sym)} of income.` : ` Waiving it saves ${fmtMoney(Math.abs(im.markup), sym)}.`) : '')
+        : `These months are within the initial term, so no extension mark-up applies (${fmtMoney(im.plain, sym)} ${side}).`) + ' ' + im.who;
     };
     mkChoice.addEventListener('change', show); mkOther.addEventListener('input', show); show();
-    mkField = h('div.field', h('label.field-label', { title: 'The forum can waive the extension mark-up, or agree a different rate, for the months this extension adds. The TSA Cost Tracker and Finance use it once the request is approved.' }, 'Extension mark-up'),
+    mkField = h('div.field', h('label.field-label', { title: 'The forum can waive the extension mark-up, agree a different rate, or agree no charge at all for the months this extension adds. The TSA Cost Tracker and Finance use it once the request is approved.' }, 'Extension mark-up'),
       h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, mkChoice, mkOther), mkNote);
   }
   const decide = (ok) => async () => {
@@ -165,9 +186,9 @@ export function openDecision(ctx, cr) {
     if (!d) { toast('Pick the decision date', true); return; }
     try {
       const type = String(cr.get('Request type'));
-      const mk = isExt && ok ? (mkChoice.value === 'waived' ? 0 : mkChoice.value === 'other' ? num(mkOther.value) / 100 : '') : null;
+      const mk = isExt && ok ? (mkChoice.value === 'free' ? -1 : mkChoice.value === 'waived' ? 0 : mkChoice.value === 'other' ? num(mkOther.value) / 100 : '') : null;
       if (isExt && ok && mkChoice.value === 'other' && !(mkOther.value !== '' && num(mkOther.value) >= 0 && num(mkOther.value) <= 100)) { toast('Type the agreed mark-up, from 0 to 100%', true); return; }
-      const mkWords = mk === 0 ? '; extension mark-up waived' : typeof mk === 'number' ? `; extension mark-up agreed at ${Math.round(mk * 1000) / 10}%` : '';
+      const mkWords = mk === -1 ? '; no charge for the extension months' : mk === 0 ? '; extension mark-up waived' : typeof mk === 'number' ? `; extension mark-up agreed at ${Math.round(mk * 1000) / 10}%` : '';
       await store.save('tblChange', cr.i, { Status: ok ? 'Approved' : 'Rejected', Decision: `${ok ? 'Approved' : 'Rejected'} by ${forum.value}${mkWords}${note.value.trim() ? ': ' + note.value.trim() : ''}`, 'Decision date': d, 'Approval forum': forum.value,
         ...(mk != null ? { 'Mark-up agreed (%)': mk } : {}) });
       let msg = ok ? `Approved. The planned exit date is now ${fmtDate(cr.get('Proposed exit date'))}.` : 'Rejected. The planned exit date stays as it was.';

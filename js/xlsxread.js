@@ -77,7 +77,8 @@ export async function open(src) {
     });
     return (cache[name] = g);
   }
-  return { sheets: Object.keys(sheets), async cell(sheet, addr) { return (await grid(sheet))[addr] ?? ''; }, grid };
+  return { sheets: Object.keys(sheets), async cell(sheet, addr) { return (await grid(sheet))[addr] ?? ''; }, grid,
+    files: Object.keys(files), async text(name) { return files[name] ? new TextDecoder().decode(await files[name]()) : ''; } };
 }
 
 

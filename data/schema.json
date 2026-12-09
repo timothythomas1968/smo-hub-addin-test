@@ -3324,38 +3324,6 @@
     "sec": "Decision"
    },
    {
-    "k": "Override",
-    "h": "Special approval override",
-    "t": "I",
-    "f": "text",
-    "dv": {
-     "list": [
-      "Y",
-      "N"
-     ]
-    },
-    "n": "Y lifts the block on an extension beyond the contract limits when a forum approved it.",
-    "sec": "Decision"
-   },
-   {
-    "k": "OvDec",
-    "h": "Approving decision ID",
-    "t": "I",
-    "f": "text",
-    "dv": null,
-    "n": "",
-    "sec": "Decision"
-   },
-   {
-    "k": "Link",
-    "h": "Request form link",
-    "t": "I",
-    "f": "text",
-    "dv": null,
-    "n": "",
-    "sec": "Decision"
-   },
-   {
     "k": "sO",
     "h": "Months from initial end (before)",
     "t": "C",
@@ -3495,7 +3463,7 @@
     "t": "I",
     "f": "pct",
     "dv": null,
-    "n": "Extend requests only: the mark-up the forum agreed for the months this extension adds. Leave it blank to use the contract mark-up from Start Here; 0% waives it; any other figure replaces it. It applies once the request is Approved or Implemented.",
+    "n": "Extend requests only: the mark-up the forum agreed for the months this extension adds. Leave it blank to use the contract mark-up from Start Here; 0% waives the mark-up; -100% means no charge at all for those months; any other figure replaces the mark-up. It applies once the request is Approved or Implemented.",
     "sec": "Decision"
    },
    {
@@ -3513,7 +3481,7 @@
     "t": "C",
     "f": "money",
     "dv": null,
-    "n": "What the agreed mark-up saves against the contract mark-up.",
+    "n": "What the agreed mark-up (or no charge) saves against the contract fees and mark-up.",
     "sec": "Calculated"
    }
   ]

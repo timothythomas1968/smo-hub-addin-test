@@ -1,8 +1,8 @@
 // Builds an edit form from the workbook's own column definitions (schema.json, generated from the builder).
 // Inputs (I) and suggested values (D) are editable; calculated columns (C) are shown read-only.
 // Values the workbook works out (scores, statuses, due dates) update as you type: see live.js.
-import { h, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.13.6.20261209151315';
-import { LIVE } from './live.js?v=0.13.6.20261209151315';
+import { h, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.13.7.20261209172423';
+import { LIVE } from './live.js?v=0.13.7.20261209172423';
 
 export function display(store, col, v) {
   if (v === '' || v == null) return '';
@@ -77,7 +77,8 @@ export function buildForm(store, table, rec, fields, opts = {}) {
     const shown = pend !== undefined ? pend : raw;
     const isSugg = rec && col.t === 'D' && rec.sugg(spec.h) && raw !== '';
     const id = 'f' + (++uid);
-    const wrap = h('div.field', { class: isSugg ? 'is-sugg' : null });
+    // the column's note from the workbook shows on hover (Tim, 9 Dec 2026: fields had no explanation in the panel)
+    const wrap = h('div.field', { class: [isSugg ? 'is-sugg' : null, col.n ? 'has-note' : null].filter(Boolean).join(' ') || null, title: col.n ? ed(col.n) : null });
     const lab = h('label.field-label', { for: id }, label, isSugg ? h('span.hint', 'suggested') : null);
     wrap.appendChild(lab);
     let get = null, set = null, el = null;

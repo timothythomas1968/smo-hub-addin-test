@@ -100,7 +100,10 @@
       const r = await call(`/sites/${await siteId()}/lists?$select=id,displayName&$filter=displayName eq '${name.replace(/'/g, "''")}'`);
       if (!r.value || !r.value[0]) {
         if (name.startsWith('TransitionSuite ')) { const old = 'SMO Hub ' + name.slice(16); try { return (lists[name] = await listId(old)); } catch (e) { /* neither */ } }   // lists made before the rename
-        const e = new Error(`there is no list called "${name}" on the site`); e.status = 404; throw e;
+        // say what the site does have, so a wrong site or missing set-up is plain (Tim, 9 Dec 2026)
+        let have = [];
+        try { const all = await call(`/sites/${await siteId()}/lists?$select=displayName,list&$top=100`); have = (all.value || []).filter((l) => !(l.list && l.list.hidden)).map((l) => l.displayName); } catch (e2) { /* keep the short message */ }
+        const e = new Error(`there is no list called "${name}" on the site. Signing in and finding the site worked, so the IDs are right; the site still needs the two TransitionSuite lists, which client IT creates with tools/connected/setup-lists.ps1 (docs/CONNECTED-SETUP.md)${have.length ? `. Lists on this site now: ${have.join(', ')}` : ''}`); e.status = 404; throw e;
       }
       return (lists[name] = r.value[0].id);
     }

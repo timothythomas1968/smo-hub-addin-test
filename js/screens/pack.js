@@ -1,9 +1,9 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile } from '../util.js?v=0.13.6.20261209151315';
-import { packDeck } from '../packdeck.js?v=0.13.6.20261209151315';
-import { financeData } from '../findata.js?v=0.13.6.20261209151315';
-import { countTests, serviceCounts, COUNT_RULES } from '../counts.js?v=0.13.6.20261209151315';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile } from '../util.js?v=0.13.7.20261209172423';
+import { packDeck } from '../packdeck.js?v=0.13.7.20261209172423';
+import { financeData } from '../findata.js?v=0.13.7.20261209172423';
+import { countTests, serviceCounts, COUNT_RULES } from '../counts.js?v=0.13.7.20261209172423';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [

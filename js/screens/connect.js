@@ -1,8 +1,8 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam, fmtDate, localSerial } from '../util.js?v=0.13.6.20261209151315';
-import { connectConfig, saveConnectConfig, publish, inbox, publishDue, leadsPage, AUTO_HELP } from '../connected.js?v=0.13.6.20261209151315';
-import { openReportImport } from '../wrimport.js?v=0.13.6.20261209151315';
+import { h, toast, plural, theTeam, fmtDate, localSerial } from '../util.js?v=0.13.7.20261209172423';
+import { connectConfig, saveConnectConfig, publish, inbox, publishDue, leadsPage, AUTO_HELP, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.13.7.20261209172423';
+import { openReportImport } from '../wrimport.js?v=0.13.7.20261209172423';
 
 const ui = { subs: null, loading: false, error: '', busy: false, checked: 0 };
 // a time where the reader is, not in UTC
@@ -16,7 +16,27 @@ export default {
     const cfg = connectConfig(store);
     const ready = !!(cfg.tenant && cfg.client && cfg.site);
     const last = store.src.getSetting('connected-last');
-    const box = (k, label, ph) => h('div.field', h('label.field-label', { for: 'cn-' + k }, label), h('input', { id: 'cn-' + k, type: 'text', value: cfg[k] || '', placeholder: ph }));
+    const inst = fromInstall(store);
+    // where each comes from (Tim, 9 Dec 2026); pasting the leads' web page address from an earlier Hub into any box fills all three
+    const fill = (v) => ['tenant', 'client', 'site'].forEach((k) => { if (v[k]) document.getElementById('cn-' + k).value = v[k]; });
+    const box = (k, label, ph, where) => h('div.field', h('label.field-label', { for: 'cn-' + k }, label),
+      h('input', { id: 'cn-' + k, type: 'text', value: cfg[k] || '', placeholder: ph,
+        oninput: (e) => { const v = fromLeadsAddress(e.target.value); if (v) { fill(v); toast('Filled in from the leads\' web page address'); } } }),
+      h('div.small.muted', { style: { marginTop: '2px' } }, inst.includes(k) ? 'Set when your copy of the add-in was installed. ' : '', where));
+    const fromFile = () => {
+      const inp = h('input', { type: 'file', accept: '.xlsx', style: { display: 'none' } });
+      inp.onchange = async () => {
+        const f = inp.files && inp.files[0]; if (!f) return;
+        try {
+          const v = await settingsFromHub(f);
+          if (!v) { toast(`No Connected level settings in ${f.name}. Type them in, or paste the leads' web page address.`, true); return; }
+          await saveConnectConfig(store, Object.assign({}, cfg, { tenant: v.tenant || cfg.tenant || '', client: v.client || cfg.client || '', site: v.site || cfg.site || '' }, v.auto === false ? { auto: false } : {}));
+          ui.subs = null; toast(`Copied from ${f.name} and saved`); ctx.rerender();
+        } catch (e) { toast('Could not read that file: ' + (e.message || e), true); }
+        finally { inp.remove(); }
+      };
+      document.body.appendChild(inp); inp.click();
+    };
 
     const save = async () => {
       const v = Object.fromEntries(['tenant', 'client', 'site'].map((k) => [k, document.getElementById('cn-' + k).value.trim()]));
@@ -56,8 +76,12 @@ export default {
         h('p.lede', `For programmes on Microsoft 365 with Teams. ${theTeam()} publishes the Hub to the programme's SharePoint site; leads open their Teams tab or the web page to see the executive summary and Finance, send their workstream report and request changes. What they send waits here until you take it in.`))),
       h('div', { style: { display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'flex-start' } },
         h('section.card', { style: { flex: '1 1 320px', minWidth: 0 } }, h('h2.cap', '1. The programme site'),
-          h('p.small.muted', 'Client IT sets these up once (docs/CONNECTED-SETUP.md): an app registration with Sites.Selected, the site, and the two lists. None of them is secret.'),
-          box('tenant', 'Tenant ID', 'e.g. 1b2c3d4e-…'), box('client', 'Application (client) ID', 'e.g. 9f8e7d6c-…'), box('site', 'SharePoint site address', 'https://yourcompany.sharepoint.com/sites/Programme'),
+          h('p.small.muted', 'Client IT sets these up once (docs/CONNECTED-SETUP.md): an app registration with Sites.Selected, the site, and the two lists. None of them is secret, and they don\'t change from one version of the Hub to the next.'),
+          h('div.banner.info', { style: { margin: '8px 0' } }, h('b', 'New version of the Hub? '), 'Copy them from the one you used before, or paste the leads\' web page address from it into any box below.',
+            h('div', { style: { marginTop: '6px' } }, h('button.btn.btn-sm', { type: 'button', onclick: fromFile }, 'Copy from an earlier Hub…'))),
+          box('tenant', 'Tenant ID', 'e.g. 1b2c3d4e-…', 'Microsoft Entra admin center › Overview: Tenant ID. It is also the Directory (tenant) ID on the app registration\'s Overview.'),
+          box('client', 'Application (client) ID', 'e.g. 9f8e7d6c-…', 'Microsoft Entra admin center › App registrations › the TransitionSuite app (for example "TransitionSuite Connected") › Overview: Application (client) ID.'),
+          box('site', 'SharePoint site address', 'https://yourcompany.sharepoint.com/sites/Programme', 'Open the programme\'s SharePoint site and copy the address up to the site\'s name, e.g. https://yourcompany.sharepoint.com/sites/Programme.'),
           h('button.btn.btn-primary', { type: 'button', onclick: save }, 'Save'),
           ready ? h('div.small', { style: { marginTop: '10px' } }, h('b', 'The leads\' web page: '), h('span', { style: { wordBreak: 'break-all', userSelect: 'all' } }, leadsPage(store)),
             h('div.small.muted', 'Send it to the leads, or add the Teams app (tools/build_teams.py), which opens the same page in a tab.')) : null),

@@ -5,15 +5,58 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.13.6.20261209151315';
-import { isoToSerial } from './util.js?v=0.13.6.20261209151315';
+import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.13.7.20261209172423';
+import { isoToSerial } from './util.js?v=0.13.7.20261209172423';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.13.7.20261209172423';
+import { open as openXlsx } from './xlsxread.js?v=0.13.7.20261209172423';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
 const SHEET = 'Workstream Reports';
 
-/** {tenant, client, site}: kept in the panel's settings (the Panel settings table), so they travel with the Hub. */
-export function connectConfig(store) { const c = store.src.getSetting(KEY); return c && typeof c === 'object' ? c : {}; }
+/** {tenant, client, site, auto}: kept in the panel's settings (the Panel settings table), so they travel with the Hub. Anything not saved in
+ *  the Hub comes from the client's add-in build (siteconfig.js), so a new version of the Hub starts connected. */
+export function connectConfig(store) {
+  const c = store.src.getSetting(KEY), own = c && typeof c === 'object' ? c : {}, out = { ...own };
+  ['tenant', 'client', 'site'].forEach((k) => { if (!out[k] && SITE_DEFAULTS[k]) out[k] = SITE_DEFAULTS[k]; });
+  return out;
+}
+/** Which of tenant, client and site come from the add-in build rather than the Hub. */
+export function fromInstall(store) {
+  const c = store.src.getSetting(KEY) || {};
+  return ['tenant', 'client', 'site'].filter((k) => !c[k] && SITE_DEFAULTS[k]);
+}
+/** The three settings from a leads' web page address (connected.html?tenant=…&client=…&site=…), or null. */
+export function fromLeadsAddress(text) {
+  const m = /connected\.html\?(\S+)/i.exec(String(text || ''));
+  if (!m) return null;
+  const q = new URLSearchParams(m[1]), v = { tenant: q.get('tenant') || '', client: q.get('client') || '', site: q.get('site') || '' };
+  return v.tenant || v.client || v.site ? v : null;
+}
+/** The connection settings kept in an earlier Hub file (a File from a file picker): its Panel settings table on Lists, or, in a Hub from
+ *  before add-in 0.12.4, the panel's document settings inside the file. Returns {tenant, client, site, auto?} or null. */
+export async function settingsFromHub(file) {
+  const book = await openXlsx(file);
+  if (book.sheets.includes('Lists')) {
+    const g = await book.grid('Lists');
+    for (const [addr, v] of Object.entries(g)) {
+      if (v !== KEY) continue;
+      const m = /^([A-Z]+)(\d+)$/.exec(addr);
+      if (!m) continue;
+      let n = 0; for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64;
+      let col = ''; for (let x = n + 1; x > 0; x = Math.floor((x - 1) / 26)) col = String.fromCharCode(65 + ((x - 1) % 26)) + col;
+      const raw = g[col + m[2]];
+      try { const c = JSON.parse(raw); if (c && (c.tenant || c.client || c.site)) return c; } catch (e) { /* not this cell */ }
+    }
+  }
+  for (const name of book.files.filter((n) => /^xl\/webextensions\/webextension\d*\.xml$/i.test(n))) {
+    const doc = new DOMParser().parseFromString(await book.text(name), 'application/xml');
+    const p = Array.from(doc.getElementsByTagNameNS('*', 'property')).find((x) => x.getAttribute('name') === KEY);
+    if (!p) continue;
+    try { let c = JSON.parse(p.getAttribute('value')); if (typeof c === 'string') c = JSON.parse(c); if (c && (c.tenant || c.client || c.site)) return c; } catch (e) { /* unreadable */ }
+  }
+  return null;
+}
 export async function saveConnectConfig(store, cfg) { await store.src.setSetting(KEY, cfg); }
 /** The address of the leads' web page for these settings ('' until the Connected level is set up). */
 export function leadsPage(store) {

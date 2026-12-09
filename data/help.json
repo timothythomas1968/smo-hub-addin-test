@@ -235,6 +235,24 @@
 "kw": "publish teams web page comments share leads"
 },
 {
+"title": "Connect a new version of the Hub",
+"text": "Reports › Connected level: Copy from an earlier Hub… reads the tenant ID, client ID and site address from the Hub you used before. Or paste the leads' web page address from the earlier Hub into any of the three boxes: all three fill in. Each box also says where to find it in Microsoft Entra or SharePoint. If your add-in was built for you with these settings, a new Hub starts with them filled in.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": null,
+"kw": "tenant client id site address connected new version upgrade copy settings entra app registration"
+},
+{
+"title": "Extend a reverse TSA",
+"text": "A reverse TSA is a service your side provides to the other side, so extending it brings in more fees rather than costing more. The change request's impact says which: \"Adds about … to the fees we receive\" or \"… to the fees we pay\", and names who provides the service and who pays. Waiving the mark-up on a reverse TSA gives up that income. In the edit forms, hover over a field name with a dotted underline to see what it is for.",
+"kind": "How to",
+"screen": "changes",
+"screenLabel": "Change requests",
+"sheet": "Change Requests",
+"kw": "reverse rtsa income revenue extend extension who pays receive provide hover field note"
+},
+{
 "title": "Move a date on the Calendar sheet",
 "text": "Calendar sheet, Move a date (below the Day view): pick an item in the month shown and type its new date. A meeting moves everywhere at once. An action, decision, dependency, obligation, regulatory filing or consent shows on its new date straight away; then follow the Status link and change it on its own sheet, and the row says Done. Until then Data Quality lists it (DQ-36). No change request is needed. With the panel, drag the item on Calendar instead.",
 "kind": "How to",
@@ -245,7 +263,7 @@
 },
 {
 "title": "Waive or reduce an extension mark-up",
-"text": "Change requests, Record decision on an Extend request: Mark-up agreed, As in the contract, Waived (0%) or Another rate. The Cost Tracker forecast, Finance and Home use the agreed rate for the extension months, and the Cost Tracker shows the total saved. Without the panel, type the rate in the Mark-up agreed (%) column of Change Requests (0 for waived).",
+"text": "Change requests, Record decision on an Extend request: Extension mark-up: As in the contract, Mark-up waived (0%), Another rate, or No charge for these months (the extension months cost nothing). The Cost Tracker forecast, Finance and Home use the agreed rate for the extension months, and the Cost Tracker shows the total saved. Without the panel, type the rate in the Mark-up agreed (%) column of Change Requests (0 = mark-up waived, -100% = no charge).",
 "kind": "How to",
 "screen": "changes",
 "screenLabel": "Change requests",
