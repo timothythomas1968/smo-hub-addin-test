@@ -2,8 +2,8 @@
 // Restyled after the worksheet (Tim, 17 Nov 2026; brief 4.3): the same pastel event colours and the grey band behind the day names.
 // A day opens in a pop-up; items move by dragging them to another day, or with "Move to another date" in the pop-up,
 // by the Hub's date change rules (brief 4.4, daterules.js).
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, asOf, ed, dateBox, isoToSerial } from '../util.js?v=0.13.7.20261209172423';
-import { ruleFor, ruleText, moveItem, meetingMoves, calendarMoves, RULES } from '../daterules.js?v=0.13.7.20261209172423';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, asOf, ed, dateBox, isoToSerial, fortnightly } from '../util.js?v=0.13.8.20261210175445';
+import { ruleFor, ruleText, moveItem, meetingMoves, calendarMoves, RULES } from '../daterules.js?v=0.13.8.20261210175445';
 
 // [label, background, text]: keep in step with KD_COLOURS in workbook/builder/hub3_d.py (the worksheet Calendar)
 export const TYPES = {
@@ -57,7 +57,7 @@ export function events(store) {
   const lastExit = Math.max(0, ...recs('tblTSA').map((r) => Number(r.get('Planned exit date')) || Number(r.get('Forecast exit date')) || 0));
   const until = Math.max(Number(n.LongStop) || 0, lastExit);
   recs('tblForums').forEach((r) => {
-    const first = fromSerial(r.get('First meeting')), st = step[r.get('Frequency')], forum = r.get('Forum');
+    const first = fromSerial(r.get('First meeting')), st = step[fortnightly(r.get('Frequency'))], forum = r.get('Forum');
     if (!first || !st) return;
     for (let i = 0; i < 400; i++) {
       const d = st[0] ? new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + st[0] * i, first.getUTCDate())) : new Date(first.getTime() + st[1] * i * 86400000);
@@ -267,10 +267,10 @@ function exportIcs(evs, forums, from, until) {
   const rule = { Weekly: 'FREQ=WEEKLY', Fortnightly: 'FREQ=WEEKLY;INTERVAL=2', Monthly: 'FREQ=MONTHLY', Quarterly: 'FREQ=MONTHLY;INTERVAL=3' };
   forums.forEach((r, i) => {
     let f = Number(r.get('First meeting'));
-    const rr = rule[r.get('Frequency')];
+    const rr = rule[fortnightly(r.get('Frequency'))];
     if (!f || !rr) return;
     // start the series at the first meeting on or after the reporting date
-    const fd = fromSerial(f), fq = r.get('Frequency');
+    const fd = fromSerial(f), fq = fortnightly(r.get('Frequency'));
     for (let i = 0; f < from && i < 600; i++) {
       f = fq === 'Weekly' ? f + 7 : fq === 'Fortnightly' ? f + 14
         : toSerial(new Date(Date.UTC(fd.getUTCFullYear(), fd.getUTCMonth() + (fq === 'Monthly' ? 1 : 3) * (i + 1), fd.getUTCDate())));

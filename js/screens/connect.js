@@ -1,8 +1,8 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam, fmtDate, localSerial } from '../util.js?v=0.13.7.20261209172423';
-import { connectConfig, saveConnectConfig, publish, inbox, publishDue, leadsPage, AUTO_HELP, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.13.7.20261209172423';
-import { openReportImport } from '../wrimport.js?v=0.13.7.20261209172423';
+import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.13.8.20261210175445';
+import { connectConfig, saveConnectConfig, publish, inbox, publishDue, leadsPage, AUTO_HELP, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.13.8.20261210175445';
+import { openReportImport } from '../wrimport.js?v=0.13.8.20261210175445';
 
 const ui = { subs: null, loading: false, error: '', busy: false, checked: 0 };
 // a time where the reader is, not in UTC
@@ -40,7 +40,7 @@ export default {
 
     const save = async () => {
       const v = Object.fromEntries(['tenant', 'client', 'site'].map((k) => [k, document.getElementById('cn-' + k).value.trim()]));
-      if (v.site && !/^https:\/\/[^/]+\.sharepoint\.com\/sites\//i.test(v.site)) { toast('The site address looks like https://yourcompany.sharepoint.com/sites/YourProgramme', true); return; }
+      if (v.site && !/^https:\/\/[^/]+\.sharepoint\.com\/sites\//i.test(v.site)) { toast('The site address looks like https://yourcompany.sharepoint.com/sites/YourProject', true); return; }
       await saveConnectConfig(store, v); ui.subs = null; toast('Saved'); ctx.rerender();
     };
     const doPublish = async (btn) => {
@@ -81,10 +81,10 @@ export default {
             h('div', { style: { marginTop: '6px' } }, h('button.btn.btn-sm', { type: 'button', onclick: fromFile }, 'Copy from an earlier Hub…'))),
           box('tenant', 'Tenant ID', 'e.g. 1b2c3d4e-…', 'Microsoft Entra admin center › Overview: Tenant ID. It is also the Directory (tenant) ID on the app registration\'s Overview.'),
           box('client', 'Application (client) ID', 'e.g. 9f8e7d6c-…', 'Microsoft Entra admin center › App registrations › the TransitionSuite app (for example "TransitionSuite Connected") › Overview: Application (client) ID.'),
-          box('site', 'SharePoint site address', 'https://yourcompany.sharepoint.com/sites/Programme', 'Open the programme\'s SharePoint site and copy the address up to the site\'s name, e.g. https://yourcompany.sharepoint.com/sites/Programme.'),
+          box('site', 'SharePoint site address', 'https://yourcompany.sharepoint.com/sites/YourProject', ed('Open the programme\'s SharePoint site and copy the address up to the site\'s name, e.g.') + ' https://yourcompany.sharepoint.com/sites/YourProject.'),
           h('button.btn.btn-primary', { type: 'button', onclick: save }, 'Save'),
           ready ? h('div.small', { style: { marginTop: '10px' } }, h('b', 'The leads\' web page: '), h('span', { style: { wordBreak: 'break-all', userSelect: 'all' } }, leadsPage(store)),
-            h('div.small.muted', 'Send it to the leads, or add the Teams app (tools/build_teams.py), which opens the same page in a tab.')) : null),
+            h('div.small.muted', 'Send it to the leads, or ask your IT team to add the TransitionSuite Teams app, which opens the same page in a tab.')) : null),
         h('section.card', { style: { flex: '1 1 320px', minWidth: 0 } }, h('h2.cap', '2. Publish the Hub'),
           h('p.small.muted', 'Leads see the Hub as it was when you last published. With automatic publishing on, the panel publishes by itself when you set a new reporting date, after you take in reports and requests, when you open the Hub if the last publish is more than a day old, and shortly after you type a comment on the executive summary or Finance. Publish now publishes straight away.'),
           // hover help on the switch (Tim, 9 Dec 2026): what it does, and when

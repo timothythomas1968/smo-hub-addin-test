@@ -54,11 +54,13 @@ export function setTeam(names) {
   else if (full) { const m = /\(([^)]+)\)/.exec(full); TEAM = m ? m[1].trim() : full; }
   else TEAM = names && 'TeamName' in names && names.TeamName !== undefined && names.TeamName !== null ? ed('programme office') : 'SMO';
 }
+/** A US workbook spells Fortnightly "Every two weeks" (Tim, 10 Dec 2026): the code uses the UK value. */
+export const fortnightly = (v) => (/^every two weeks$/i.test(String(v || '').trim()) ? 'Fortnightly' : v);
 // The reporting cycle (Tim, 17 Nov 2026; brief 4.4b): a set-up answer, RepFreq (Monthly, Fortnightly or Weekly) with RepDay
 // (Month-end or Last working day for monthly; a weekday for the others). Before v0.11 every Hub reported monthly.
 let CYCLE = { freq: 'Monthly', day: 'Month-end' };
 export function setCycle(names) {
-  const f = String((names && names.RepFreq) || '').trim();
+  const f = fortnightly(String((names && names.RepFreq) || '').trim());
   CYCLE = { freq: /^(Weekly|Fortnightly)$/.test(f) ? f : 'Monthly', day: String((names && names.RepDay) || '').trim() || (f === 'Weekly' || f === 'Fortnightly' ? 'Friday' : 'Month-end') };
 }
 /** 'month', 'fortnight' or 'week': for wording such as `this ${unit()}`. */
@@ -111,7 +113,8 @@ export const theTeam = () => (/^[A-Z]{2,5}$/.test(TEAM) ? 'the ' + TEAM : 'the '
 
 // UK -> US spelling. The same list, in the same order, as GLOSS in workbook/builder/hub3_a.py:
 // keep the two in step, because the US workbook's own column names and dropdown values go through it too.
-export const GLOSS = [['programme', 'program'], ['Programme', 'Program'], ['organisation', 'organization'], ['Organisation', 'Organization'],
+export const GLOSS = [['Fortnightly', 'Every two weeks'], ['fortnightly', 'every two weeks'], ['Fortnight', 'Two-week period'], ['fortnight', 'two-week period'],
+  ['programme', 'program'], ['Programme', 'Program'], ['organisation', 'organization'], ['Organisation', 'Organization'],
   ['Operationalisation', 'Operationalization'], ['operationalisation', 'operationalization'], ['prioritis', 'prioritiz'],
   ['colour', 'color'], ['Colour', 'Color'], ['behaviour', 'behavior'], ['centre', 'center'], ['licence', 'license'], ['Licence', 'License'],
   ['authoris', 'authoriz'], ['summaris', 'summariz'], ['recognis', 'recogniz'], ['cancelled', 'canceled'], ['Cancelled', 'Canceled'],
