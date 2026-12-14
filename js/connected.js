@@ -5,11 +5,11 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.14.6.20261214172334';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.14.6.20261214172334';
-import { isoToSerial, ed } from './util.js?v=0.14.6.20261214172334';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.14.6.20261214172334';
-import { open as openXlsx } from './xlsxread.js?v=0.14.6.20261214172334';
+import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.14.7.20261214180814';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.14.7.20261214180814';
+import { isoToSerial, ed } from './util.js?v=0.14.7.20261214180814';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.14.7.20261214180814';
+import { open as openXlsx } from './xlsxread.js?v=0.14.7.20261214180814';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -241,13 +241,14 @@ export async function takeInStatus(store, sub) {
 export async function applyStatusUpdates(store, subs) {
   const list = (subs || await inbox(store)).filter((x) => x.kind === 'status').sort((a, c) => String(a.on).localeCompare(String(c.on)));
   if (!list.length) return { applied: [], refused: [] };
-  const g = await graphClient(connectConfig(store)), day = new Date().toISOString().slice(0, 10);
+  // the time it was taken in (to the minute), so the leads' page knows whether the publish it reads came after it
+  const g = await graphClient(connectConfig(store)), day = new Date().toISOString().slice(0, 10), stamp = new Date().toISOString().slice(0, 16) + 'Z';
   const applied = [], refused = [];
   for (const sub of list) {
     try {
       if (sub.error) throw new Error(sub.error);
       applied.push(await takeInStatus(store, sub));
-      await g.listUpdate(SUBMISSIONS, sub.id, { Status: 'Taken in ' + day });
+      await g.listUpdate(SUBMISSIONS, sub.id, { Status: 'Taken in ' + stamp });
     } catch (e) {
       refused.push(`${sub.title}: ${e.message || e}`);
       await g.listUpdate(SUBMISSIONS, sub.id, { Status: `Declined ${day}: ${String(e.message || e).slice(0, 200)}` }).catch(() => {});

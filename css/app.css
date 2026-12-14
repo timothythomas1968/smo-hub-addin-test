@@ -209,6 +209,8 @@ td.nowrap { white-space: nowrap; }
 /* notices */
 .banner { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-radius: var(--radius-s); padding: 9px 12px; background: var(--info-bg); color: var(--info-fg); font-size: 13px; }
 .banner.warn { background: var(--a-bg); color: var(--a-fg); }
+.banner.err { background: var(--r-bg); color: var(--r-fg); }
+.banner > ul { flex: 1 1 100%; }
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: var(--radius-s); font-size: 13px; z-index: 50; box-shadow: 0 6px 20px rgba(0,0,0,.2); max-width: calc(100% - 32px); }
 .toast.err { background: var(--r-fg); }
 .loading { padding: 60px 20px; text-align: center; color: var(--muted); }

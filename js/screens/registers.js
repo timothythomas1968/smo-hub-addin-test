@@ -1,18 +1,18 @@
 // The other registers (0.10 item 2): one screen design, set up per table. A searchable list with status filters,
 // and the same edit panel as the TSA register, built from the workbook's column definitions (schema.json).
 // Each has a worksheet behind it, so the workbook still works without the add-in.
-import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.14.6.20261214172334';
-import { LEAD_EDITS } from '../leadedits.js?v=0.14.6.20261214172334';
-import { buildForm, personLabel } from '../form.js?v=0.14.6.20261214172334';
-import { LIVE } from '../live.js?v=0.14.6.20261214172334';
-import { openDecision, OPEN_CR } from '../datechange.js?v=0.14.6.20261214172334';
-import { openReview, isNew } from '../crreview.js?v=0.14.6.20261214172334';
-import { makeServicesForm } from '../crformfile.js?v=0.14.6.20261214172334';
-import { openCRImport } from '../crimport.js?v=0.14.6.20261214172334';
-import { openReportImport } from '../wrimport.js?v=0.14.6.20261214172334';
-import * as CN from '../connected.js?v=0.14.6.20261214172334';
-import { requestLines } from '../crform.js?v=0.14.6.20261214172334';
-import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.14.6.20261214172334';
+import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.14.7.20261214180814';
+import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.14.7.20261214180814';
+import { buildForm, personLabel } from '../form.js?v=0.14.7.20261214180814';
+import { LIVE } from '../live.js?v=0.14.7.20261214180814';
+import { openDecision, OPEN_CR } from '../datechange.js?v=0.14.7.20261214180814';
+import { openReview, isNew } from '../crreview.js?v=0.14.7.20261214180814';
+import { makeServicesForm } from '../crformfile.js?v=0.14.7.20261214180814';
+import { openCRImport } from '../crimport.js?v=0.14.7.20261214180814';
+import { openReportImport } from '../wrimport.js?v=0.14.7.20261214180814';
+import * as CN from '../connected.js?v=0.14.7.20261214180814';
+import { requestLines } from '../crform.js?v=0.14.7.20261214180814';
+import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.14.7.20261214180814';
 
 /** cfg: t (table), title, lede, id (ID column), name (title column), cols [[header, label, kind]], status (column),
  *  search [headers], use (set-up answer that switches the module on), late(r, T) for the "Overdue" filter. */
@@ -136,7 +136,7 @@ function leadPanel(ctx, cfg, rec) {
   };
   return h('aside.panel', { 'aria-label': 'Details' },
     h('div.panel-head', h('span.panel-id', `${rec.get(cfg.id)}${cfg.status && rec.get(cfg.status) ? ' · ' + rec.get(cfg.status) : ''}`), h('h2.panel-title', rec.get(cfg.name) || rec.get(cfg.id))),
-    h('div.panel-body', form.el),
+    h('div.panel-body', pendingNote(store, cfg.t, rec.get(cfg.id)), form.el),
     h('div.panel-foot',
       ok.length ? h('button.btn.btn-primary', { type: 'button', onclick: send }, 'Send the update') : null,
       h('span.small.muted', { style: { flex: '1 1 100%' } }, ok.length ? `You can change ${ok.map((c) => c.toLowerCase()).join(' and ')} here: it goes to ${theTeam()}'s Hub straight away. Everything else is read-only.` : `Read-only here. Ask ${theTeam()} to change it.`)));

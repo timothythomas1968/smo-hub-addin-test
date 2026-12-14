@@ -5,8 +5,8 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle } from './util.js?v=0.14.6.20261214172334';
-import { LEAD_EDITS } from './leadedits.js?v=0.14.6.20261214172334';
+import { ed, isUS, setTeam, setCycle } from './util.js?v=0.14.7.20261214180814';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.14.7.20261214180814';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -316,7 +316,32 @@ export class PreviewSource {
  *  "TransitionSuite submissions" list, which the programme office takes in from the panel. Reports are sent by sendReport().
  *  `client` is the Graph client (graph.js) or, for tests and demos, any object with listAdd(list, title, payload). */
 export class GraphSource extends PreviewSource {
-  constructor(snapshot, client, who) { super(snapshot); this.kind = 'graph'; this.client = client; this.who = who || ''; this.sent = []; }
+  constructor(snapshot, client, who) { super(snapshot); this.kind = 'graph'; this.client = client; this.who = who || ''; this.sent = []; this.pending = []; }
+  /** The lead's own status updates the published Hub does not show yet (leadedits.js pendingEntry); waiting and taken ones are
+   *  shown on the screens straight away, as they will be once the Hub publishes again. Call before the Store reads the tables. */
+  async loadPending() {
+    if (!this.client.listItems) return this.pending;
+    let items = [];
+    try { items = await this.client.listItems('TransitionSuite submissions', '', 'Title,Payload,Status'); } catch (e) { return this.pending; }
+    const byKey = new Map();
+    items.map((f) => pendingEntry(f, this.who, this.snap.published)).filter(Boolean)
+      .sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach((p) => byKey.set(p.table + '|' + p.id, p));   // the latest per item
+    this.pending = [...byKey.values()];
+    const show = this.pending.filter((p) => p.state !== 'declined' && this.snap.tables[p.table]);
+    if (show.length) await this.readTables([...new Set(show.map((p) => p.table))]);   // expands the snapshot's tables, so rows can be found
+    show.forEach((p) => this.overlay(p));
+    return this.pending;
+  }
+  overlay(p) {
+    const t = this.snap.tables[p.table], E = LEAD_EDITS[p.table];
+    if (!t || !E) return;
+    const ci = t.headers.indexOf(E.id), row = (t.full || []).findIndex((r) => String(r.v[ci]) === p.id);
+    if (ci < 0 || row < 0) return;
+    const writes = Object.entries(p.changes).map(([k, v]) => ({ col: t.headers.indexOf(k), value: v })).filter((w) => w.col >= 0);
+    if (writes.length) PreviewSource.prototype.write.call(this, p.table, row, writes);
+  }
+  /** The pending entry for one item, or null. */
+  pendingFor(table, id) { return this.pending.find((p) => p.table === table && p.id === String(id)) || null; }
   async submit(kind, title, body) {
     const payload = JSON.stringify(Object.assign({ kind, v: 1, by: this.who, at: new Date().toISOString(), hub: this.snap.file || '' }, body));
     await this.client.listAdd('TransitionSuite submissions', title, payload);
@@ -331,6 +356,8 @@ export class GraphSource extends PreviewSource {
       const changes = Object.fromEntries(writes.map((w) => [t0.headers[w.col], w.value]));
       await super.write(name, row, writes);
       await this.submit('status', `status ${at(E.id) || ''} ${at(E.name) || ''}`.trim().slice(0, 240), { table: name, id: at(E.id), item: at(E.name), changes });
+      const key = String(at(E.id)), prev = this.pendingFor(name, key);
+      this.pending = this.pending.filter((p) => p !== prev).concat({ table: name, id: key, item: at(E.name) || '', changes: Object.assign({}, prev && prev.state !== 'declined' ? prev.changes : {}, changes), at: new Date().toISOString(), state: 'waiting', on: '', why: '' });
       return;
     }
     if (name !== 'tblChange') throw new Error('Read-only here: changes are made in the Hub. Use Request a change, or send your report.');

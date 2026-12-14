@@ -1,9 +1,9 @@
 // Exit plan: the Plan & Gantt register drawn as a Gantt chart, grouped by service, with an edit panel.
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.14.6.20261214172334';
-import { buildForm } from '../form.js?v=0.14.6.20261214172334';
-import { openPlanChange } from '../daterules.js?v=0.14.6.20261214172334';
-import { openPlanImport } from '../planimport.js?v=0.14.6.20261214172334';
-import { PLAN_CHOICES, planChanges, reportedStatus } from '../leadedits.js?v=0.14.6.20261214172334';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.14.7.20261214180814';
+import { buildForm } from '../form.js?v=0.14.7.20261214180814';
+import { openPlanChange } from '../daterules.js?v=0.14.7.20261214180814';
+import { openPlanImport } from '../planimport.js?v=0.14.7.20261214180814';
+import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.14.7.20261214180814';
 
 const T = 'tblPlan';
 const ui = { ws: '', q: '', open: null, sel: null, lateOnly: false, critOnly: false, horizon: 12, exited: false };
@@ -217,6 +217,7 @@ function leadPanel(ctx, r) {
     h('div.panel-head', h('button.drawer-x', { type: 'button', 'aria-label': 'Close', onclick: () => { ui.sel = null; ctx.rerender(); } }, '✕'),
       h('span.panel-id', `${r.get('Activity ID')} · ${r.get('TSA ID') || ed('Programme')}`), h('h2.panel-title', r.get('Activity'))),
     h('div.panel-body',
+      pendingNote(store, T, r.get('Activity ID')),
       h('section.card', { style: { margin: '0 0 12px', padding: '12px' } },
         h('label.field-label', { for: 'lead-status' }, 'Set the status'),
         h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' } }, pick, pctWrap),

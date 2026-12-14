@@ -136,6 +136,15 @@
 "kw": "leads Teams web page read only own workstream view plans register RAID consents"
 },
 {
+"title": "Why a lead's update does not show yet",
+"text": "A status a lead sends from Teams or the web page waits until the panel takes it in (on opening the Hub, the Connected level screen, Check for new submissions or Import reports) and publishes again. Until then the lead sees it marked \"Sent, waiting for the Hub to take it in\" in amber; one the Hub could not take in shows in red with the reason.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": null,
+"kw": "lead update status waiting sent pending not showing refresh declined teams web page"
+},
+{
 "title": "Publish as a different account",
 "text": "Connected level, Publish the Hub: under Publish now it says who the panel is signed in as. The panel signs in by itself with the account Excel or your browser remembers, which may be a lead's if you tried the leads' page in the same browser. Choose Sign in as someone else and pick an owner of the programme site, then Publish now. Try the leads' page in a private window to avoid this.",
 "kind": "How to",

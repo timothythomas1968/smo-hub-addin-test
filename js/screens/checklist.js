@@ -1,8 +1,9 @@
 // Shared screen for the Day 1 checklist and the first 100 days plan: a long task list with
 // filters, a status you can change in the row, an edit panel, add and delete.
-import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.14.6.20261214172334';
-import { openPlanImport } from '../planimport.js?v=0.14.6.20261214172334';
-import { buildForm } from '../form.js?v=0.14.6.20261214172334';
+import { pendingNote } from '../leadedits.js?v=0.14.7.20261214180814';
+import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.14.7.20261214180814';
+import { openPlanImport } from '../planimport.js?v=0.14.7.20261214180814';
+import { buildForm } from '../form.js?v=0.14.7.20261214180814';
 
 export function checklist(cfg) {
   // cfg: { t, title, lede, id, dueLabel, extraTile(store, recs), lateTest(r, RD), statusTags }
@@ -115,7 +116,7 @@ export function checklist(cfg) {
       const ro = buildForm(store, cfg.t, r, fields(store).map((f) => ({ ...(typeof f === 'string' ? { h: f } : f), readonly: true })));
       return h('aside.panel', { 'aria-label': 'Task details' },
         h('div.panel-head', h('span.panel-id', `${r.get(cfg.id)} · ${r.get('Status')}`), h('h2.panel-title', r.get('Task'))),
-        h('div.panel-body', ro.el),
+        h('div.panel-body', pendingNote(store, cfg.t, r.get(cfg.id)), ro.el),
         h('div.panel-foot', h('span.small.muted', `Change the status in the list. To change anything else, ask ${theTeam()}.`)));
     }
     const form = buildForm(store, cfg.t, r, fields(store));

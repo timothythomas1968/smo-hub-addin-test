@@ -1,13 +1,24 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.14.6.20261214172334';
-import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.14.6.20261214172334';
-import { openReportImport } from '../wrimport.js?v=0.14.6.20261214172334';
+import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.14.7.20261214180814';
+import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.14.7.20261214180814';
+import { openReportImport } from '../wrimport.js?v=0.14.7.20261214180814';
 
 const ui = { subs: null, loading: false, error: '', busy: false, checked: 0 };
 // a time where the reader is, not in UTC
 const when = (iso) => { const d = new Date(iso); return isNaN(d) ? String(iso) : `${fmtDate(localSerial(d))} at ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
+
+// An address shown in a box, and a function that copies it (the clipboard can be blocked in the panel: then select it).
+function linkBox(url, tag = 'span.lp-url') {
+  const link = h(tag, { style: { wordBreak: 'break-all', userSelect: 'all', display: 'block', background: 'var(--input)', border: '1px solid var(--line)', borderRadius: '6px', padding: '6px 8px', margin: '6px 0' } }, url);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(url); toast('Link copied'); return; } catch (e) { /* select and copy instead */ }
+    const r = document.createRange(); r.selectNodeContents(link); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    try { toast(document.execCommand('copy') ? 'Link copied' : 'Link selected: press Ctrl+C (Cmd+C on a Mac) to copy it'); } catch (e) { toast('Link selected: press Ctrl+C (Cmd+C on a Mac) to copy it'); }
+  };
+  return [link, copy];
+}
 
 // The link for one workstream (Tim, 14 Dec 2026): pick the workstream, and its own link shows, with Copy and Email it.
 // The page then opens on that workstream. In Teams there is no link: the tab finds the workstream from People, by name.
@@ -23,12 +34,7 @@ function wsLink(ctx) {
     if (!w) { out.replaceChildren(); return; }
     const url = leadsPage(store, w.code);
     const [subj, body] = linkEmail(store, w);
-    const copy = async () => {
-      try { await navigator.clipboard.writeText(url); toast('Link copied'); return; } catch (e) { /* the clipboard can be blocked in the panel: select and copy instead */ }
-      const r = document.createRange(); r.selectNodeContents(link); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-      try { toast(document.execCommand('copy') ? 'Link copied' : 'Link selected: press Ctrl+C (Cmd+C on a Mac) to copy it'); } catch (e) { toast('Link selected: press Ctrl+C (Cmd+C on a Mac) to copy it'); }
-    };
-    const link = h('span.ws-url', { style: { wordBreak: 'break-all', userSelect: 'all', display: 'block', background: 'var(--input)', border: '1px solid var(--line)', borderRadius: '6px', padding: '6px 8px', margin: '6px 0' } }, url);
+    const [link, copy] = linkBox(url, 'span.ws-url');
     out.replaceChildren(link,
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
         h('button.btn.btn-sm', { type: 'button', onclick: copy }, 'Copy'),
@@ -130,20 +136,28 @@ export default {
 
     return h('div.page',
       h('div.page-head', h('div', h('h1', 'Connected level'),
-        h('p.lede', `For programmes on Microsoft 365 with Teams. ${theTeam()} publishes the Hub to the programme's SharePoint site; leads open their Teams tab or the web page to see the executive summary and Finance, send their workstream report and request changes. What they send waits here until you take it in.`))),
-      h('div', { style: { display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'flex-start' } },
-        h('section.card', { style: { flex: '1 1 320px', minWidth: 0 } }, h('h2.cap', '1. The programme site'),
+        h('p.lede', `For programmes on Microsoft 365 with Teams. ${theTeam().charAt(0).toUpperCase() + theTeam().slice(1)} publishes the Hub to the programme's SharePoint site; leads open their Teams tab or the web page to see the executive summary and Finance, send their workstream report and request changes. What they send waits here until you take it in.`))),
+      // four tiles (Tim, 14 Dec 2026): the site, the leads' web page and links, publishing, and what leads have sent
+      h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(440px, 100%), 1fr))', gap: '16px', alignItems: 'start' } },
+        h('section.card', { id: 'tile-site', style: { minWidth: 0 } }, h('h2.cap', '1. The programme site'),
           h('p.small.muted', 'Client IT sets these up once (docs/CONNECTED-SETUP.md): an app registration with Sites.Selected, the site, and the two lists. None of them is secret, and they don\'t change from one version of the Hub to the next.'),
           h('div.banner.info', { style: { margin: '8px 0' } }, h('b', 'New version of the Hub? '), 'Copy them from the one you used before, or paste the leads\' web page address from it into any box below.',
             h('div', { style: { marginTop: '6px' } }, h('button.btn.btn-sm', { type: 'button', onclick: fromFile }, 'Copy from an earlier Hub…'))),
           box('tenant', 'Tenant ID', 'e.g. 1b2c3d4e-…', 'Microsoft Entra admin center › Overview: Tenant ID. It is also the Directory (tenant) ID on the app registration\'s Overview.'),
           box('client', 'Application (client) ID', 'e.g. 9f8e7d6c-…', 'Microsoft Entra admin center › App registrations › the TransitionSuite app (for example "TransitionSuite Connected") › Overview: Application (client) ID.'),
           box('site', 'SharePoint site address', 'https://yourcompany.sharepoint.com/sites/YourProject', ed('Open the programme\'s SharePoint site and copy the address up to the site\'s name, e.g.') + ' https://yourcompany.sharepoint.com/sites/YourProject.'),
-          h('button.btn.btn-primary', { type: 'button', onclick: save }, 'Save'),
-          ready ? h('div.small', { style: { marginTop: '10px' } }, h('b', 'The leads\' web page: '), h('span', { style: { wordBreak: 'break-all', userSelect: 'all' } }, leadsPage(store)),
-            h('div.small.muted', 'Send it to the leads, or ask your IT team to add the TransitionSuite Teams app, which opens the same page in a tab.'),
-            wsLink(ctx)) : null),
-        h('section.card', { style: { flex: '1 1 320px', minWidth: 0 } }, h('h2.cap', '2. Publish the Hub'),
+          h('button.btn.btn-primary', { type: 'button', onclick: save }, 'Save')),
+        h('section.card', { id: 'tile-leads', style: { minWidth: 0 } }, h('h2.cap', '2. The leads\' web page'),
+          ready ? (() => {
+            const [link, copy] = linkBox(leadsPage(store));
+            return h('div',
+              h('p.small.muted', { style: { margin: 0 } }, 'Leads open this page in a browser to send their report, request changes and update their plans. Or ask your IT team to add the TransitionSuite Teams app, which opens the same page in a tab.'),
+              h('div.field-label', { style: { marginTop: '10px' } }, 'The link for everyone'),
+              link,
+              h('div', h('button.btn.btn-sm', { type: 'button', onclick: copy }, 'Copy')),
+              wsLink(ctx));
+          })() : h('p.small.muted', 'Fill in and save the programme site first: the address is made from it.')),
+        h('section.card', { id: 'tile-publish', style: { minWidth: 0 } }, h('h2.cap', '3. Publish the Hub'),
           h('p.small.muted', 'Leads see the Hub as it was when you last published. With automatic publishing on, the panel publishes by itself when you set a new reporting date, after you take in reports and requests, when you open the Hub if the last publish is more than a day old, and shortly after you type a comment on the executive summary or Finance. Publish now publishes straight away.'),
           // hover help on the switch (Tim, 9 Dec 2026): what it does, and when
           h('label.small', { title: AUTO_HELP, style: { display: 'flex', gap: '8px', alignItems: 'center', margin: '6px 0' } },
@@ -154,7 +168,7 @@ export default {
           ui.pubErr ? h('div.banner.warn', { style: { margin: '0 0 8px' } }, 'Could not publish: ' + ui.pubErr) : null,
           h('button.btn.btn-primary', { type: 'button', disabled: !ready, onclick: (e) => doPublish(e.currentTarget) }, 'Publish now'),
           ready ? whoLine() : null),
-        h('section.card', { style: { flex: '2 1 420px', minWidth: 0 } }, h('h2.cap', '3. What leads have sent'),
+        h('section.card', { id: 'tile-subs', style: { minWidth: 0 } }, h('h2.cap', '4. New submissions from leads'),
           h('p.small.muted', 'Leads send workstream reports, change requests and status updates. Status updates on plan items and third-party consents go straight in (logged under the lead\'s name). Check for new submissions lists the rest and brings in what you tick: reports go into their workstream\'s section on Workstream Reports (their new risks, issues and decisions into RAID as New), change requests into Change Requests as New. Import reports on Workstream Reports does the same, and takes report files too.'),
           subsCard())));
   }

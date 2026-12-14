@@ -5,18 +5,19 @@
 // status updates (plan items, consents: leadedits.js) back as items on the submissions list; nothing is written to the Hub
 // from here, and nothing is kept on the web host. The plans, the TSA register, RAID and third parties open on the lead's
 // own workstream, with "All workstreams" beside it (Tim, 14 Dec 2026).
-import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.14.6.20261214172334';
-import { GraphSource, Store } from './data.js?v=0.14.6.20261214172334';
-import myreport from './screens/myreport.js?v=0.14.6.20261214172334';
-import request from './screens/request.js?v=0.14.6.20261214172334';
-import execSummary from './screens/exec.js?v=0.14.6.20261214172334';
-import finance from './screens/finance.js?v=0.14.6.20261214172334';
-import plan from './screens/plan.js?v=0.14.6.20261214172334';
-import register from './screens/register.js?v=0.14.6.20261214172334';
-import raid from './screens/raid.js?v=0.14.6.20261214172334';
-import { day1, f100 } from './screens/checklist.js?v=0.14.6.20261214172334';
-import { thirdparties } from './screens/registers.js?v=0.14.6.20261214172334';
-import { PUBLISHED } from './connected.js?v=0.14.6.20261214172334';
+import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.14.7.20261214180814';
+import { GraphSource, Store } from './data.js?v=0.14.7.20261214180814';
+import myreport from './screens/myreport.js?v=0.14.7.20261214180814';
+import request from './screens/request.js?v=0.14.7.20261214180814';
+import execSummary from './screens/exec.js?v=0.14.7.20261214180814';
+import finance from './screens/finance.js?v=0.14.7.20261214180814';
+import plan from './screens/plan.js?v=0.14.7.20261214180814';
+import register from './screens/register.js?v=0.14.7.20261214180814';
+import raid from './screens/raid.js?v=0.14.7.20261214180814';
+import { day1, f100 } from './screens/checklist.js?v=0.14.7.20261214180814';
+import { thirdparties } from './screens/registers.js?v=0.14.7.20261214180814';
+import { PUBLISHED } from './connected.js?v=0.14.7.20261214180814';
+import { pendingText } from './leadedits.js?v=0.14.7.20261214180814';
 
 const VIEWS = { report: ['My workstream report', myreport], request: ['Request a change', request],
   plan: ['Exit plan', plan], day1: ['Day 1 plan', day1], f100: ['First 100 days', f100],
@@ -39,7 +40,10 @@ const say = (text) => page(h('div.loading', h('div.spinner'), text));
 async function client() {
   if (window.__graphStandIn) return window.__graphStandIn;   // tests: stand-in Microsoft services
   if (q.get('source') === 'preview') {
-    return { sent: [], async listAdd(list, title, payload) { this.sent.push({ list, title, payload }); window.__sent = this.sent; return { id: String(this.sent.length) }; },
+    const SK = 'transitionsuite.preview-sent';
+    let kept = []; try { kept = JSON.parse(sessionStorage.getItem(SK) || '[]'); } catch (e) { kept = []; }
+    return { sent: kept, async listAdd(list, title, payload) { this.sent.push({ list, title, payload }); window.__sent = this.sent; try { sessionStorage.setItem(SK, JSON.stringify(this.sent)); } catch (e) { /* blocked */ } return { id: String(this.sent.length) }; },
+      async listItems() { return this.sent.map((x, i) => ({ _id: String(i + 1), Title: x.title, Payload: x.payload, Status: '' })); },
       async readSnapshot() { const r = await fetch(/^us$/i.test(q.get('edition') || '') ? 'data/demo-data-US.json' : 'data/demo-data.json'); return r.json(); },
       async call() { return { displayName: 'Demo lead' }; } };
   }
@@ -65,7 +69,7 @@ async function start() {
   keepSplash();
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.14.6.20261214172334')).json();
+    const schema = await (await fetch('data/schema.json?v=0.14.7.20261214180814')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {
@@ -76,7 +80,9 @@ async function start() {
     const snap = await g.readSnapshot(PUBLISHED);
     let who = '';
     try { who = (await g.call('/me')).displayName || ''; } catch (e) { /* the name only labels what is sent */ }
-    const store = new Store(new GraphSource(snap, g, who), schema);
+    const src = new GraphSource(snap, g, who);
+    await src.loadPending();   // what this person sent that the published Hub does not show yet (Tim, 14 Dec 2026)
+    const store = new Store(src, schema);
     await store.init();
     setEdition(store.names.Edition);
     state.store = store;
@@ -103,6 +109,21 @@ function myWs(s) {
   return state.myWs;
 }
 
+// Updates this person sent that the published Hub does not show yet: a refresh shows the old status otherwise (Tim, 14 Dec 2026)
+function pendingBanner(s, mod) {
+  const tabs = new Set(mod.tables || []);
+  const list = (s.src.pending || []).filter((p) => tabs.has(p.table));
+  if (!list.length) return null;
+  const day = (v) => fmtDate(typeof v === 'number' ? v : localSerial(new Date(v)));
+  const bad = list.filter((p) => p.state === 'declined'), ok = list.filter((p) => p.state !== 'declined');
+  return h('div', { id: 'pending-updates' },
+    ok.length ? h('div.banner.warn', { style: { margin: '0 0 12px' } }, h('b', `Your updates not yet in the published Hub (${ok.length}). `),
+      'They show here already. Everyone else sees them once ' + theTeam() + '\'s Hub has taken them in and published again.',
+      h('ul', { style: { margin: '6px 0 0', paddingLeft: '18px' } }, ok.map((p) => h('li', pendingText(p, theTeam(), day))))) : null,
+    bad.length ? h('div.banner.err', { style: { margin: '0 0 12px' } }, h('b', 'Not taken in: '),
+      h('ul', { style: { margin: '6px 0 0', paddingLeft: '18px' } }, bad.map((p) => h('li', pendingText(p, theTeam(), day))))) : null);
+}
+
 async function render() {
   if (VIEWS[state.view][1].use && state.store.names[VIEWS[state.view][1].use] === 'N') state.view = 'report';   // a part switched off in set-up
   const s = state.store, n = s.names, [label, mod] = VIEWS[state.view];
@@ -118,7 +139,7 @@ async function render() {
   try {
     await s.need([...new Set([...(mod.tables || []), 'tblPeople'])]);
     const ctx = { store: s, go, arg: state.arg, rerender: render, changeRD: () => toast(`The reporting date is set by ${theTeam()} in the Hub.`), preview: false, connected: true, myWs: myWs(s) };
-    main.replaceChildren(mod.render(ctx));
+    main.replaceChildren(...[pendingBanner(s, mod)].filter(Boolean), mod.render(ctx));
     endSplash();
     document.title = `${label} · TransitionSuite`;
   } catch (e) { endSplash(); console.error(e); main.replaceChildren(h('div.banner.warn', 'Could not show this: ' + (e.message || e))); }
