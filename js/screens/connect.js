@@ -1,8 +1,8 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.14.5.20261214165803';
-import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.14.5.20261214165803';
-import { openReportImport } from '../wrimport.js?v=0.14.5.20261214165803';
+import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.14.6.20261214172334';
+import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.14.6.20261214172334';
+import { openReportImport } from '../wrimport.js?v=0.14.6.20261214172334';
 
 const ui = { subs: null, loading: false, error: '', busy: false, checked: 0 };
 // a time where the reader is, not in UTC
@@ -79,9 +79,23 @@ export default {
     };
     const doPublish = async (btn) => {
       btn.disabled = true; btn.textContent = 'Publishing…';
+      ui.pubErr = '';
       try { const r = await publish(store); toast(`Published: ${plural(r.parts, 'part')}${r.removed ? `, ${r.removed} older removed` : ''}. Leads see it the next time they open their tab.`); }
-      catch (e) { toast('Could not publish: ' + (e.message || e), true); }
+      catch (e) { ui.pubErr = String(e.message || e); toast('Could not publish: ' + ui.pubErr, true); }
       ctx.rerender();
+    };
+    // Sign in as someone else (Tim, 14 Dec 2026): the panel signs in by itself with the account Excel or the browser
+    // remembers, which may be a lead's after trying the leads' page; this shows Microsoft's account picker instead.
+    const doSwitch = async (e) => {
+      e.preventDefault();
+      try { const who = await switchAccount(store); ui.pubErr = ''; toast(who ? `Signed in as ${who}.` : 'Signed in.'); }
+      catch (err) { toast('Could not sign in: ' + (err.message || err), true); }
+      ctx.rerender();
+    };
+    const whoLine = () => {
+      const who = signedInAs();
+      return h('p.small', who ? `Signed in as ${who}. ` : 'The panel signs in by itself with the account Excel or your browser is signed in with. ',
+        h('a', { href: '#', id: 'switch-account', title: 'Choose which Microsoft 365 account the panel uses. Publish as an owner of the programme site.', onclick: doSwitch }, 'Sign in as someone else'));
     };
     const check = async () => {
       ui.loading = true; ui.error = ''; ctx.rerender();
@@ -137,7 +151,9 @@ export default {
             'Publish automatically', h('span.help-dot', { title: AUTO_HELP, 'aria-label': AUTO_HELP, style: { display: 'inline-flex', width: '16px', height: '16px', borderRadius: '50%', background: 'var(--line)', color: 'var(--ink-heading)', fontSize: '11px', fontWeight: 700, alignItems: 'center', justifyContent: 'center', cursor: 'help' } }, '?')),
           publishDue(store) ? h('p.small', { style: { color: 'var(--amber-ink, #7A4A00)' } }, `A publish is due (${publishDue(store).reason}) but needed you to sign in${publishDue(store).error ? ` (${publishDue(store).error})` : ''}. Choose Publish now.`) : null,
           last && last.at ? h('p.small', `Last published ${when(last.at)} (${plural(last.parts || 1, 'part')})${last.by ? ' by ' + last.by : ''}.`) : h('p.small', 'Not published yet.'),
-          h('button.btn.btn-primary', { type: 'button', disabled: !ready, onclick: (e) => doPublish(e.currentTarget) }, 'Publish now')),
+          ui.pubErr ? h('div.banner.warn', { style: { margin: '0 0 8px' } }, 'Could not publish: ' + ui.pubErr) : null,
+          h('button.btn.btn-primary', { type: 'button', disabled: !ready, onclick: (e) => doPublish(e.currentTarget) }, 'Publish now'),
+          ready ? whoLine() : null),
         h('section.card', { style: { flex: '2 1 420px', minWidth: 0 } }, h('h2.cap', '3. What leads have sent'),
           h('p.small.muted', 'Leads send workstream reports, change requests and status updates. Status updates on plan items and third-party consents go straight in (logged under the lead\'s name). Check for new submissions lists the rest and brings in what you tick: reports go into their workstream\'s section on Workstream Reports (their new risks, issues and decisions into RAID as New), change requests into Change Requests as New. Import reports on Workstream Reports does the same, and takes report files too.'),
           subsCard())));

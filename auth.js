@@ -31,6 +31,7 @@
       scope: SCOPES, state: state, code_challenge: b64url(digest), code_challenge_method: 'S256'
     });
     if (q.get('hint')) p.set('login_hint', q.get('hint'));
+    if (q.get('prompt') === 'select_account') p.set('prompt', 'select_account');   // Sign in as someone else
     location.replace('https://login.microsoftonline.com/' + encodeURIComponent(q.get('tenant')) + '/oauth2/v2.0/authorize?' + p);
   }
   async function finish(q) {

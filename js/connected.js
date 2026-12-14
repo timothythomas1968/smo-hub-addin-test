@@ -5,11 +5,11 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.14.5.20261214165803';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.14.5.20261214165803';
-import { isoToSerial, ed } from './util.js?v=0.14.5.20261214165803';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.14.5.20261214165803';
-import { open as openXlsx } from './xlsxread.js?v=0.14.5.20261214165803';
+import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.14.6.20261214172334';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.14.6.20261214172334';
+import { isoToSerial, ed } from './util.js?v=0.14.6.20261214172334';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.14.6.20261214172334';
+import { open as openXlsx } from './xlsxread.js?v=0.14.6.20261214172334';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -105,6 +105,16 @@ export async function graphClient(cfg) {
   return client;
 }
 
+/** Who the panel is signed in as, if it has signed in yet ('' otherwise). */
+export function signedInAs() { const g = window.__graphStandIn || client; try { return (g && g.account) || ''; } catch (e) { return ''; } }
+/** Sign in as someone else (Tim, 14 Dec 2026): Microsoft's account picker, instead of the account Excel or the browser remembers. */
+export async function switchAccount(store) {
+  const g = await graphClient(connectConfig(store));
+  if (!g.switchAccount) throw new Error('signing in as someone else is not available here');
+  await g.switchAccount();
+  return g.account || '';
+}
+
 /** The Hub as one snapshot, in the same shape as the demo snapshot (data/demo-data.json), so the leads' page runs the same screens. */
 export async function buildSnapshot(store) {
   // the registers (schema.json) and the Lists tables the screens read (workstreams, forums, currencies and the like);
@@ -140,7 +150,7 @@ export async function publish(store) {
   catch (e) {
     // 403: signed in, but this account may not add items to the published list (Tim's test, 14 Dec 2026): say who it is
     const who = g.account || '';
-    if (e.status === 403) throw Object.assign(new Error(`${who ? who + ' is' : 'The account signed in is'} not allowed to add to the "${PUBLISHED}" list (403). Publish as an owner of the programme site; leads can only read that list.`), { status: 403, account: who });
+    if (e.status === 403) throw Object.assign(new Error(`${who ? who + ' is' : 'The account signed in is'} not allowed to add to the "${PUBLISHED}" list (403). Publish as an owner of the programme site (choose Sign in as someone else); leads can only read that list.`), { status: 403, account: who });
     throw e;
   }
   await store.src.setSetting('connected-last', { at: r.stamp || snap.published, parts: r.parts, chars: r.chars, by: g.account || '' });

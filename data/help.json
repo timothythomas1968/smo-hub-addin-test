@@ -136,6 +136,15 @@
 "kw": "leads Teams web page read only own workstream view plans register RAID consents"
 },
 {
+"title": "Publish as a different account",
+"text": "Connected level, Publish the Hub: under Publish now it says who the panel is signed in as. The panel signs in by itself with the account Excel or your browser remembers, which may be a lead's if you tried the leads' page in the same browser. Choose Sign in as someone else and pick an owner of the programme site, then Publish now. Try the leads' page in a private window to avoid this.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": null,
+"kw": "sign in sign out account switch login 403 access denied publish owner"
+},
+{
 "title": "Send a lead their own link",
 "text": "Connected level, A link for one workstream: choose the workstream and its own link shows, opening the leads' page on that workstream. Copy it, or Email it to the lead named for that workstream (their email from People). Home's Email the leads gives every lead their own link too. In Teams there is no link: the tab opens on the workstream the person leads on People, so their name there must match their Microsoft 365 name.",
 "kind": "How to",

@@ -31,10 +31,12 @@
   function create(cfg) {
     let tok = null, site = null, host = { kind: 'web', name: 'Web page', naa: false }, pca = null;
     const state = { method: '', silentError: '' };
-    const authUrl = () => { const u = new URL('auth.html', cfg.base || location.href); u.search = new URLSearchParams({ tenant: cfg.tenant, client: cfg.client, teams: host.kind === 'teams' ? '1' : '0' }); return u.href; };
+    // pick: true asks Microsoft to show the account picker (Sign in as someone else) instead of reusing the remembered account
+    const authUrl = (pick) => { const u = new URL('auth.html', cfg.base || location.href); u.search = new URLSearchParams(Object.assign({ tenant: cfg.tenant, client: cfg.client, teams: host.kind === 'teams' ? '1' : '0' }, pick ? { prompt: 'select_account' } : {})); return u.href; };
 
     async function silent() {
-      if (!host.naa || !window.msal || cfg.signin === 'window') return false;
+      // after Sign in as someone else, never fall back silently to the account Office or Teams is signed in with
+      if (!host.naa || !window.msal || cfg.signin === 'window' || state.picked) return false;
       try {
         if (!pca) pca = await msal.createNestablePublicClientApplication({ auth: { clientId: cfg.client, authority: 'https://login.microsoftonline.com/' + cfg.tenant } });
         let r;
@@ -57,15 +59,15 @@
     // Excel on the web opens the dialog as a browser window, which the browser only allows straight after a click.
     // If the click is used up (a slow silent try came first), let Office ask "Allow" first: that click opens it.
     const needsPrompt = () => { try { return Office.context.diagnostics.platform === 'OfficeOnline' && !!navigator.userActivation && !navigator.userActivation.isActive; } catch (e) { return false; } };
-    async function windowSignIn() {
+    async function windowSignIn(pick) {
       const text = await new Promise((ok, no) => {
         if (host.kind === 'teams') {
           state.method = 'Teams sign-in window';
-          return microsoftTeams.authentication.authenticate({ url: authUrl(), width: 480, height: 640 }).then(ok, (e) => no(new Error('Teams sign-in window: ' + String(e && e.message || e))));
+          return microsoftTeams.authentication.authenticate({ url: authUrl(pick), width: 480, height: 640 }).then(ok, (e) => no(new Error('Teams sign-in window: ' + String(e && e.message || e))));
         }
         if (host.kind === 'office') {
           state.method = 'Office dialog';
-          return Office.context.ui.displayDialogAsync(authUrl(), { height: 60, width: 30, promptBeforeOpen: needsPrompt() }, (res) => {
+          return Office.context.ui.displayDialogAsync(authUrl(pick), { height: 60, width: 30, promptBeforeOpen: needsPrompt() }, (res) => {
             if (res.status !== Office.AsyncResultStatus.Succeeded) return no(new Error(`Office dialog could not open (${res.error.code}: ${res.error.message})${state.silentError ? '. Silent sign-in had failed first: ' + state.silentError : ''}`));
             const d = res.value;
             d.addEventHandler(Office.EventType.DialogMessageReceived, (a) => { d.close(); ok(a.message); });
@@ -73,7 +75,7 @@
           });
         }
         state.method = 'browser pop-up';
-        const w = window.open(authUrl(), 'smohub-auth', 'width=480,height=640');
+        const w = window.open(authUrl(pick), 'smohub-auth', 'width=480,height=640');
         if (!w) return no(new Error('the pop-up was blocked: allow pop-ups for this site'));
         const on = (ev) => { if (ev.origin !== location.origin) return; removeEventListener('message', on); w.close(); ok(ev.data); };
         addEventListener('message', on);
@@ -83,6 +85,11 @@
       tok = { access: m.access_token, until: Date.now() + (m.expires_in - 120) * 1000 };
     }
     async function signIn() { if (!(await silent())) await windowSignIn(); }
+    /** Sign in as someone else (Tim, 14 Dec 2026): forget the token and show Microsoft's account picker. */
+    async function switchAccount() {
+      const before = tok; tok = null;
+      try { await windowSignIn(true); state.picked = true; } catch (e) { tok = before; throw e; }
+    }
     async function call(path, opts = {}) {
       if (!tok || Date.now() > tok.until) await signIn();
       const r = await fetch(path.startsWith('http') ? path : GRAPH + path, Object.assign({}, opts, { headers: Object.assign({ Authorization: 'Bearer ' + tok.access }, opts.headers || {}) }));
@@ -133,7 +140,7 @@
       get account() { try { const b = tok.access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); const j = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4))); return String(j.upn || j.preferred_username || j.unique_name || j.name || ''); } catch (e) { return ''; } },
       get host() { return host; }, get method() { return state.method; }, get silentError() { return state.silentError; },
       async start() { host = await detectHost(); return host; },
-      signIn, call, siteId,
+      signIn, switchAccount, call, siteId,
       /** Signed in, or able to sign in without a window (for automatic publishing, which must never pop one up). */
       async trySilent() { if (tok && Date.now() < tok.until) return true; return silent(); }, listId, listItems, listAdd, listUpdate, listDelete,
       async json(path) { const sid = await siteId(); const t = await call(`/sites/${sid}/drive/root:/${inFolder(path)}:/content`); return typeof t === 'string' ? JSON.parse(t) : t; },
