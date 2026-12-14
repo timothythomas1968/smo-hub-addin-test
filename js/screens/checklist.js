@@ -1,8 +1,8 @@
 // Shared screen for the Day 1 checklist and the first 100 days plan: a long task list with
 // filters, a status you can change in the row, an edit panel, add and delete.
-import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.14.0.20261214154009';
-import { openPlanImport } from '../planimport.js?v=0.14.0.20261214154009';
-import { buildForm } from '../form.js?v=0.14.0.20261214154009';
+import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.14.1.20261214154812';
+import { openPlanImport } from '../planimport.js?v=0.14.1.20261214154812';
+import { buildForm } from '../form.js?v=0.14.1.20261214154812';
 
 export function checklist(cfg) {
   // cfg: { t, title, lede, id, dueLabel, extraTile(store, recs), lateTest(r, RD), statusTags }
@@ -10,6 +10,7 @@ export function checklist(cfg) {
 
   return {
     tables: [cfg.t, 'tblWorkstreams'],
+    use: cfg.use,   // switched off in set-up: hidden from the menu and the leads' page (Tim, 14 Dec 2026)
     render(ctx) {
       const { store } = ctx;
       const RD = asOf(store.names);   // alerts run from today (the workbook's Today), not the reporting date
@@ -170,7 +171,7 @@ export function todaySerial() {
 }
 
 export const day1 = checklist({
-  t: 'tblDay1', title: 'Day 1 plan', id: 'D1 ID', dueLabel: 'Due',
+  t: 'tblDay1', use: 'Use_D1', title: 'Day 1 plan', id: 'D1 ID', dueLabel: 'Due',
   lede: (store) => {
     const RD = asOf(store.names), close = Number(store.names.CloseDate);
     return RD < close ? `Everything that must be in place for closing on ${fmtDate(close)}: ${plural(close - RD, 'day')} to go.` : `The Day 1 checklist for closing on ${fmtDate(close)}.`;
@@ -183,7 +184,7 @@ export const day1 = checklist({
 });
 
 export const f100 = checklist({
-  t: 'tblFirst100', title: 'First 100 days', id: 'ID', dueLabel: 'Due',
+  t: 'tblFirst100', use: 'Use_F100', title: 'First 100 days', id: 'ID', dueLabel: 'Due',
   lede: (store) => {
     const RD = asOf(store.names), close = Number(store.names.CloseDate), day = RD - close;
     return 'What must be true in the first 100 days so the business is safe, secure and separate. '

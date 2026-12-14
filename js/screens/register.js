@@ -1,9 +1,9 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.14.0.20261214154009';
-import { h, fmtDate, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.14.0.20261214154009';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.14.0.20261214154009';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.14.0.20261214154009';
-import { buildForm } from '../form.js?v=0.14.0.20261214154009';
+import { openTsaImport } from '../tsaimport.js?v=0.14.1.20261214154812';
+import { h, fmtDate, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.14.1.20261214154812';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.14.1.20261214154812';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.14.1.20261214154812';
+import { buildForm } from '../form.js?v=0.14.1.20261214154812';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);

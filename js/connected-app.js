@@ -5,18 +5,18 @@
 // status updates (plan items, consents: leadedits.js) back as items on the submissions list; nothing is written to the Hub
 // from here, and nothing is kept on the web host. The plans, the TSA register, RAID and third parties open on the lead's
 // own workstream, with "All workstreams" beside it (Tim, 14 Dec 2026).
-import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.14.0.20261214154009';
-import { GraphSource, Store } from './data.js?v=0.14.0.20261214154009';
-import myreport from './screens/myreport.js?v=0.14.0.20261214154009';
-import request from './screens/request.js?v=0.14.0.20261214154009';
-import execSummary from './screens/exec.js?v=0.14.0.20261214154009';
-import finance from './screens/finance.js?v=0.14.0.20261214154009';
-import plan from './screens/plan.js?v=0.14.0.20261214154009';
-import register from './screens/register.js?v=0.14.0.20261214154009';
-import raid from './screens/raid.js?v=0.14.0.20261214154009';
-import { day1, f100 } from './screens/checklist.js?v=0.14.0.20261214154009';
-import { thirdparties } from './screens/registers.js?v=0.14.0.20261214154009';
-import { PUBLISHED } from './connected.js?v=0.14.0.20261214154009';
+import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.14.1.20261214154812';
+import { GraphSource, Store } from './data.js?v=0.14.1.20261214154812';
+import myreport from './screens/myreport.js?v=0.14.1.20261214154812';
+import request from './screens/request.js?v=0.14.1.20261214154812';
+import execSummary from './screens/exec.js?v=0.14.1.20261214154812';
+import finance from './screens/finance.js?v=0.14.1.20261214154812';
+import plan from './screens/plan.js?v=0.14.1.20261214154812';
+import register from './screens/register.js?v=0.14.1.20261214154812';
+import raid from './screens/raid.js?v=0.14.1.20261214154812';
+import { day1, f100 } from './screens/checklist.js?v=0.14.1.20261214154812';
+import { thirdparties } from './screens/registers.js?v=0.14.1.20261214154812';
+import { PUBLISHED } from './connected.js?v=0.14.1.20261214154812';
 
 const VIEWS = { report: ['My workstream report', myreport], request: ['Request a change', request],
   plan: ['Exit plan', plan], day1: ['Day 1 plan', day1], f100: ['First 100 days', f100],
@@ -65,7 +65,7 @@ async function start() {
   keepSplash();
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.14.0.20261214154009')).json();
+    const schema = await (await fetch('data/schema.json?v=0.14.1.20261214154812')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {
@@ -104,6 +104,7 @@ function myWs(s) {
 }
 
 async function render() {
+  if (VIEWS[state.view][1].use && state.store.names[VIEWS[state.view][1].use] === 'N') state.view = 'report';   // a part switched off in set-up
   const s = state.store, n = s.names, [label, mod] = VIEWS[state.view];
   const main = h('main.main', { id: 'main' }, h('div.loading', h('div.spinner'), 'Reading…'));
   document.body.replaceChildren(h('div.app.app-connected',
@@ -111,7 +112,7 @@ async function render() {
       h('div.top-right', h('span.top-label', 'Published'), h('span.top-date', s.src.snap.published ? fmtDate(localSerial(new Date(s.src.snap.published))) : 'not dated'),
         s.src.who ? h('span.top-label', s.src.who) : null)),
     h('nav', { 'aria-label': 'Views', style: { display: 'flex', gap: '6px', flexWrap: 'wrap', padding: '10px max(16px, env(safe-area-inset-left, 0px))' } },
-      Object.entries(VIEWS).filter(([k, [, m]]) => k === state.view || !(m.use && n[m.use] === 'N')).map(([k, [l]]) => h('button.fchip', { type: 'button', 'data-k': k, 'aria-pressed': String(k === state.view), onclick: () => go(k) }, l))),
+      Object.entries(VIEWS).filter(([, [, m]]) => !(m.use && n[m.use] === 'N')).map(([k, [l]]) => h('button.fchip', { type: 'button', 'data-k': k, 'aria-pressed': String(k === state.view), onclick: () => go(k) }, l))),
     main));
   try {
     await s.need([...new Set([...(mod.tables || []), 'tblPeople'])]);
