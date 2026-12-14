@@ -1,9 +1,9 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile } from '../util.js?v=0.13.8.20261210175445';
-import { packDeck } from '../packdeck.js?v=0.13.8.20261210175445';
-import { financeData } from '../findata.js?v=0.13.8.20261210175445';
-import { countTests, serviceCounts, COUNT_RULES } from '../counts.js?v=0.13.8.20261210175445';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile } from '../util.js?v=0.13.9.20261214144551';
+import { packDeck } from '../packdeck.js?v=0.13.9.20261214144551';
+import { financeData } from '../findata.js?v=0.13.9.20261214144551';
+import { countTests, serviceCounts, COUNT_RULES } from '../counts.js?v=0.13.9.20261214144551';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -233,7 +233,8 @@ function buildPack(store, f, on, commentary, go) {
     parts.push(h('p', { style: { margin: 0 } }, d1txt)); note(d1txt);
   }
   parts.push(h('div.small.muted', { style: { marginTop: '22px', borderTop: '1px solid var(--line)', paddingTop: '6px' } }, `${office} · ${n.ProgName || ''} · produced ${fmtDate(Math.round(Date.now() / 86400000 + 25569))}`));
-  const root = h('div', { id: 'pack' }, h('div.pack-page.invoice-page', { style: { background: '#fff', border: '1px solid var(--line)', borderRadius: '4px', padding: '30px 34px', fontSize: '13px' } }, parts));
+  const root = h('div', { id: 'pack' }, h('div.pack-page.invoice-page', { style: { background: '#fff', border: '1px solid var(--line)', borderRadius: '4px', padding: '30px 34px', fontSize: '13px' } }, parts,
+    h('div', { style: { marginTop: '24px', paddingTop: '8px', borderTop: '1px solid var(--line3, #ECEFF3)', fontSize: '10px', color: 'var(--muted, #5A6573)' } }, 'Prepared with TransitionSuite')));
   root.model = model;
   return root;
 }

@@ -5,15 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TransitionSuite</title>
 <link rel="icon" href="assets/favicon.ico">
-<link rel="stylesheet" href="css/app.css?v=0.13.8.20261210175445">
+<link rel="stylesheet" href="css/app.css?v=0.13.9.20261214144551">
 <!-- The Connected level (Teams tab and web page). No Office.js here: a page that runs in Teams must not load it.
      Microsoft's own sign-in and Teams libraries are bundled with our files (the named exceptions in docs/SECURITY.md). -->
 <script src="vendor/msal-browser.min.js"></script>
 <script src="vendor/MicrosoftTeams.min.js"></script>
-<script src="js/graph.js?v=0.13.8.20261210175445"></script>
-<script type="module" src="js/connected-app.js?v=0.13.8.20261210175445"></script>
+<script src="js/graph.js?v=0.13.9.20261214144551"></script>
+<script type="module" src="js/connected-app.js?v=0.13.9.20261214144551"></script>
 </head>
 <body>
 <noscript>TransitionSuite needs JavaScript.</noscript>
+<!-- The splash (Tim, 4 Dec 2026): shown at once, while Office.js and the workbook load; the app fades it out when the first screen is
+     ready (at least about half a second, so a fast load doesn't flicker). It never adds a wait of its own. -->
+<div id="splash" role="status" aria-live="polite" aria-label="Opening TransitionSuite">
+  <svg class="splash-mark" width="64" height="64" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 6 H25 L17 42 H8 A2 2 0 0 1 6 40 V8 A2 2 0 0 1 8 6 Z" fill="#003A70"/><path d="M31 6 H40 A2 2 0 0 1 42 8 V40 A2 2 0 0 1 40 42 H23 Z" fill="#007BFF"/></svg>
+  <div class="splash-word"><b>Transition</b>Suite</div>
+  <div class="splash-by">by Whisper Consulting</div>
+  <div class="splash-bar"><span></span></div>
+</div>
+
 </body>
 </html>

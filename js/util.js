@@ -201,6 +201,23 @@ export function dateBox(serial, attrs = {}) {
   return box;
 }
 
+/** Keep the splash on top while the app rebuilds the page under it, then fade it out with endSplash(). */
+export function keepSplash() {
+  const s = document.getElementById('splash');
+  if (!s || s.__kept) return;
+  s.__kept = true; window.__tsSplash = s;
+  const mo = new MutationObserver(() => { if (!s.isConnected && !s.dataset.gone) document.body.appendChild(s); });
+  mo.observe(document.body, { childList: true });
+  s.__mo = mo;
+  setTimeout(endSplash, 12000);   // never stays up if something goes wrong
+}
+export function endSplash() {
+  const s = window.__tsSplash || document.getElementById('splash');
+  if (!s || s.dataset.gone) return;
+  const wait = Math.max(0, 600 - performance.now());
+  setTimeout(() => { s.dataset.gone = '1'; if (s.__mo) s.__mo.disconnect(); s.classList.add('gone'); setTimeout(() => s.remove(), 350); }, wait);
+}
+
 /** True inside a frame from another site (a Teams tab, Excel on the web), where the browser's own pickers may not open. */
 export function inForeignFrame() { try { if (window.self === window.top) return false; void window.top.location.href; return false; } catch (e) { return true; } }
 

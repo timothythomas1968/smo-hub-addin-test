@@ -3,13 +3,13 @@
 // It reads the snapshot the Hub publishes to the programme's SharePoint site and runs the panel's own screens on it
 // (GraphSource in data.js). Leads send their workstream report and change requests back as items on the submissions list;
 // nothing is written to the Hub from here, and nothing is kept on the web host.
-import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial } from './util.js?v=0.13.8.20261210175445';
-import { GraphSource, Store } from './data.js?v=0.13.8.20261210175445';
-import myreport from './screens/myreport.js?v=0.13.8.20261210175445';
-import request from './screens/request.js?v=0.13.8.20261210175445';
-import execSummary from './screens/exec.js?v=0.13.8.20261210175445';
-import finance from './screens/finance.js?v=0.13.8.20261210175445';
-import { PUBLISHED } from './connected.js?v=0.13.8.20261210175445';
+import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.13.9.20261214144551';
+import { GraphSource, Store } from './data.js?v=0.13.9.20261214144551';
+import myreport from './screens/myreport.js?v=0.13.9.20261214144551';
+import request from './screens/request.js?v=0.13.9.20261214144551';
+import execSummary from './screens/exec.js?v=0.13.9.20261214144551';
+import finance from './screens/finance.js?v=0.13.9.20261214144551';
+import { PUBLISHED } from './connected.js?v=0.13.9.20261214144551';
 
 const VIEWS = { report: ['My workstream report', myreport], request: ['Request a change', request], exec: ['Executive summary', execSummary], finance: ['Finance', finance] };
 const q = new URLSearchParams(location.search);
@@ -20,7 +20,10 @@ try { cfg = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { c
 try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* storage blocked */ }
 const state = { view: VIEWS[q.get('view')] ? q.get('view') : 'report', store: null, arg: null };
 
-const page = (...kids) => { document.body.replaceChildren(h('main', { style: { padding: '24px max(16px, env(safe-area-inset-left, 0px))', maxWidth: '720px', margin: '0 auto' } }, h('h1', 'TransitionSuite'), ...kids)); };
+const page = (...kids) => {
+  document.body.replaceChildren(h('main', { style: { padding: '24px max(16px, env(safe-area-inset-left, 0px))', maxWidth: '720px', margin: '0 auto' } }, h('h1', 'TransitionSuite'), ...kids));
+  if (!(kids.length === 1 && kids[0].classList && kids[0].classList.contains('loading'))) endSplash();   // something to read or click: the splash goes
+};
 const say = (text) => page(h('div.loading', h('div.spinner'), text));
 
 async function client() {
@@ -49,9 +52,10 @@ function askSettings() {
 }
 
 async function start() {
+  keepSplash();
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.13.8.20261210175445')).json();
+    const schema = await (await fetch('data/schema.json?v=0.13.9.20261214144551')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {
@@ -94,8 +98,9 @@ async function render() {
     await s.need(mod.tables || []);
     const ctx = { store: s, go, arg: state.arg, rerender: render, changeRD: () => toast(`The reporting date is set by ${theTeam()} in the Hub.`), preview: false, connected: true };
     main.replaceChildren(mod.render(ctx));
+    endSplash();
     document.title = `${label} · TransitionSuite`;
-  } catch (e) { console.error(e); main.replaceChildren(h('div.banner.warn', 'Could not show this: ' + (e.message || e))); }
+  } catch (e) { endSplash(); console.error(e); main.replaceChildren(h('div.banner.warn', 'Could not show this: ' + (e.message || e))); }
 }
 
 start();

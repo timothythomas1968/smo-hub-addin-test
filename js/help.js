@@ -2,12 +2,13 @@
 // change") and it lists the places in the Hub that cover it: how-to steps, panel screens, sheets and sections of the guides,
 // each with a button to go there. The index is src/data/help.json, built by tools/make_help.py. Nothing leaves the
 // computer: the index comes with the add-in's own files and the search runs here.
-import { h, ed, toast } from './util.js?v=0.13.8.20261210175445';
+import { h, ed, toast } from './util.js?v=0.13.9.20261214144551';
+import { VERSION } from './app.js?v=0.13.9.20261214144551';
 
 let INDEX = null;
 async function index() {
   if (!INDEX) {
-    const res = await fetch('data/help.json?v=0.13.8.20261210175445');
+    const res = await fetch('data/help.json?v=0.13.9.20261214144551');
     if (!res.ok) throw new Error('the help index is missing from the add-in\'s files');
     INDEX = (await res.json()).items.map((x) => ({ ...x, hay: norm(`${x.title} ${x.kw || ''} ${x.text} ${x.sheet || ''} ${x.screenLabel || ''}`), t: norm(x.title) }));
   }
@@ -43,6 +44,21 @@ export function search(items, q) {
 }
 
 /** Open Help over the current screen. ctx: { go(screenKey), store, screen (the key shown now), inExcel }. */
+/** About TransitionSuite (Tim, 4 Dec 2026): who made it, the versions, and whose copy it is (the Hub's very hidden About sheet). */
+function about(ctx) {
+  const n = (ctx.store && ctx.store.names) || {};
+  const lic = String(n.TS_Licensee || '').trim();
+  const row = (k, v) => (v ? h('div', { style: { display: 'flex', gap: '8px' } }, h('span.muted', { style: { minWidth: '110px' } }, k), h('span', v)) : null);
+  return h('details', { style: { marginTop: '14px', borderTop: '1px solid var(--line)', paddingTop: '10px' } },
+    h('summary.small', { style: { cursor: 'pointer', color: 'var(--navy)', fontWeight: 600 } }, 'About TransitionSuite'),
+    h('div.small', { style: { display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px' } },
+      row('Made by', 'Whisper Consulting LLC'),
+      row('Panel', 'Version ' + VERSION),
+      row('Workbook', n.TS_Version ? `Version ${n.TS_Version}${n.TS_Build ? ' · build ' + n.TS_Build : ''}` : 'A Hub from before the build stamp'),
+      row(lic.startsWith('Demo') ? 'Copy' : 'Licensed to', lic && lic !== '-' ? lic : ''),
+      h('div.muted', { style: { marginTop: '6px' } }, ed('© 2026 Whisper Consulting LLC. All rights reserved. TransitionSuite is licensed, not sold: use it for the licensed programme as your licence agreement allows.'))));
+}
+
 export async function openHelp(ctx) {
   document.querySelector('.modal-back')?.remove();
   let items = [];
@@ -77,7 +93,7 @@ export async function openHelp(ctx) {
       h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' } },
         h('h2', { style: { margin: 0 } }, 'Help'), h('button.btn', { type: 'button', onclick: close }, 'Close')),
       h('p.small.muted', 'Search the Hub: how to do something, the panel screens, the sheets and the guides.'),
-      box, list));
+      box, list, about(ctx)));
   back.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   document.body.appendChild(back);
   show(); box.focus();

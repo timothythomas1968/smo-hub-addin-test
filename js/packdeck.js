@@ -3,9 +3,9 @@
 // Built from the same figures as the pack on screen (pack.js records them as it draws), in direction B: a navy band, big numbers,
 // white space. Every content slide leads with its message, a sentence worked out from the figures, like a consultant's action title;
 // the evidence (cards, tables, a chart) sits below it. Everything stays native and editable: text, shapes, tables, charts.
-import { Deck, W, H } from './pptx.js?v=0.13.8.20261210175445';
-import { team, ed, unit } from './util.js?v=0.13.8.20261210175445';
-import { mshort } from './screens/health.js?v=0.13.8.20261210175445';
+import { Deck, W, H } from './pptx.js?v=0.13.9.20261214144551';
+import { team, ed, unit } from './util.js?v=0.13.9.20261214144551';
+import { mshort } from './screens/health.js?v=0.13.9.20261214144551';
 
 const NAVY = '003A70', NAVY2 = '0B4A87', INK = '212529', MUTED = '5A6573', HEAD = '3A4250', ONNAVY = 'C4D3E6', EYEBROW = '8FB8E6';
 const LINE = 'D5DCE5', SOFT = 'ECEFF3', BAND = 'F7F9FC', SEL = 'E6EEF7', BLUE = '007BFF';
@@ -56,6 +56,7 @@ export async function packDeck(model) {
     s.text(2.4, 10.7, W - 5, 0.9, `Data as at ${model.asAt}`, { size: 13, color: ONNAVY });
     s.text(2.4, H - 3.4, 16, 1.6, [[[model.ours || '', { bold: true, color: 'FFFFFF', size: 15 }]], [[model.office || '', { color: ONNAVY, size: 12 }]]], {});
     if (model.logo) { s.rect(W - 8.4, H - 3.8, 6.2, 2.4, { fill: 'FFFFFF', line: null, round: true }); s.image(W - 8.0, H - 3.6, 5.4, 2, model.logo, logoSize); }
+    s.text(2.4, H - 1.2, W - 5, 0.6, 'Prepared with TransitionSuite', { size: 9, color: ONNAVY });   // the maker's mark, small (Tim, 4 Dec 2026)
   }
 
   // ---------- 2. Contents (filled in at the end, once the page numbers are known)
