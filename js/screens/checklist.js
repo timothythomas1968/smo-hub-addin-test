@@ -1,8 +1,8 @@
 // Shared screen for the Day 1 checklist and the first 100 days plan: a long task list with
 // filters, a status you can change in the row, an edit panel, add and delete.
-import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.14.2.20261214160409';
-import { openPlanImport } from '../planimport.js?v=0.14.2.20261214160409';
-import { buildForm } from '../form.js?v=0.14.2.20261214160409';
+import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.14.3.20261214162338';
+import { openPlanImport } from '../planimport.js?v=0.14.3.20261214162338';
+import { buildForm } from '../form.js?v=0.14.3.20261214162338';
 
 export function checklist(cfg) {
   // cfg: { t, title, lede, id, dueLabel, extraTile(store, recs), lateTest(r, RD), statusTags }
@@ -49,7 +49,8 @@ export function checklist(cfg) {
           const ch = { Status: v };
           if (v === 'Complete' && store.colDef(cfg.t, 'Completed on') && !r.get('Completed on')) ch['Completed on'] = todaySerial();
           await store.save(cfg.t, r.i, ch);
-          toast(`${r.get(cfg.id) || 'Task'}: ${v}${lead ? ` (sent to ${theTeam()})` : ''}`);
+          if (lead) toast(`Sent: ${r.get(cfg.id) || 'the task'} is now ${v}. ${theTeam()}'s Hub takes it in the next time the panel runs.`, false, { label: 'OK', fn: () => {} });
+          else toast(`${r.get(cfg.id) || 'Task'}: ${v}`);
           ctx.rerender();
         } catch (e) { toast('Could not save: ' + (e.message || e), true); }
       };

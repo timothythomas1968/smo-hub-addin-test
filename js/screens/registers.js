@@ -1,18 +1,18 @@
 // The other registers (0.10 item 2): one screen design, set up per table. A searchable list with status filters,
 // and the same edit panel as the TSA register, built from the workbook's column definitions (schema.json).
 // Each has a worksheet behind it, so the workbook still works without the add-in.
-import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.14.2.20261214160409';
-import { LEAD_EDITS } from '../leadedits.js?v=0.14.2.20261214160409';
-import { buildForm, personLabel } from '../form.js?v=0.14.2.20261214160409';
-import { LIVE } from '../live.js?v=0.14.2.20261214160409';
-import { openDecision, OPEN_CR } from '../datechange.js?v=0.14.2.20261214160409';
-import { openReview, isNew } from '../crreview.js?v=0.14.2.20261214160409';
-import { makeServicesForm } from '../crformfile.js?v=0.14.2.20261214160409';
-import { openCRImport } from '../crimport.js?v=0.14.2.20261214160409';
-import { openReportImport } from '../wrimport.js?v=0.14.2.20261214160409';
-import * as CN from '../connected.js?v=0.14.2.20261214160409';
-import { requestLines } from '../crform.js?v=0.14.2.20261214160409';
-import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.14.2.20261214160409';
+import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.14.3.20261214162338';
+import { LEAD_EDITS } from '../leadedits.js?v=0.14.3.20261214162338';
+import { buildForm, personLabel } from '../form.js?v=0.14.3.20261214162338';
+import { LIVE } from '../live.js?v=0.14.3.20261214162338';
+import { openDecision, OPEN_CR } from '../datechange.js?v=0.14.3.20261214162338';
+import { openReview, isNew } from '../crreview.js?v=0.14.3.20261214162338';
+import { makeServicesForm } from '../crformfile.js?v=0.14.3.20261214162338';
+import { openCRImport } from '../crimport.js?v=0.14.3.20261214162338';
+import { openReportImport } from '../wrimport.js?v=0.14.3.20261214162338';
+import * as CN from '../connected.js?v=0.14.3.20261214162338';
+import { requestLines } from '../crform.js?v=0.14.3.20261214162338';
+import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.14.3.20261214162338';
 
 /** cfg: t (table), title, lede, id (ID column), name (title column), cols [[header, label, kind]], status (column),
  *  search [headers], use (set-up answer that switches the module on), late(r, T) for the "Overdue" filter. */
@@ -131,7 +131,7 @@ function leadPanel(ctx, cfg, rec) {
     if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
     // A consent agreed or refused today: record the response date too, unless one was typed
     if (/^(Agreed|Refused)$/.test(String(ch.Status || '')) && ok.includes('Date response received') && !rec.get('Date response received') && !('Date response received' in ch)) ch['Date response received'] = asOf(store.names);
-    try { await store.save(cfg.t, rec.i, ch); toast(`${rec.get(cfg.id)}: sent to ${theTeam()}`); ctx.rerender(); }
+    try { if (!(await store.save(cfg.t, rec.i, ch))) { toast('Nothing changed'); return; } toast(`Sent: ${rec.get(cfg.id)}${ch.Status ? ' is now ' + ch.Status : ' updated'}. ${theTeam()}'s Hub takes it in the next time the panel runs.`, false, { label: 'OK', fn: () => {} }); ctx.rerender(); }
     catch (e) { toast('Could not send: ' + (e.message || e), true); }
   };
   return h('aside.panel', { 'aria-label': 'Details' },

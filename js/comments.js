@@ -3,8 +3,8 @@
 // reporting date and section. In Excel it is a box under the section; in Teams and on the leads' web page (ctx.connected) it
 // is read-only text, as last published. With the Connected level set up, the screen also has a Publish button, and when
 // automatic publishing is on, a typed comment publishes by itself a short while after the typing stops.
-import { h, toast, ed, team } from './util.js?v=0.14.2.20261214160409';
-import * as C from './connected.js?v=0.14.2.20261214160409';
+import { h, toast, ed, team } from './util.js?v=0.14.3.20261214162338';
+import * as C from './connected.js?v=0.14.3.20261214162338';
 
 export const PUBLISH_DELAY = 20000;   // ms after the last keystroke
 let pubTimer = null;

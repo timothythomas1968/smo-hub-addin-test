@@ -1,9 +1,9 @@
 // Exit plan: the Plan & Gantt register drawn as a Gantt chart, grouped by service, with an edit panel.
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.14.2.20261214160409';
-import { buildForm } from '../form.js?v=0.14.2.20261214160409';
-import { openPlanChange } from '../daterules.js?v=0.14.2.20261214160409';
-import { openPlanImport } from '../planimport.js?v=0.14.2.20261214160409';
-import { PLAN_CHOICES, planChanges, reportedStatus } from '../leadedits.js?v=0.14.2.20261214160409';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.14.3.20261214162338';
+import { buildForm } from '../form.js?v=0.14.3.20261214162338';
+import { openPlanChange } from '../daterules.js?v=0.14.3.20261214162338';
+import { openPlanImport } from '../planimport.js?v=0.14.3.20261214162338';
+import { PLAN_CHOICES, planChanges, reportedStatus } from '../leadedits.js?v=0.14.3.20261214162338';
 
 const T = 'tblPlan';
 const ui = { ws: '', q: '', open: null, sel: null, lateOnly: false, critOnly: false, horizon: 12, exited: false };
@@ -191,8 +191,12 @@ function leadPanel(ctx, r) {
   const ro = buildForm(store, T, r, [{ h: 'Activity', full: true, area: true, rows: 2 }, 'Type', 'Owner', 'Party', 'Planned start', 'Planned finish', '% complete', 'Actual start', 'Actual finish', 'Status',
     'Baseline start', 'Baseline finish', 'Slippage (days)', 'Critical path', 'Predecessor 1', 'Predecessor 2', 'Comments'].map((f) => ({ ...(typeof f === 'string' ? { h: f } : f), readonly: true })));
   const cur = reportedStatus(r) || (r.get('Status') === 'Complete' ? 'Complete' : Number(r.get('% complete')) > 0 ? 'In progress' : 'Not started');
-  const pick = h('select', { id: 'lead-status', 'aria-label': 'Status' }, PLAN_CHOICES.map((o) => h('option', { value: o }, o)));
-  pick.value = PLAN_CHOICES.includes(cur) ? cur : 'Not started';
+  // A Hub from before add-in 0.14.0 has no Lead updates columns (Reported status, by, on): Delayed cannot be kept there,
+  // so it is not offered, and only the columns the Hub has are sent (Tim's test, 14 Dec 2026).
+  const has = (c) => !!(store.t[T] && store.t[T].idx[c] != null);
+  const choices = PLAN_CHOICES.filter((o) => o !== 'Delayed' || has('Reported status'));
+  const pick = h('select', { id: 'lead-status', 'aria-label': 'Status' }, choices.map((o) => h('option', { value: o }, o)));
+  pick.value = choices.includes(cur) ? cur : 'Not started';
   const pctBox = h('input', { id: 'lead-pct', type: 'number', min: 0, max: 99, step: 5, placeholder: '%', style: { width: '80px' }, value: Number(r.get('% complete')) > 0 && Number(r.get('% complete')) < 1 ? Math.round(Number(r.get('% complete')) * 100) : '' });
   const pctWrap = h('label.small', { style: { display: 'flex', gap: '6px', alignItems: 'center' } }, '% complete (optional)', pctBox);
   const showPct = () => { pctWrap.style.display = ['In progress', 'Delayed'].includes(pick.value) ? 'flex' : 'none'; };
@@ -201,8 +205,10 @@ function leadPanel(ctx, r) {
     const p = pctBox.value === '' || !['In progress', 'Delayed'].includes(pick.value) ? null : Number(pctBox.value) / 100;
     if (p != null && !(p >= 0 && p < 1)) { toast('Type a % from 0 to 99, or set the status to Complete', true); return; }
     try {
-      await store.save(T, r.i, planChanges(r, pick.value, p, asOf(store.names), store.src.who || ''));
-      toast(`${r.get('Activity ID')}: ${pick.value} (sent to ${theTeam()})`);
+      const ch = planChanges(r, pick.value, p, asOf(store.names), store.src.who || '');
+      Object.keys(ch).forEach((k) => { if (!has(k)) delete ch[k]; });
+      if (!(await store.save(T, r.i, ch))) { toast(`Nothing to send: ${r.get('Activity ID')} is already ${pick.value}.`); return; }
+      toast(`Sent: ${r.get('Activity ID')} is now ${pick.value}. ${theTeam()}'s Hub takes it in the next time the panel runs.`, false, { label: 'OK', fn: () => {} });
       ui.sel = null; ctx.rerender();
     } catch (e) { toast('Could not send: ' + (e.message || e), true); }
   };
@@ -214,7 +220,8 @@ function leadPanel(ctx, r) {
       h('section.card', { style: { margin: '0 0 12px', padding: '12px' } },
         h('label.field-label', { for: 'lead-status' }, 'Set the status'),
         h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' } }, pick, pctWrap),
-        last),
+        last,
+        has('Reported status') ? null : h('p.small.muted', { style: { margin: '6px 0 0' } }, `Delayed is not available yet: ${theTeam()}'s Hub needs updating to the latest version.`)),
       ro.el),
     h('div.panel-foot',
       h('button.btn.btn-primary', { type: 'button', onclick: send }, 'Send the status'),

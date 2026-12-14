@@ -5,18 +5,18 @@
 // status updates (plan items, consents: leadedits.js) back as items on the submissions list; nothing is written to the Hub
 // from here, and nothing is kept on the web host. The plans, the TSA register, RAID and third parties open on the lead's
 // own workstream, with "All workstreams" beside it (Tim, 14 Dec 2026).
-import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.14.2.20261214160409';
-import { GraphSource, Store } from './data.js?v=0.14.2.20261214160409';
-import myreport from './screens/myreport.js?v=0.14.2.20261214160409';
-import request from './screens/request.js?v=0.14.2.20261214160409';
-import execSummary from './screens/exec.js?v=0.14.2.20261214160409';
-import finance from './screens/finance.js?v=0.14.2.20261214160409';
-import plan from './screens/plan.js?v=0.14.2.20261214160409';
-import register from './screens/register.js?v=0.14.2.20261214160409';
-import raid from './screens/raid.js?v=0.14.2.20261214160409';
-import { day1, f100 } from './screens/checklist.js?v=0.14.2.20261214160409';
-import { thirdparties } from './screens/registers.js?v=0.14.2.20261214160409';
-import { PUBLISHED } from './connected.js?v=0.14.2.20261214160409';
+import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.14.3.20261214162338';
+import { GraphSource, Store } from './data.js?v=0.14.3.20261214162338';
+import myreport from './screens/myreport.js?v=0.14.3.20261214162338';
+import request from './screens/request.js?v=0.14.3.20261214162338';
+import execSummary from './screens/exec.js?v=0.14.3.20261214162338';
+import finance from './screens/finance.js?v=0.14.3.20261214162338';
+import plan from './screens/plan.js?v=0.14.3.20261214162338';
+import register from './screens/register.js?v=0.14.3.20261214162338';
+import raid from './screens/raid.js?v=0.14.3.20261214162338';
+import { day1, f100 } from './screens/checklist.js?v=0.14.3.20261214162338';
+import { thirdparties } from './screens/registers.js?v=0.14.3.20261214162338';
+import { PUBLISHED } from './connected.js?v=0.14.3.20261214162338';
 
 const VIEWS = { report: ['My workstream report', myreport], request: ['Request a change', request],
   plan: ['Exit plan', plan], day1: ['Day 1 plan', day1], f100: ['First 100 days', f100],
@@ -65,7 +65,7 @@ async function start() {
   keepSplash();
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.14.2.20261214160409')).json();
+    const schema = await (await fetch('data/schema.json?v=0.14.3.20261214162338')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {
@@ -107,7 +107,8 @@ async function render() {
   if (VIEWS[state.view][1].use && state.store.names[VIEWS[state.view][1].use] === 'N') state.view = 'report';   // a part switched off in set-up
   const s = state.store, n = s.names, [label, mod] = VIEWS[state.view];
   const main = h('main.main', { id: 'main' }, h('div.loading', h('div.spinner'), 'Reading…'));
-  document.body.replaceChildren(h('div.app.app-connected',
+  const keep = [...document.querySelectorAll('body > .toast')];   // a confirmation shown just before this redraw stays (Tim's test, 14 Dec 2026)
+  document.body.replaceChildren(...keep, h('div.app.app-connected',
     h('header.top', h('div.brand', h('div.brand-text', h('span.brand-name', h('b', 'Transition'), h('span.brand-suite', 'Suite')), h('span.brand-sub', `${n.ProgName || ed('Separation programme')}`))),
       h('div.top-right', h('span.top-label', 'Published'), h('span.top-date', s.src.snap.published ? fmtDate(localSerial(new Date(s.src.snap.published))) : 'not dated'),
         s.src.who ? h('span.top-label', s.src.who) : null)),
