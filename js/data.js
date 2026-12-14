@@ -5,8 +5,8 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle } from './util.js?v=0.15.2.20261214221726';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.15.2.20261214221726';
+import { ed, isUS, setTeam, setCycle } from './util.js?v=0.15.3.20261214224750';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.15.3.20261214224750';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -327,10 +327,24 @@ export class GraphSource extends PreviewSource {
     items.map((f) => pendingEntry(f, this.who, this.snap.published)).filter(Boolean)
       .sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach((p) => byKey.set(p.table + '|' + p.id, p));   // the latest per item
     this.pending = [...byKey.values()];
+    const show0 = this.pending.filter((p) => p.state !== 'declined' && this.snap.tables[p.table]);
+    if (show0.length) await this.readTables([...new Set(show0.map((p) => p.table))]);   // expands the snapshot's tables, so rows can be found
+    // one taken in that the published Hub already shows is done, whatever the dates say (Tim, 14 Dec 2026: updates taken in
+    // with a day-only stamp stayed in the amber box all day)
+    this.pending = this.pending.filter((p) => !(p.state === 'taken' && this.published(p)));
     const show = this.pending.filter((p) => p.state !== 'declined' && this.snap.tables[p.table]);
-    if (show.length) await this.readTables([...new Set(show.map((p) => p.table))]);   // expands the snapshot's tables, so rows can be found
     show.forEach((p) => this.overlay(p));
     return this.pending;
+  }
+  /** Whether the published snapshot already shows every change in an update. */
+  published(p) {
+    const t = this.snap.tables[p.table], E = LEAD_EDITS[p.table];
+    if (!t || !E) return false;
+    const ci = t.headers.indexOf(E.id), r = (t.full || []).find((x) => String(x.v[ci]) === p.id);
+    if (ci < 0 || !r) return false;
+    const same = (a, b) => (typeof b === 'number' || typeof a === 'number') ? Math.abs(Number(a) - Number(b)) < 1e-9 : String(a ?? '') === String(b ?? '');
+    const ch = Object.entries(p.changes).filter(([k]) => t.headers.indexOf(k) >= 0);
+    return ch.length > 0 && ch.every(([k, v]) => same(r.v[t.headers.indexOf(k)], v));
   }
   overlay(p) {
     const t = this.snap.tables[p.table], E = LEAD_EDITS[p.table];

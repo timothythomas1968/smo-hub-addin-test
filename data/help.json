@@ -236,12 +236,12 @@
 },
 {
 "title": "Publish to Teams automatically",
-"text": "Connected level, Publish automatically: the panel publishes when you set a new reporting date, after you bring in reports and requests, and when you open the Hub if the last publish is over a day old. Publish now publishes at once. Typed comments on the executive summary and Finance publish about 20 seconds after you stop typing.",
+"text": "Connected level, Publish automatically: when you open the Hub and every 5 minutes while the panel is open, the panel publishes if anything has changed since the last publish (nothing is sent otherwise). It also publishes when you set a new reporting date and after you bring in reports and requests. Nothing publishes while the Hub is closed or open without the panel; in Excel on the web it waits until you have published once with Publish now. Publish now publishes at once. Typed comments on the executive summary and Finance publish about 20 seconds after you stop typing.",
 "kind": "How to",
 "screen": "connect",
 "screenLabel": "Connected level",
 "sheet": null,
-"kw": "publish automatic teams sharepoint snapshot"
+"kw": "publish automatic schedule every 5 minutes teams sharepoint snapshot"
 },
 {
 "title": "Set how often the workstreams report",

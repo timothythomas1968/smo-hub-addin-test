@@ -5,11 +5,11 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.15.2.20261214221726';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.15.2.20261214221726';
-import { isoToSerial, ed } from './util.js?v=0.15.2.20261214221726';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.15.2.20261214221726';
-import { open as openXlsx } from './xlsxread.js?v=0.15.2.20261214221726';
+import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.15.3.20261214224750';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.15.3.20261214224750';
+import { isoToSerial, ed } from './util.js?v=0.15.3.20261214224750';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.15.3.20261214224750';
+import { open as openXlsx } from './xlsxread.js?v=0.15.3.20261214224750';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -141,10 +141,24 @@ export async function buildSnapshot(store) {
   return { file: store.file || '', published: new Date().toISOString(), names: store.names, tables, cells };
 }
 
-export async function publish(store) {
+/** A fingerprint of what a snapshot holds, to tell whether the Hub changed since the last publish. Leaves out the time of
+ *  publishing, the change log and the panel's own publishing notes (writing them must not count as a change). */
+export function snapHash(snap) {
+  const skip = /^(connected-|model-check)/;
+  const tables = Object.assign({}, snap.tables);
+  delete tables.tblChangeLog;
+  if (tables.tblSettings) { const t = tables.tblSettings, k = t.headers.indexOf('Setting'); tables.tblSettings = Object.assign({}, t, { rows: t.rows.filter((r) => !skip.test(String(r.v[k] ?? ''))) }); }
+  const names = Object.assign({}, snap.names); delete names.L_People;   // the People names again (tblPeople holds them)
+  const text = JSON.stringify([names, tables, snap.cells]);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16) + ':' + text.length;
+}
+
+export async function publish(store, ready) {
   const cfg = connectConfig(store);
   const g = await graphClient(cfg);
-  const snap = await buildSnapshot(store);
+  const snap = ready || await buildSnapshot(store);
   let r;
   try { r = await g.publishSnapshot(snap, PUBLISHED); }
   catch (e) {
@@ -153,19 +167,20 @@ export async function publish(store) {
     if (e.status === 403) throw Object.assign(new Error(`${who ? who + ' is' : 'The account signed in is'} not allowed to add to the "${PUBLISHED}" list (403). Publish as an owner of the programme site (choose Sign in as someone else); leads can only read that list.`), { status: 403, account: who });
     throw e;
   }
-  await store.src.setSetting('connected-last', { at: r.stamp || snap.published, parts: r.parts, chars: r.chars, by: g.account || '' });
+  await store.src.setSetting('connected-last', { at: r.stamp || snap.published, parts: r.parts, chars: r.chars, by: g.account || '', hash: snapHash(snap) });
   if (publishDue(store)) await store.src.setSetting('connected-due', null);
   return r;
 }
 
 // ---- Automatic publishing (Tim, 4 Dec 2026). Nothing of ours runs in the cloud, so the panel publishes by itself while it is
-// open: when the reporting date changes, after reports or requests are taken in, and on opening the Hub when the last
-// publish is more than a day old. It never opens a sign-in window: when it can't sign in silently, it leaves a
+// open: when the reporting date changes, after reports or requests are taken in, and on opening the Hub and every 5 minutes
+// whenever the Hub has changed since the last publish (autoCheck). It never opens a sign-in window: when it can't sign in silently, it leaves a
 // "publish due" note that Home and the Connected level screen show, and Publish now does the rest.
 /** Hover help for automatic publishing (Tim, 9 Dec 2026), on the Connected level screen and beside Publish to Teams. */
 export const AUTO_HELP = 'Automatic publishing: while the panel is open, it publishes the Hub for Teams and the leads\' web page by itself, with no button to press. '
-  + 'It publishes when you set a new reporting date; after you bring in reports and change requests; when you open the Hub, if the last publish is more than a day old; '
-  + 'and about 20 seconds after you stop typing a comment on the executive summary or Finance. It only works while the panel is open, and never opens a sign-in window: '
+  + 'It publishes when you open the Hub and every 5 minutes while the panel is open, whenever something has changed since the last publish (nothing is sent when nothing has changed); '
+  + 'when you set a new reporting date; after you bring in reports and change requests; and about 20 seconds after you stop typing a comment on the executive summary or Finance. '
+  + 'It only works while the Hub is open with the panel, and never opens a sign-in window: '
   + 'if you need to sign in, it waits and shows "A publish is due" here and on Home. Turn it off to publish only with Publish now.';
 export const isSetUp = (cfg) => !!(cfg && cfg.tenant && cfg.client && cfg.site);
 export const autoOn = (cfg) => isSetUp(cfg) && cfg.auto !== false;
@@ -176,7 +191,7 @@ export function publishAge(store) { const l = lastPublished(store); return l ? M
 
 let autoBusy = null, autoAgain = null;
 /** Publish without asking, if the Connected level is set up and sign-in needs no window. Returns {published} or {skipped}. */
-export async function autoPublish(store, reason) {
+export async function autoPublish(store, reason, ready) {
   const cfg = connectConfig(store);
   if (!autoOn(cfg)) return { skipped: 'not set up' };
   if (autoBusy) { autoAgain = reason; return autoBusy; }   // one at a time; one more afterwards if something changed meanwhile
@@ -187,7 +202,7 @@ export async function autoPublish(store, reason) {
         await store.src.setSetting('connected-due', { at: new Date().toISOString(), reason });
         return { skipped: 'sign-in' };
       }
-      const r = await publish(store);
+      const r = await publish(store, ready);
       if (publishDue(store)) await store.src.setSetting('connected-due', null);
       return { published: r, reason };
     } catch (e) {
@@ -200,12 +215,29 @@ export async function autoPublish(store, reason) {
     if (autoAgain) { const again = autoAgain; autoAgain = null; autoPublish(store, again); }
   }
 }
-/** On opening the Hub: publish if the last publish is more than a day old (or there never was one). */
-export async function autoPublishOnOpen(store) {
-  const age = publishAge(store);
-  if (age !== null && age < 1) return { skipped: 'fresh' };
-  return autoPublish(store, 'opened the Hub');
+/** Publish if the Hub has changed since the last publish (Tim, 14 Dec 2026): on opening the Hub, and every 5 minutes while
+ *  the panel is open. It reads every table, compares the fingerprint with the last publish's, and sends nothing when they
+ *  match. Never opens a sign-in window: where it can't sign in by itself (Excel on the web until someone publishes once in
+ *  the session) it leaves one "publish due" note and tries again at the next check. */
+export const CHECK_MINUTES = 5;
+export async function autoCheck(store, reason) {
+  const cfg = connectConfig(store);
+  if (!autoOn(cfg)) return { skipped: 'not set up' };
+  if (autoBusy) return { skipped: 'busy' };
+  try {
+    const g = await graphClient(cfg);
+    if (g.trySilent && !(await g.trySilent())) {
+      if (!publishDue(store)) await store.src.setSetting('connected-due', { at: new Date().toISOString(), reason });
+      return { skipped: 'sign-in' };
+    }
+  } catch (e) { return { skipped: 'error', error: e }; }
+  const snap = await buildSnapshot(store);
+  const last = lastPublished(store);
+  if (last && last.hash && last.hash === snapHash(snap)) return { skipped: 'unchanged' };
+  return autoPublish(store, reason, snap);
 }
+/** On opening the Hub: publish if anything changed since the last publish (or there never was one). */
+export async function autoPublishOnOpen(store) { return autoCheck(store, 'opened the Hub'); }
 /** Submissions waiting to be taken in, as last counted (null until counted). Counted on opening the Hub and by Check for submissions. */
 export let waiting = null, waitingCr = null;
 export async function countWaiting(store) {
@@ -308,7 +340,7 @@ export async function takeIn(store, sub) {
     line = 'status update: ' + await takeInStatus(store, sub);
   } else throw new Error('a kind of submission this version does not know');
   const g = await graphClient(connectConfig(store));
-  await g.listUpdate(SUBMISSIONS, sub.id, { Status: 'Taken in ' + new Date().toISOString().slice(0, 10) });
+  await g.listUpdate(SUBMISSIONS, sub.id, { Status: 'Taken in ' + new Date().toISOString().slice(0, 16) + 'Z' });   // to the minute (see applyStatusUpdates)
   if (waiting) waiting--;
   if (sub.kind === 'cr' && waitingCr) waitingCr--;
   return { line, added };

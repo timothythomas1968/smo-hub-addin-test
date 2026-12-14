@@ -1,33 +1,33 @@
 // TransitionSuite add-in shell (repository and code names keep the old smo-hub names): header, navigation, routing.
-import { h, toast, fmtDate, setEdition, ed, realToday, installSelectFix, keepSplash, endSplash } from './util.js?v=0.15.2.20261214221726';
-import { ExcelSource, PreviewSource, Store } from './data.js?v=0.15.2.20261214221726';
-import { openRDDialog } from './rd.js?v=0.15.2.20261214221726';
-import home from './screens/home.js?v=0.15.2.20261214221726';
-import register from './screens/register.js?v=0.15.2.20261214221726';
-import raid from './screens/raid.js?v=0.15.2.20261214221726';
-import dates from './screens/dates.js?v=0.15.2.20261214221726';
-import interview from './screens/interview.js?v=0.15.2.20261214221726';
-import report from './screens/report.js?v=0.15.2.20261214221726';
-import invoice from './screens/invoice.js?v=0.15.2.20261214221726';
-import pack from './screens/pack.js?v=0.15.2.20261214221726';
-import plan from './screens/plan.js?v=0.15.2.20261214221726';
-import setup from './screens/setup.js?v=0.15.2.20261214221726';
-import contents from './screens/contents.js?v=0.15.2.20261214221726';
-import { tidyTabs } from './tabs.js?v=0.15.2.20261214221726';
-import { openHelp } from './help.js?v=0.15.2.20261214221726';
-import { inWindow, canOpenWindow, openFullWindow, windowOpen, notifyWindow, closeFullWindow, RelaySource } from './window.js?v=0.15.2.20261214221726';
-import { day1, f100 } from './screens/checklist.js?v=0.15.2.20261214221726';
-import consolidated from './screens/consolidated.js?v=0.15.2.20261214221726';
-import finance from './screens/finance.js?v=0.15.2.20261214221726';
-import execSummary from './screens/exec.js?v=0.15.2.20261214221726';
-import people from './screens/people.js?v=0.15.2.20261214221726';
-import request from './screens/request.js?v=0.15.2.20261214221726';
-import changelog from './screens/changelog.js?v=0.15.2.20261214221726';
-import connect from './screens/connect.js?v=0.15.2.20261214221726';
-import dq from './screens/dq.js?v=0.15.2.20261214221726';
-import { changes, invoices, obligations, thirdparties, datareq, workorders, passthrough, baselines } from './screens/registers.js?v=0.15.2.20261214221726';
+import { h, toast, fmtDate, setEdition, ed, realToday, installSelectFix, keepSplash, endSplash } from './util.js?v=0.15.3.20261214224750';
+import { ExcelSource, PreviewSource, Store } from './data.js?v=0.15.3.20261214224750';
+import { openRDDialog } from './rd.js?v=0.15.3.20261214224750';
+import home from './screens/home.js?v=0.15.3.20261214224750';
+import register from './screens/register.js?v=0.15.3.20261214224750';
+import raid from './screens/raid.js?v=0.15.3.20261214224750';
+import dates from './screens/dates.js?v=0.15.3.20261214224750';
+import interview from './screens/interview.js?v=0.15.3.20261214224750';
+import report from './screens/report.js?v=0.15.3.20261214224750';
+import invoice from './screens/invoice.js?v=0.15.3.20261214224750';
+import pack from './screens/pack.js?v=0.15.3.20261214224750';
+import plan from './screens/plan.js?v=0.15.3.20261214224750';
+import setup from './screens/setup.js?v=0.15.3.20261214224750';
+import contents from './screens/contents.js?v=0.15.3.20261214224750';
+import { tidyTabs } from './tabs.js?v=0.15.3.20261214224750';
+import { openHelp } from './help.js?v=0.15.3.20261214224750';
+import { inWindow, canOpenWindow, openFullWindow, windowOpen, notifyWindow, closeFullWindow, RelaySource } from './window.js?v=0.15.3.20261214224750';
+import { day1, f100 } from './screens/checklist.js?v=0.15.3.20261214224750';
+import consolidated from './screens/consolidated.js?v=0.15.3.20261214224750';
+import finance from './screens/finance.js?v=0.15.3.20261214224750';
+import execSummary from './screens/exec.js?v=0.15.3.20261214224750';
+import people from './screens/people.js?v=0.15.3.20261214224750';
+import request from './screens/request.js?v=0.15.3.20261214224750';
+import changelog from './screens/changelog.js?v=0.15.3.20261214224750';
+import connect from './screens/connect.js?v=0.15.3.20261214224750';
+import dq from './screens/dq.js?v=0.15.3.20261214224750';
+import { changes, invoices, obligations, thirdparties, datareq, workorders, passthrough, baselines } from './screens/registers.js?v=0.15.3.20261214224750';
 
-export const VERSION = '0.15.2';
+export const VERSION = '0.15.3';
 
 // The menu (0.10 item 2): the monthly routine, then the registers grouped together, then the plans.
 const NAV = [
@@ -266,7 +266,7 @@ async function start(inExcel) {
   keepSplash();
   document.body.replaceChildren(loading('Opening TransitionSuite…'));
   try {
-    const schema = await (await fetch('data/schema.json?v=0.15.2.20261214221726')).json();
+    const schema = await (await fetch('data/schema.json?v=0.15.3.20261214224750')).json();
     let src;
     if (inWindow) { src = new RelaySource(); await src.connect(); }
     else if (inExcel) src = new ExcelSource();
@@ -295,13 +295,25 @@ async function start(inExcel) {
       watchWorkbook(); tidyTabs(store).catch((e) => console.warn('tidy tabs', e));
       if (!inWindow) setTimeout(() => import('./modelcheck.js').then((M) => M.weeklyCheck(store)).catch((e) => console.warn('model check', e)), 8000);   // once a week, quietly
       if (!inWindow) {
-        // Connected level: publish if the last publish is more than a day old, and count what leads have sent (Tim, 4 Dec 2026)
+        // Connected level: publish if the Hub changed since the last publish, and count what leads have sent (Tim, 4 and 14 Dec 2026)
         import('./connected.js').then(async (C) => {
           if (!C.autoOn(C.connectConfig(store))) return;
           const r = await C.autoPublishOnOpen(store);
           if (r.published || r.skipped === 'sign-in') toast(C.autoLine(r), r.skipped === 'sign-in');
           await C.countWaiting(store);
           if (state.screen === 'home') render();
+          // every 5 minutes while the panel is open: publish if anything changed (Tim, 14 Dec 2026). Waits for a pause:
+          // not while a form is being typed in or a dialog is open, nor within 30 seconds of a key press.
+          let lastKey = 0; document.addEventListener('input', () => { lastKey = Date.now(); }, true);
+          setInterval(async () => {
+            if (Date.now() - lastKey < 30000 || document.querySelector('.field.dirty, .modal-back') || state.mainTyped) return;
+            if (!C.autoOn(C.connectConfig(store))) return;
+            try {
+              await store.refresh();   // what was typed straight into the sheets
+              const res = await C.autoCheck(store, 'the Hub changed');
+              if (res.published) { console.info('published: the Hub changed'); if (state.screen === 'connect') render(); }
+            } catch (e) { console.warn('scheduled publish', e); }
+          }, C.CHECK_MINUTES * 60000);
         }).catch((e) => console.warn('automatic publish', e));
       }
     }

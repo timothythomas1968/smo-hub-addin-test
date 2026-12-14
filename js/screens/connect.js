@@ -1,8 +1,8 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.15.2.20261214221726';
-import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.15.2.20261214221726';
-import { openReportImport } from '../wrimport.js?v=0.15.2.20261214221726';
+import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.15.3.20261214224750';
+import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.15.3.20261214224750';
+import { openReportImport } from '../wrimport.js?v=0.15.3.20261214224750';
 
 const ui = { subs: null, loading: false, error: '', busy: false, checked: 0 };
 // a time where the reader is, not in UTC
@@ -160,7 +160,7 @@ export default {
               wsLink(ctx));
           })() : h('p.small.muted', 'Fill in and save the programme site first: the address is made from it.')),
         h('section.card', { id: 'tile-publish', style: { minWidth: 0 } }, h('h2.cap', '3. Publish the Hub'),
-          h('p.small.muted', 'Leads see the Hub as it was when you last published. With automatic publishing on, the panel publishes by itself when you set a new reporting date, after you take in reports and requests, when you open the Hub if the last publish is more than a day old, and shortly after you type a comment on the executive summary or Finance. Publish now publishes straight away.'),
+          h('p.small.muted', 'Leads see the Hub as it was when you last published. With automatic publishing on, the panel publishes by itself when you open the Hub and every 5 minutes while it is open, whenever something has changed since the last publish; also when you set a new reporting date, after you take in reports and requests, and shortly after you type a comment on the executive summary or Finance. Publish now publishes straight away.'),
           // hover help on the switch (Tim, 9 Dec 2026): what it does, and when
           h('label.small', { title: AUTO_HELP, style: { display: 'flex', gap: '8px', alignItems: 'center', margin: '6px 0' } },
             h('input.cb-plain', { type: 'checkbox', checked: cfg.auto !== false || null, onchange: async (e) => { await saveConnectConfig(store, Object.assign({}, cfg, { auto: e.target.checked })); toast(e.target.checked ? 'Automatic publishing on' : 'Automatic publishing off: use Publish now'); ctx.rerender(); } }),

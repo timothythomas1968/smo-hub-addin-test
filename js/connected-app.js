@@ -6,20 +6,20 @@
 // status updates (plan items, consents: leadedits.js) back as items on the submissions list; nothing is written to the Hub
 // from here, and nothing is kept on the web host. The plans, the TSA register, RAID and third parties open on the lead's
 // own workstream, with "All workstreams" beside it (Tim, 14 Dec 2026).
-import { h, toast, fmtDate, setEdition, ed, team, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.15.2.20261214221726';
-import { GraphSource, Store } from './data.js?v=0.15.2.20261214221726';
-import myreport from './screens/myreport.js?v=0.15.2.20261214221726';
-import request from './screens/request.js?v=0.15.2.20261214221726';
-import execSummary from './screens/exec.js?v=0.15.2.20261214221726';
-import finance from './screens/finance.js?v=0.15.2.20261214221726';
-import plan from './screens/plan.js?v=0.15.2.20261214221726';
-import register from './screens/register.js?v=0.15.2.20261214221726';
-import raid from './screens/raid.js?v=0.15.2.20261214221726';
-import { day1, f100 } from './screens/checklist.js?v=0.15.2.20261214221726';
-import { thirdparties } from './screens/registers.js?v=0.15.2.20261214221726';
-import { mhome, mine, agenda, raise, decisions, people } from './screens/mobile.js?v=0.15.2.20261214221726';
-import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.15.2.20261214221726';
-import { pendingText } from './leadedits.js?v=0.15.2.20261214221726';
+import { h, toast, fmtDate, setEdition, ed, team, theTeam, localSerial, isoToSerial, keepSplash, endSplash } from './util.js?v=0.15.3.20261214224750';
+import { GraphSource, Store } from './data.js?v=0.15.3.20261214224750';
+import myreport from './screens/myreport.js?v=0.15.3.20261214224750';
+import request from './screens/request.js?v=0.15.3.20261214224750';
+import execSummary from './screens/exec.js?v=0.15.3.20261214224750';
+import finance from './screens/finance.js?v=0.15.3.20261214224750';
+import plan from './screens/plan.js?v=0.15.3.20261214224750';
+import register from './screens/register.js?v=0.15.3.20261214224750';
+import raid from './screens/raid.js?v=0.15.3.20261214224750';
+import { day1, f100 } from './screens/checklist.js?v=0.15.3.20261214224750';
+import { thirdparties } from './screens/registers.js?v=0.15.3.20261214224750';
+import { mhome, mine, agenda, raise, decisions, people } from './screens/mobile.js?v=0.15.3.20261214224750';
+import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.15.3.20261214224750';
+import { pendingText } from './leadedits.js?v=0.15.3.20261214224750';
 
 // The views, in the order of the row of buttons. On a phone-width screen the row becomes a bar at the foot of the screen with
 // Home, My items, Report and TSAs (the TSA register), and More for the rest (Tim, 14 Dec 2026: personal devices). Which layout shows
@@ -84,7 +84,7 @@ async function start() {
   keepSplash();
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.15.2.20261214221726')).json();
+    const schema = await (await fetch('data/schema.json?v=0.15.3.20261214224750')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {
@@ -145,7 +145,8 @@ function pendingBanner(s, mod) {
   const tabs = new Set(mod.tables || []);
   const list = (s.src.pending || []).filter((p) => tabs.has(p.table));
   if (!list.length) return null;
-  const day = (v) => fmtDate(typeof v === 'number' ? v : localSerial(new Date(v)));
+  // a day-only stamp is that day (not midnight UTC, which is the day before in the Americas)
+  const day = (v) => fmtDate(typeof v === 'number' ? v : /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? isoToSerial(String(v)) : localSerial(new Date(v)));
   const bad = list.filter((p) => p.state === 'declined'), ok = list.filter((p) => p.state !== 'declined');
   return h('div', { id: 'pending-updates' },
     ok.length ? h('div.banner.warn', { style: { margin: '0 0 12px' } }, h('b', `Your updates not yet in the published Hub (${ok.length}). `),
