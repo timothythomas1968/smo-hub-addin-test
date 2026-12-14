@@ -1,9 +1,9 @@
 // Shared screen for the Day 1 checklist and the first 100 days plan: a long task list with
 // filters, a status you can change in the row, an edit panel, add and delete.
-import { pendingNote } from '../leadedits.js?v=0.15.1.20261214211545';
-import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.15.1.20261214211545';
-import { openPlanImport } from '../planimport.js?v=0.15.1.20261214211545';
-import { buildForm } from '../form.js?v=0.15.1.20261214211545';
+import { pendingNote } from '../leadedits.js?v=0.15.2.20261214221726';
+import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.15.2.20261214221726';
+import { openPlanImport } from '../planimport.js?v=0.15.2.20261214221726';
+import { buildForm } from '../form.js?v=0.15.2.20261214221726';
 
 export function checklist(cfg) {
   // cfg: { t, title, lede, id, dueLabel, extraTile(store, recs), lateTest(r, RD), statusTags }

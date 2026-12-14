@@ -1,5 +1,5 @@
 // Placeholder for screens that are mocked up but not yet built in the working prototype.
-import { h, toast } from '../util.js?v=0.15.1.20261214211545';
+import { h, toast } from '../util.js?v=0.15.2.20261214221726';
 
 export function soon(title, what, table) {
   return {

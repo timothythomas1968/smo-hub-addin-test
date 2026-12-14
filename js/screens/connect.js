@@ -1,8 +1,8 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.15.1.20261214211545';
-import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.15.1.20261214211545';
-import { openReportImport } from '../wrimport.js?v=0.15.1.20261214211545';
+import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.15.2.20261214221726';
+import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.15.2.20261214221726';
+import { openReportImport } from '../wrimport.js?v=0.15.2.20261214221726';
 
 const ui = { subs: null, loading: false, error: '', busy: false, checked: 0 };
 // a time where the reader is, not in UTC
@@ -123,10 +123,12 @@ export default {
       if (ui.loading) return h('div.loading', h('div.spinner'), 'Checking what leads have sent…');
       const subs = ui.subs || [];
       const nRep = subs.filter((s) => s.kind === 'report').length, nCr = subs.filter((s) => s.kind === 'cr').length;
+      const nRisk = subs.filter((s) => s.kind === 'raid' && s.body && s.body.type === 'risk').length, nIss = subs.filter((s) => s.kind === 'raid' && !(s.body && s.body.type === 'risk')).length;
+      const nOther = subs.length - nRep - nCr - nRisk - nIss;
       const at = ui.checked ? when(new Date(ui.checked).toISOString()) : '';
       return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
         ui.error ? h('div.banner.warn', `Could not check what leads have sent (${ui.error}). Choose Check for new submissions: it asks you to sign in if that is needed.`) : null,
-        ui.subs ? h('p.small', subs.length ? h('b', `Waiting: ${[nRep && plural(nRep, 'report'), nCr && plural(nCr, 'change request')].filter(Boolean).join(' and ')}.`) : 'Nothing was waiting', ` when last checked (${at}).`) : null,
+        ui.subs ? h('p.small', subs.length ? h('b', `Waiting: ${[nRep && plural(nRep, 'report'), nCr && plural(nCr, 'change request'), nRisk && plural(nRisk, 'risk'), nIss && plural(nIss, 'issue'), nOther && plural(nOther, 'other submission')].filter(Boolean).join(', ')}.`) : 'Nothing was waiting', ` when last checked (${at}).`) : null,
         ui.applied ? h('p.small', `${plural(ui.applied, 'status update')} from leads applied to the plans and third parties (logged on the Change log under each lead's name).`) : null,
         ui.refused && ui.refused.length ? h('div.banner.warn', { style: { margin: 0 } }, `${plural(ui.refused.length, 'status update')} refused: ${ui.refused.join('; ')}`) : null,
         h('div', h('button.btn.btn-primary', { type: 'button', onclick: () => openReportImport(ctx, () => { ui.subs = null; ui.checked = 0; }) }, 'Check for new submissions')));
@@ -169,7 +171,7 @@ export default {
           h('button.btn.btn-primary', { type: 'button', disabled: !ready, onclick: (e) => doPublish(e.currentTarget) }, 'Publish now'),
           ready ? whoLine() : null),
         h('section.card', { id: 'tile-subs', style: { minWidth: 0 } }, h('h2.cap', '4. New submissions from leads'),
-          h('p.small.muted', 'Leads send workstream reports, change requests and status updates. Status updates on plan items and third-party consents go straight in (logged under the lead\'s name). Check for new submissions lists the rest and brings in what you tick: reports go into their workstream\'s section on Workstream Reports (their new risks, issues and decisions into RAID as New), change requests into Change Requests as New. Import reports on Workstream Reports does the same, and takes report files too.'),
+          h('p.small.muted', 'Leads send workstream reports, change requests and status updates. Status updates on plan items and third-party consents go straight in (logged under the lead\'s name). Check for new submissions lists the rest and brings in what you tick: reports go into their workstream\'s section on Workstream Reports (their new risks, issues and decisions into RAID as New), risks and issues raised on a phone into RAID as New, change requests into Change Requests as New. Import reports on Workstream Reports does the same, and takes report files too.'),
           subsCard())));
   }
 };

@@ -3,11 +3,11 @@
 // and Who's who. (Services was dropped for the TSA register, Tim, 14 Dec 2026.) They run on the leads' page only (Teams tab or web page, phone,
 // tablet or computer); the layout follows the screen's width, not the device. Nothing here writes to the Hub: a raised
 // risk or issue is sent as a submission, which the panel brings into RAID as New (Import reports).
-import { h, toast, fmtDate, ed, theTeam, asOf, dateBox, isoToSerial, fieldBox } from '../util.js?v=0.15.1.20261214211545';
-import { reportsIn } from '../counts.js?v=0.15.1.20261214211545';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.15.1.20261214211545';
-import { events, TYPES } from './dates.js?v=0.15.1.20261214211545';
-import { reportedStatus } from '../leadedits.js?v=0.15.1.20261214211545';
+import { h, toast, fmtDate, ed, theTeam, asOf, dateBox, isoToSerial, fieldBox } from '../util.js?v=0.15.2.20261214221726';
+import { reportsIn } from '../counts.js?v=0.15.2.20261214221726';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.15.2.20261214221726';
+import { events, TYPES } from './dates.js?v=0.15.2.20261214221726';
+import { reportedStatus } from '../leadedits.js?v=0.15.2.20261214221726';
 
 const num = (v) => Number(v) || 0;
 const norm = (s) => String(s || '').trim().toLowerCase();
@@ -203,8 +203,11 @@ export const raise = {
     if (F.Owner == null) F.Owner = who || '';
     if (uiRaise.sent) {
       return h('div.page.m-page', head('Sent'),
-        h('div.banner.info', `Your ${uiRaise.sent.kind} "${uiRaise.sent.title}" is with ${theTeam()}. It goes into RAID as New when they bring it in, and shows here after their next publish.`),
-        h('button.btn.btn-primary', { type: 'button', onclick: () => { uiRaise.sent = null; uiRaise.f = {}; ctx.rerender(); } }, 'Raise another'));
+        /[?&]source=preview/.test(location.search) ? h('div.banner.warn', 'This is the demo: nothing was sent to a Hub. Open your programme\'s own link, or the TransitionSuite app in Teams, to raise a real one.')
+          : h('div.banner.info', `Your ${uiRaise.sent.kind} "${uiRaise.sent.title}" is with ${theTeam()}. They bring it in with Check for new submissions (Connected level) or Import reports, and it goes into RAID as New. It shows here after their next publish.`),
+        h('div.m-actions',
+          h('button.btn.btn-primary', { type: 'button', onclick: () => { uiRaise.sent = null; uiRaise.f = {}; ctx.go('home'); } }, 'Back to Home'),
+          h('button.btn', { type: 'button', onclick: () => { uiRaise.sent = null; uiRaise.f = {}; ctx.rerender(); } }, 'Raise another')));
     }
     const codes = recs(store, 'tblWorkstreams').filter((r) => r.get('Code') && r.get('Active (Y/N)') !== 'N');
     const txt = (k, label, rows) => fieldBox(label, h(rows ? 'textarea' : 'input', Object.assign({ oninput: (e) => { F[k] = e.target.value; } }, rows ? { rows } : { type: 'text', value: F[k] || '' }), rows ? (F[k] || '') : null));

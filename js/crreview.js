@@ -1,10 +1,10 @@
 // The programme office's review of a New change request (P1, Tim 20 Nov 2026): send it to its forum (status Pending) or
 // reject it. There is one route for each kind of change: service dates go through Process a date change (datechange.js),
 // plan dates through the exit plan change rules (planimpact.js via daterules.js), everything else straight to the forum.
-import { h, toast, fmtDate, ed, asOf, team, theTeam, openMail } from './util.js?v=0.15.1.20261214211545';
-import { openDateChange } from './datechange.js?v=0.15.1.20261214211545';
-import { openPlanChange } from './daterules.js?v=0.15.1.20261214211545';
-import { findService, findPlanItem, readDate, requestLines, exitOf } from './crform.js?v=0.15.1.20261214211545';
+import { h, toast, fmtDate, ed, asOf, team, theTeam, openMail } from './util.js?v=0.15.2.20261214221726';
+import { openDateChange } from './datechange.js?v=0.15.2.20261214221726';
+import { openPlanChange } from './daterules.js?v=0.15.2.20261214221726';
+import { findService, findPlanItem, readDate, requestLines, exitOf } from './crform.js?v=0.15.2.20261214221726';
 
 const isNew = (cr) => /^New\b/i.test(String(cr.get('Status') || ''));
 export { isNew };
