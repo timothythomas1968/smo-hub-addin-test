@@ -1,8 +1,8 @@
 // RAID and actions: risks, issues, decisions, assumptions and dependencies, and the action log, in one list.
-import { h, fmtDate, toast, toSerial, ed, asOf } from '../util.js?v=0.13.9.20261214144551';
-import { leadUpdated, LEAD_CLOSE } from '../counts.js?v=0.13.9.20261214144551';
-import { buildForm } from '../form.js?v=0.13.9.20261214144551';
-import { LIVE } from '../live.js?v=0.13.9.20261214144551';
+import { h, fmtDate, toast, toSerial, ed, asOf, theTeam } from '../util.js?v=0.14.0.20261214154009';
+import { leadUpdated, LEAD_CLOSE } from '../counts.js?v=0.14.0.20261214154009';
+import { buildForm } from '../form.js?v=0.14.0.20261214154009';
+import { LIVE } from '../live.js?v=0.14.0.20261214154009';
 
 const TYPES = {
   RSK: { t: 'tblRisks', one: 'Risk', many: 'Risks', id: 'Risk ID', title: 'Risk', st: 'Status (adopt or remove)', raised: 'Date raised' },
@@ -19,6 +19,8 @@ export default {
   render(ctx) {
     const { store, arg } = ctx;
     const RD = asOf(store.names);   // due and overdue run from today
+    const lead = !!ctx.connected;   // the leads' page: read-only, own workstream first (Tim, 14 Dec 2026)
+    if (lead && !ui.wsSet) { ui.wsSet = true; ui.ws = ctx.myWs || null; }
     if (arg && !arg.used) {
       arg.used = true;
       ui.ws = arg.ws || null; ui.suggestedOnly = !!arg.suggested; ui.newOnly = !!arg.newOnly; ui.leadOnly = !!arg.leadOnly; ui.showClosed = false;
@@ -31,7 +33,7 @@ export default {
     // every record, tagged with its type
     const items = [];
     for (const [k, cfg] of Object.entries(TYPES)) {
-      for (const r of store.records(cfg.t)) items.push({ k, cfg, r, key: k + ':' + r.i, idKey: k + ':' + r.get(cfg.id), st: r.get(cfg.st) || '' });   // keyed by row: an ID is only known after the workbook recalculates
+      for (const r of store.records(cfg.t)) if (!lead || r.get(cfg.st) !== 'Suggested') items.push({ k, cfg, r, key: k + ':' + r.i, idKey: k + ':' + r.get(cfg.id), st: r.get(cfg.st) || '' });   // keyed by row: an ID is only known after the workbook recalculates
     }
     const wsOk = (x) => !ui.ws || x.r.get('Workstream') === ui.ws || (ui.ws === ed('Programme') && !x.r.get('Workstream'));
     const vis = (x) => (ui.showClosed || !DONE.has(x.st)) && wsOk(x) && (!ui.suggestedOnly || x.st === 'Suggested') && (!ui.newOnly || x.st === 'New') && (!ui.leadOnly || leadUpdated(x.r, store));
@@ -54,18 +56,19 @@ export default {
 
     return h('div.page',
       h('div.page-head',
-        h('div', h('h1', 'RAID and actions'), h('p.lede', 'Risks, issues, decisions, assumptions and dependencies, and actions. Select any item to review or edit it.')),
+        h('div', h('h1', 'RAID and actions'), h('p.lede', `Risks, issues, decisions, assumptions and dependencies, and actions. Select any item to ${lead ? 'see it in full' : 'review or edit it'}.`)),
         h('button.btn', { type: 'button', 'aria-pressed': String(ui.showClosed), onclick: () => go({ showClosed: !ui.showClosed }) }, ui.showClosed ? 'Hide closed and removed' : 'Show closed and removed'),
-        h('button.btn.btn-primary', { type: 'button', onclick: () => go({ adding: ui.tab === 'ALL' ? 'RSK' : ui.tab, sel: null }) }, '+ Add item')),
+        lead ? null : h('button.btn.btn-primary', { type: 'button', onclick: () => go({ adding: ui.tab === 'ALL' ? 'RSK' : ui.tab, sel: null }) }, '+ Add item')),
       h('div.tiles',
         tile('Red risks', redRisks, redRisks ? 'red' : null, () => go({ tab: 'RSK', suggestedOnly: false })),
         tile('Open issues', open('ISS').length, null, () => go({ tab: 'ISS', suggestedOnly: false })),
         tile('Decisions needed', open('DEC').length, null, () => go({ tab: 'DEC', suggestedOnly: false })),
         tile('Actions due in 30 days', due30, null, () => go({ tab: 'AC', suggestedOnly: false })),
         fresh ? tile('New from reports', fresh, 'amber', () => go({ tab: 'ALL', newOnly: true, suggestedOnly: false })) : null,
-        byLeads ? tile('Updated by leads', byLeads, 'info', () => go({ tab: 'ALL', leadOnly: true, newOnly: false, suggestedOnly: false })) : null,
-        tile('Waiting for review', waiting, waiting ? 'info' : null, () => go({ tab: 'ALL', suggestedOnly: true, newOnly: false }))),
-      (ui.ws || ui.suggestedOnly || ui.newOnly || ui.leadOnly) ? h('div.filters',
+        byLeads && !lead ? tile('Updated by leads', byLeads, 'info', () => go({ tab: 'ALL', leadOnly: true, newOnly: false, suggestedOnly: false })) : null,
+        lead ? null : tile('Waiting for review', waiting, waiting ? 'info' : null, () => go({ tab: 'ALL', suggestedOnly: true, newOnly: false }))),
+      (ui.ws || ui.suggestedOnly || ui.newOnly || ui.leadOnly || (lead && ctx.myWs)) ? h('div.filters',
+        lead && ctx.myWs && !ui.ws ? h('button.fchip', { type: 'button', onclick: () => go({ ws: ctx.myWs }) }, `My workstream: ${wsName[ctx.myWs] || ctx.myWs}`) : null,
         ui.leadOnly ? h('button.fchip', { type: 'button', 'aria-pressed': 'true', onclick: () => go({ leadOnly: false }) }, 'Updated by leads only  ✕') : null,
         ui.newOnly ? h('button.fchip', { type: 'button', 'aria-pressed': 'true', onclick: () => go({ newOnly: false }) }, 'New from reports only  ✕') : null,
         ui.ws ? h('button.fchip', { type: 'button', 'aria-pressed': 'true', onclick: () => go({ ws: null }) }, `Workstream: ${wsName[ui.ws] || ui.ws}  ✕`) : null,
@@ -76,7 +79,7 @@ export default {
             label, h('span.n', String(items.filter((x) => inTab(x, k) && vis(x)).length))))),
       h('div.row-wrap',
         h('div.list',
-          list.map((x) => row(x, sel, ctx, wsName)),
+          list.map((x) => row(x, sel, ctx, wsName, lead)),
           list.length ? null : h('p.muted', { style: { margin: 0 } }, 'Nothing open here.'),
           !ui.showClosed && hidden ? h('p.small.muted', { style: { margin: '4px 0 0' } }, `${hidden} closed or removed item${hidden === 1 ? ' is' : 's are'} hidden. They stay in the workbook for the record.`) : null),
         ui.adding ? addPanel(ctx) : editPanel(ctx, sel)));
@@ -118,7 +121,7 @@ function meta(x, wsName) {
   return parts.filter(Boolean).join(' · ');
 }
 
-function row(x, sel, ctx, wsName) {
+function row(x, sel, ctx, wsName, lead) {
   const { store } = ctx;
   const isSel = sel && sel.key === x.key;
   const setStatus = (v) => async (e) => {
@@ -133,7 +136,7 @@ function row(x, sel, ctx, wsName) {
         /^Y/i.test(String(x.r.get(LEAD_CLOSE) || '')) ? h('span.chip.Amber', { style: { alignSelf: 'flex-start' } }, 'Lead proposes closing') : leadUpdated(x.r, store) ? h('span.chip.info', { style: { alignSelf: 'flex-start' } }, 'Updated by the lead') : null),
       badge(x)),
     h('div.item-side',
-      x.st === 'Suggested'
+      lead ? h('span.item-status', x.st) : x.st === 'Suggested'
         ? [h('span.tag-sugg', 'SUGGESTED'), h('button.btn.btn-sm.btn-primary', { type: 'button', onclick: setStatus('Open') }, 'Adopt'), h('button.btn.btn-sm', { type: 'button', onclick: setStatus('Remove') }, 'Remove')]
         : x.st === 'New'
           ? [h('span.tag-new', 'NEW'), h('button.btn.btn-sm.btn-primary', { type: 'button', title: 'Accept it into the register: the status becomes Open', onclick: setStatus('Open') }, 'Accept')]
@@ -151,6 +154,13 @@ function fieldsFor(store, cfg, rec) {
 function editPanel(ctx, x) {
   const { store } = ctx;
   if (!x) return h('aside.panel', h('div.panel-empty', 'Select an item to see it here.'));
+  if (ctx.connected) {   // read-only on the leads' page
+    const ro = buildForm(store, x.cfg.t, x.r, fieldsFor(store, x.cfg, x.r).map((f) => ({ ...(typeof f === 'string' ? { h: f } : f), readonly: true })));
+    return h('aside.panel', { 'aria-label': 'Item details' },
+      h('div.panel-head', h('span.panel-id', `${x.r.get(x.cfg.id)} · ${x.cfg.one}`), h('h2.panel-title', x.r.get(x.cfg.title))),
+      h('div.panel-body', ro.el),
+      h('div.panel-foot', h('span.small.muted', `Read-only here. Update risks, issues and decisions in your workstream report, or ask ${theTeam()}.`)));
+  }
   const form = buildForm(store, x.cfg.t, x.r, fieldsFor(store, x.cfg, x.r));
   const save = async () => {
     const ch = form.collect();

@@ -5,7 +5,8 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle } from './util.js?v=0.13.9.20261214144551';
+import { ed, isUS, setTeam, setCycle } from './util.js?v=0.14.0.20261214154009';
+import { LEAD_EDITS } from './leadedits.js?v=0.14.0.20261214154009';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -323,6 +324,15 @@ export class GraphSource extends PreviewSource {
   }
   async write(name, row, writes) {
     if (name === 'tblChangeLog') return;   // the Hub keeps its own change log when the request is taken in
+    const E = LEAD_EDITS[name], t0 = this.snap.tables[name];
+    if (E && t0 && writes.every((w) => E.cols.includes(t0.headers[w.col]))) {
+      // a status a lead may set (leadedits.js): shown at once here, sent to the Hub, which applies it the next time the panel runs
+      const r = (t0.full || [])[row] || { v: [] }, at = (h) => r.v[t0.headers.indexOf(h)];
+      const changes = Object.fromEntries(writes.map((w) => [t0.headers[w.col], w.value]));
+      await super.write(name, row, writes);
+      await this.submit('status', `status ${at(E.id) || ''} ${at(E.name) || ''}`.trim().slice(0, 240), { table: name, id: at(E.id), item: at(E.name), changes });
+      return;
+    }
     if (name !== 'tblChange') throw new Error('Read-only here: changes are made in the Hub. Use Request a change, or send your report.');
     const t = this.snap.tables[name];
     const record = {};
@@ -566,7 +576,7 @@ export class Store {
       if (!this.t.tblChangeLog) await this.need(['tblChangeLog']).catch(() => {});
       this.stale.delete('tblChangeLog');
       const t = this.t.tblChangeLog; if (!t) return;
-      const who = await this.who(), when = Math.round((Date.now() / 864e5 + 25569) * 1e5) / 1e5;   // Excel serial date and time, in UTC
+      const who = this.logAs || await this.who(), when = Math.round((Date.now() / 864e5 + 25569) * 1e5) / 1e5;   // Excel serial date and time, in UTC; logAs: a lead's change taken in from the leads' page
       const batch = [];
       for (const e of entries) {
         const r = t.rows.find((x) => (x.v[0] === '' || x.v[0] == null) && !batch.some((b) => b.r === x));

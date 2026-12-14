@@ -112,7 +112,7 @@ button.tile:hover { border-color: var(--line-strong); }
 
 .chip { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 9px; white-space: nowrap; background: var(--n-bg); color: var(--n-fg); }
 .chip.Green, .chip.Complete, .chip.Low { background: var(--g-bg); color: var(--g-fg); }
-.chip.Amber, .chip.High { background: var(--a-bg); color: var(--a-fg); }
+.chip.Amber, .chip.High, .chip.Delayed { background: var(--a-bg); color: var(--a-fg); }
 .chip.Red { background: var(--r-bg); color: var(--r-fg); }
 .chip.Medium, .chip.blue { background: var(--selected); color: var(--navy); }
 .chip.info { background: var(--info-bg); color: var(--info-fg); }

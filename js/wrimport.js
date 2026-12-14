@@ -4,9 +4,9 @@
 // new risks, issues and decisions appear as they would after a paste. Several files can be picked at once.
 // The cells read are the report file's Export block A3:H30 (workbook/builder/wr_file_part.py); the paste area is L:S of each
 // section, from row s+5 (wr_part.py PASTE_OFF = 10). Keep the three in step.
-import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.13.9.20261214144551';
-import { fromBlock } from './wrblock.js?v=0.13.9.20261214144551';
-import { open as openBook } from './xlsxread.js?v=0.13.9.20261214144551';
+import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.14.0.20261214154009';
+import { fromBlock } from './wrblock.js?v=0.14.0.20261214154009';
+import { open as openBook } from './xlsxread.js?v=0.14.0.20261214154009';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35, ROWS = 28, COLS = 'ABCDEFGH';
@@ -149,6 +149,13 @@ export function openReportImport(ctx, onDone, opts = {}) {
     subList.replaceChildren(h('div.loading', h('div.spinner'), 'Checking what leads have sent…'));
     let items;
     try { items = await C.inbox(store); } catch (e) { subList.replaceChildren(h('div.banner.warn', { style: { margin: 0 } }, 'Could not read what leads have sent: ' + (e.message || e))); return; }
+    if (items.some((x) => x.kind === 'status')) {
+      try {
+        const r = await C.applyStatusUpdates(store, items);
+        if (r.applied.length || r.refused.length) toast(`${r.applied.length} status update${r.applied.length === 1 ? '' : 's'} from leads applied${r.refused.length ? `; ${r.refused.length} refused (${r.refused[0]})` : ''}.`, !!r.refused.length);
+      } catch (e) { toast('Could not apply the status updates from leads: ' + (e.message || e), true); }
+      items = items.filter((x) => x.kind !== 'status');
+    }
     if (opts.crOnly) items = items.filter((x) => x.kind === 'cr');
     subs = items.map((sub) => {
       let why = sub.error || '';

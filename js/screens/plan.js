@@ -1,8 +1,9 @@
 // Exit plan: the Plan & Gantt register drawn as a Gantt chart, grouped by service, with an edit panel.
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf } from '../util.js?v=0.13.9.20261214144551';
-import { buildForm } from '../form.js?v=0.13.9.20261214144551';
-import { openPlanChange } from '../daterules.js?v=0.13.9.20261214144551';
-import { openPlanImport } from '../planimport.js?v=0.13.9.20261214144551';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.14.0.20261214154009';
+import { buildForm } from '../form.js?v=0.14.0.20261214154009';
+import { openPlanChange } from '../daterules.js?v=0.14.0.20261214154009';
+import { openPlanImport } from '../planimport.js?v=0.14.0.20261214154009';
+import { PLAN_CHOICES, planChanges, reportedStatus } from '../leadedits.js?v=0.14.0.20261214154009';
 
 const T = 'tblPlan';
 const ui = { ws: '', q: '', open: null, sel: null, lateOnly: false, critOnly: false, horizon: 12, exited: false };
@@ -16,6 +17,8 @@ export default {
     const tsa = Object.fromEntries(store.records('tblTSA').map((r) => [r.get('TSA ID'), r]));
     const wsName = Object.fromEntries(store.records('tblWorkstreams').map((r) => [r.get('Code'), r.get('Name')]));
     const all = store.records(T);
+    const lead = !!ctx.connected;   // the leads' page: read-only, except each activity's status (Tim, 14 Dec 2026)
+    if (lead && !ui.wsSet) { ui.wsSet = true; ui.ws = ctx.myWs || ''; }   // own workstream first
     if (ctx.arg && !ctx.arg.used && ctx.arg.id) {   // from the Calendar or a pack: open that activity
       ctx.arg.used = true;
       const r0 = all.find((r) => r.get('Activity ID') === ctx.arg.id);
@@ -89,7 +92,7 @@ export default {
         const sel = ui.sel === r.i;
         rowEls.push(h('div.plan-row', { 'data-type': type, 'data-act': r.get('Activity ID'), 'data-preds': predsOf(r).filter((p) => !(Number(p.get('Planned finish')) > Number(r.get('Planned start')))).map((p) => p.get('Activity ID')).join(' '), 'data-clash': predsOf(r).filter((p) => Number(p.get('Planned finish')) > Number(r.get('Planned start'))).map((p) => p.get('Activity ID')).join(' '), style: { display: 'flex', borderTop: '1px solid var(--line-soft)', background: sel ? 'var(--row-pick)' : '#fff', cursor: 'pointer', boxShadow: sel ? 'inset 3px 0 0 var(--blue)' : null }, onclick: () => go({ sel: r.i }) },
           h('div', { style: { width: LW + 'px', flex: `0 0 ${LW}px`, padding: '6px 12px 6px 26px', minWidth: 0 } },
-            h('div', { style: { fontSize: '12.5px', fontWeight: type === 'TSA exit' ? 700 : 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, r.get('Activity')),
+            h('div', { style: { fontSize: '12.5px', fontWeight: type === 'TSA exit' ? 700 : 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, reportedStatus(r) === 'Delayed' ? h('span.chip.Delayed', { title: `Reported delayed${r.get('Reported by') ? ' by ' + r.get('Reported by') : ''}${r.get('Reported on') ? ' on ' + fmtDate(r.get('Reported on')) : ''}`, style: { marginRight: '6px', padding: '1px 7px', fontSize: '10px' } }, 'Delayed') : null, r.get('Activity')),
             h('div.small.muted', { style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, [crit(r) ? 'critical' : null, type, r.get('Owner'), f ? (ms ? fmtDate(f, true) : `${fmtDate(s, true)} – ${fmtDate(f, true)}`) : 'no dates', isClash ? 'starts before its predecessor finishes' : isLate ? 'late' : done ? 'done' : pc ? Math.round(pc * 100) + '%' : ''].filter(Boolean).join(' · '))),
           h('div', { style: { flex: '1 1 auto', position: 'relative', minHeight: '40px' } }, todayLine(),
             !f ? null : ms
@@ -125,9 +128,9 @@ export default {
 
     return h('div.page',
       h('div.page-head',
-        h('div', h('h1', 'Exit plan'), h('p.lede', `Every service's exit plan on one timeline. The blue line is today; diamonds are milestones and exits. Late means not finished by today (${fmtDate(RD)}). Select an activity to update it.`)),
-        h('button.btn', { type: 'button', onclick: () => store.show(T, selRec ? selRec.i : null).catch((e) => toast(e.message, true)) }, 'Show in the worksheet'),
-        h('button.btn', { type: 'button', onclick: () => openPlanImport(ctx, 'plan'), title: 'Bring in your own exit plan from Excel or a .csv file' }, 'Import a plan')),
+        h('div', h('h1', 'Exit plan'), h('p.lede', `Every service's exit plan on one timeline. The blue line is today; diamonds are milestones and exits. Late means not finished by today (${fmtDate(RD)}). Select an activity to ${lead ? 'see it and set its status' : 'update it'}.`)),
+        lead ? null : h('button.btn', { type: 'button', onclick: () => store.show(T, selRec ? selRec.i : null).catch((e) => toast(e.message, true)) }, 'Show in the worksheet'),
+        lead ? null : h('button.btn', { type: 'button', onclick: () => openPlanImport(ctx, 'plan'), title: 'Bring in your own exit plan from Excel or a .csv file' }, 'Import a plan')),
       stats,
       h('div.filters', search, wsSel,
         h('button.fchip', { type: 'button', 'aria-pressed': String(ui.lateOnly), onclick: () => go({ lateOnly: !ui.lateOnly, open: null }) }, 'Late items only', h('span.n', String(nLateAll))),
@@ -140,7 +143,7 @@ export default {
       h('div.row-wrap',
         h('div.tbl-wrap', { style: { flex: '999 1 640px' } }, gantt)),
       // The selected activity opens in a drawer over the plan, not far below it (evaluation G); it closes on Save.
-      selRec ? h('div.drawer-back', { onclick: (e) => { if (e.target.classList.contains('drawer-back')) go({ sel: null }); } }, editPanel(ctx, selRec)) : null);
+      selRec ? h('div.drawer-back', { onclick: (e) => { if (e.target.classList.contains('drawer-back')) go({ sel: null }); } }, (lead ? leadPanel : editPanel)(ctx, selRec)) : null);
   }
 };
 
@@ -179,6 +182,43 @@ function drawArrows(box) {
     }
   }
   if (n) box.appendChild(svg);
+}
+
+// The leads' page: the activity read-only, and a status a lead can set (Not started, In progress with a %, Delayed, Complete).
+// It goes to the Hub as a status update; Complete stamps today as the actual finish. Dates stay with the change rules.
+function leadPanel(ctx, r) {
+  const { store } = ctx;
+  const ro = buildForm(store, T, r, [{ h: 'Activity', full: true, area: true, rows: 2 }, 'Type', 'Owner', 'Party', 'Planned start', 'Planned finish', '% complete', 'Actual start', 'Actual finish', 'Status',
+    'Baseline start', 'Baseline finish', 'Slippage (days)', 'Critical path', 'Predecessor 1', 'Predecessor 2', 'Comments'].map((f) => ({ ...(typeof f === 'string' ? { h: f } : f), readonly: true })));
+  const cur = reportedStatus(r) || (r.get('Status') === 'Complete' ? 'Complete' : Number(r.get('% complete')) > 0 ? 'In progress' : 'Not started');
+  const pick = h('select', { id: 'lead-status', 'aria-label': 'Status' }, PLAN_CHOICES.map((o) => h('option', { value: o }, o)));
+  pick.value = PLAN_CHOICES.includes(cur) ? cur : 'Not started';
+  const pctBox = h('input', { id: 'lead-pct', type: 'number', min: 0, max: 99, step: 5, placeholder: '%', style: { width: '80px' }, value: Number(r.get('% complete')) > 0 && Number(r.get('% complete')) < 1 ? Math.round(Number(r.get('% complete')) * 100) : '' });
+  const pctWrap = h('label.small', { style: { display: 'flex', gap: '6px', alignItems: 'center' } }, '% complete (optional)', pctBox);
+  const showPct = () => { pctWrap.style.display = ['In progress', 'Delayed'].includes(pick.value) ? 'flex' : 'none'; };
+  pick.addEventListener('change', showPct); showPct();
+  const send = async () => {
+    const p = pctBox.value === '' || !['In progress', 'Delayed'].includes(pick.value) ? null : Number(pctBox.value) / 100;
+    if (p != null && !(p >= 0 && p < 1)) { toast('Type a % from 0 to 99, or set the status to Complete', true); return; }
+    try {
+      await store.save(T, r.i, planChanges(r, pick.value, p, asOf(store.names), store.src.who || ''));
+      toast(`${r.get('Activity ID')}: ${pick.value} (sent to ${theTeam()})`);
+      ui.sel = null; ctx.rerender();
+    } catch (e) { toast('Could not send: ' + (e.message || e), true); }
+  };
+  const last = r.get('Reported status') ? h('p.small.muted', { style: { margin: '6px 0 0' } }, `Last reported: ${r.get('Reported status')}${r.get('Reported by') ? ' by ' + r.get('Reported by') : ''}${r.get('Reported on') ? ', ' + fmtDate(r.get('Reported on')) : ''}.`) : null;
+  return h('aside.panel.drawer', { 'aria-label': 'Activity details', role: 'dialog' },
+    h('div.panel-head', h('button.drawer-x', { type: 'button', 'aria-label': 'Close', onclick: () => { ui.sel = null; ctx.rerender(); } }, '✕'),
+      h('span.panel-id', `${r.get('Activity ID')} · ${r.get('TSA ID') || ed('Programme')}`), h('h2.panel-title', r.get('Activity'))),
+    h('div.panel-body',
+      h('section.card', { style: { margin: '0 0 12px', padding: '12px' } },
+        h('label.field-label', { for: 'lead-status' }, 'Set the status'),
+        h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' } }, pick, pctWrap),
+        last),
+      ro.el),
+    h('div.panel-foot',
+      h('button.btn.btn-primary', { type: 'button', onclick: send }, 'Send the status'),
+      h('span.small.muted', { style: { flex: '1 1 100%' } }, `Your status goes to ${theTeam()}'s Hub straight away. Complete records today as the actual finish. Delayed tells ${theTeam()} you expect to miss the planned finish: to move a date, use Request a change.`)));
 }
 
 function editPanel(ctx, r) {

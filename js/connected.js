@@ -5,10 +5,11 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.13.9.20261214144551';
-import { isoToSerial } from './util.js?v=0.13.9.20261214144551';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.13.9.20261214144551';
-import { open as openXlsx } from './xlsxread.js?v=0.13.9.20261214144551';
+import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.14.0.20261214154009';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.14.0.20261214154009';
+import { isoToSerial } from './util.js?v=0.14.0.20261214154009';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.14.0.20261214154009';
+import { open as openXlsx } from './xlsxread.js?v=0.14.0.20261214154009';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -178,8 +179,50 @@ export let waiting = null, waitingCr = null;
 export async function countWaiting(store) {
   const cfg = connectConfig(store);
   if (!isSetUp(cfg)) return null;
-  try { const g = await graphClient(cfg); if (g.trySilent && !(await g.trySilent())) return waiting; await inbox(store); } catch (e) { /* leave as it was */ }
+  try {
+    const g = await graphClient(cfg); if (g.trySilent && !(await g.trySilent())) return waiting;
+    const subs = await inbox(store);
+    if (subs.some((x) => x.kind === 'status')) await applyStatusUpdates(store, subs);
+  } catch (e) { /* leave as it was */ }
   return waiting;
+}
+
+// ---------- status updates from the leads' page (Tim, 14 Dec 2026): applied straight in, logged under the lead's name
+/** Apply one lead's status update to the Hub. Checks it again: the table, the columns and the values a lead may set (leadedits.js). */
+export async function takeInStatus(store, sub) {
+  const b = sub.body || {}, E = LEAD_EDITS[b.table];
+  if (!E) throw new Error('not something leads may change');
+  await store.need([b.table]);
+  const rec = store.records(b.table).find((r) => String(r.get(E.id)) === String(b.id));
+  if (!rec) throw new Error(`${b.id || 'the item'} is no longer in the Hub`);
+  const ch = {};
+  for (const [k, v] of Object.entries(b.changes || {})) {
+    if (!validEdit(store, b.table, k, v)) throw new Error(`"${k}" cannot be set to "${v}" from the leads' page`);
+    if (store.t[b.table].idx[k] != null) ch[k] = v;
+  }
+  store.logAs = `${sub.by || 'A lead'} (leads' page)`;
+  try { await store.save(b.table, rec.i, ch); } finally { store.logAs = null; }
+  return `${b.id} ${b.item || ''}`.trim();
+}
+/** Every status update waiting on the submissions list, oldest first: applied, then marked taken in (or declined, with the reason).
+ *  Returns {applied: [lines], refused: [lines]}; publishes again when something changed, so the leads see it. */
+export async function applyStatusUpdates(store, subs) {
+  const list = (subs || await inbox(store)).filter((x) => x.kind === 'status').sort((a, c) => String(a.on).localeCompare(String(c.on)));
+  if (!list.length) return { applied: [], refused: [] };
+  const g = await graphClient(connectConfig(store)), day = new Date().toISOString().slice(0, 10);
+  const applied = [], refused = [];
+  for (const sub of list) {
+    try {
+      if (sub.error) throw new Error(sub.error);
+      applied.push(await takeInStatus(store, sub));
+      await g.listUpdate(SUBMISSIONS, sub.id, { Status: 'Taken in ' + day });
+    } catch (e) {
+      refused.push(`${sub.title}: ${e.message || e}`);
+      await g.listUpdate(SUBMISSIONS, sub.id, { Status: `Declined ${day}: ${String(e.message || e).slice(0, 200)}` }).catch(() => {});
+    }
+  }
+  if (applied.length) autoPublish(store, 'status updates from leads');
+  return { applied, refused };
 }
 /** A line saying what happened, for a quiet toast. */
 export function autoLine(res) {
@@ -194,7 +237,8 @@ export async function inbox(store) {
   const g = await graphClient(connectConfig(store));
   const items = await g.listItems(SUBMISSIONS, '', 'Title,Payload,Status');
   const open = items.filter((f) => !/^Taken in|^Declined/.test(String(f.Status || '')));
-  waiting = open.length;
+  const kindOf = (f) => { try { return JSON.parse(f.Payload || '').kind; } catch (e) { return ''; } };
+  waiting = open.filter((f) => kindOf(f) !== 'status').length;   // status updates are applied by themselves (applyStatusUpdates)
   waitingCr = open.filter((f) => { try { return JSON.parse(f.Payload || '').kind === 'cr'; } catch (e) { return false; } }).length;
   return open.map((f) => {
     let body = null, error = '';
@@ -224,6 +268,8 @@ export async function takeIn(store, sub) {
     const dup = store.records('tblChange').some((r) => key({ 'Requested by': r.get('Requested by'), 'What should change': r.get('What should change'), 'Raised on': r.get('Raised on') }) === key(rec));
     if (!dup) await store.add('tblChange', Object.fromEntries(Object.entries(rec).filter(([k]) => store.t.tblChange.idx[k] != null && !(store.t.tblChange.cols[k] && store.t.tblChange.cols[k].t === 'C'))));
     line = dup ? 'a change request already in Change Requests' : `change request from ${sub.by || 'a lead'}`;
+  } else if (sub.kind === 'status') {
+    line = 'status update: ' + await takeInStatus(store, sub);
   } else throw new Error('a kind of submission this version does not know');
   const g = await graphClient(connectConfig(store));
   await g.listUpdate(SUBMISSIONS, sub.id, { Status: 'Taken in ' + new Date().toISOString().slice(0, 10) });

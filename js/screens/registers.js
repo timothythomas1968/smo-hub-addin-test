@@ -1,17 +1,18 @@
 // The other registers (0.10 item 2): one screen design, set up per table. A searchable list with status filters,
 // and the same edit panel as the TSA register, built from the workbook's column definitions (schema.json).
 // Each has a worksheet behind it, so the workbook still works without the add-in.
-import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf } from '../util.js?v=0.13.9.20261214144551';
-import { buildForm, personLabel } from '../form.js?v=0.13.9.20261214144551';
-import { LIVE } from '../live.js?v=0.13.9.20261214144551';
-import { openDecision, OPEN_CR } from '../datechange.js?v=0.13.9.20261214144551';
-import { openReview, isNew } from '../crreview.js?v=0.13.9.20261214144551';
-import { makeServicesForm } from '../crformfile.js?v=0.13.9.20261214144551';
-import { openCRImport } from '../crimport.js?v=0.13.9.20261214144551';
-import { openReportImport } from '../wrimport.js?v=0.13.9.20261214144551';
-import * as CN from '../connected.js?v=0.13.9.20261214144551';
-import { requestLines } from '../crform.js?v=0.13.9.20261214144551';
-import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.13.9.20261214144551';
+import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.14.0.20261214154009';
+import { LEAD_EDITS } from '../leadedits.js?v=0.14.0.20261214154009';
+import { buildForm, personLabel } from '../form.js?v=0.14.0.20261214154009';
+import { LIVE } from '../live.js?v=0.14.0.20261214154009';
+import { openDecision, OPEN_CR } from '../datechange.js?v=0.14.0.20261214154009';
+import { openReview, isNew } from '../crreview.js?v=0.14.0.20261214154009';
+import { makeServicesForm } from '../crformfile.js?v=0.14.0.20261214154009';
+import { openCRImport } from '../crimport.js?v=0.14.0.20261214154009';
+import { openReportImport } from '../wrimport.js?v=0.14.0.20261214154009';
+import * as CN from '../connected.js?v=0.14.0.20261214154009';
+import { requestLines } from '../crform.js?v=0.14.0.20261214154009';
+import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.14.0.20261214154009';
 
 /** cfg: t (table), title, lede, id (ID column), name (title column), cols [[header, label, kind]], status (column),
  *  search [headers], use (set-up answer that switches the module on), late(r, T) for the "Overdue" filter. */
@@ -28,7 +29,10 @@ export function registerScreen(cfg) {
           h('div.banner.info', `This part of the Hub is not switched on for this programme, or not in this edition. ${cfg.use ? 'Switch it on in the set-up wizard.' : ''}`));
       }
       if (ctx.arg && !ctx.arg.used) { ctx.arg.used = true; if (ctx.arg.id) { ui.selId = ctx.arg.id; ui.f = 'all'; ui.q = ''; } if (ctx.arg.filter) ui.f = ctx.arg.filter; }
-      const all = store.records(cfg.t);
+      const lead = !!ctx.connected;   // the leads' page: read-only, except the columns LEAD_EDITS allows (Tim, 14 Dec 2026)
+      const wsOf = cfg.wsOf ? (r) => cfg.wsOf(store, r) : null;
+      if (lead && wsOf && !ui.wsSet) { ui.wsSet = true; ui.ws = ctx.myWs || ''; }   // own workstream first
+      const all = store.records(cfg.t).filter((r) => !ui.ws || !wsOf || wsOf(r) === ui.ws);
       const st = (r) => (cfg.status ? String(r.get(cfg.status) || '') : '');
       const statuses = cfg.status ? [...new Set(all.map(st).filter(Boolean))] : [];
       const tests = { all: ['All', () => true] };
@@ -43,6 +47,14 @@ export function registerScreen(cfg) {
       if (sel && !ui.adding && rows.length && !rows.includes(sel) && ui.f !== 'all') sel = null;   // hidden by the filter: show the first one shown instead
       if (!sel && !ui.adding && rows.length) { sel = rows[0]; ui.sel = sel.i; }
       const rerender = () => ctx.rerender();
+      let wsSel = null;
+      if (lead && wsOf) {
+        const wsName = store.has('tblWorkstreams') ? Object.fromEntries(store.records('tblWorkstreams').map((r) => [r.get('Code'), r.get('Name')])) : {};
+        const codes = [...new Set(store.records(cfg.t).map(wsOf).filter(Boolean))].sort();
+        wsSel = h('select.search', { 'aria-label': 'Workstream', style: { flex: '0 1 220px' } }, h('option', { value: '' }, 'All workstreams'), codes.map((w) => h('option', { value: w }, wsName[w] || w)));
+        wsSel.value = ui.ws || '';
+        wsSel.addEventListener('change', () => { ui.ws = wsSel.value; ui.sel = null; rerender(); });
+      }
       const fmt = (r, [hd, , kind]) => {
         const v = r.get(hd);
         if (kind === 'date') return fmtDate(v);
@@ -71,11 +83,11 @@ export function registerScreen(cfg) {
       return h('div.page',
         h('div.page-head',
           h('div', h('h1', ed(cfg.title)), h('p.lede', ed(cfg.lede))),
-          h('button.btn', { type: 'button', onclick: () => store.show(cfg.t, sel ? sel.i : null).catch((e) => toast(e.message, true)) }, 'Show in the worksheet'),
-          cfg.head ? cfg.head(ctx) : null,
-          cfg.noAdd ? null : h('button.btn.btn-primary', { type: 'button', onclick: () => { ui.adding = true; ui.sel = null; rerender(); } }, `+ Add ${cfg.one || 'an item'}`)),
-        cfg.banner ? cfg.banner(ctx, all, (k) => { ui.f = k; rerender(); }) : null,
-        h('div.filters', search,
+          lead ? null : h('button.btn', { type: 'button', onclick: () => store.show(cfg.t, sel ? sel.i : null).catch((e) => toast(e.message, true)) }, 'Show in the worksheet'),
+          cfg.head && !lead ? cfg.head(ctx) : null,
+          cfg.noAdd || lead ? null : h('button.btn.btn-primary', { type: 'button', onclick: () => { ui.adding = true; ui.sel = null; rerender(); } }, `+ Add ${cfg.one || 'an item'}`)),
+        cfg.banner && !lead ? cfg.banner(ctx, all, (k) => { ui.f = k; rerender(); }) : null,
+        h('div.filters', search, wsSel,
           Object.entries(tests).map(([k, [label, fn]]) => h('button.fchip', { type: 'button', 'aria-pressed': String(ui.f === k), onclick: () => { ui.f = k; rerender(); } }, label, h('span.n', String(all.filter(fn).length))))),
         h('div.row-wrap', table, ui.adding ? addPanel(ctx, cfg, ui) : editPanel(ctx, cfg, ui, sel)));
     }
@@ -89,6 +101,7 @@ function fieldsFor(store, cfg) {
 export function editPanel(ctx, cfg, ui, rec) {
   const { store } = ctx;
   if (!rec) return h('aside.panel', h('div.panel-empty', 'Select an item to see it here.'));
+  if (ctx.connected) return leadPanel(ctx, cfg, rec);
   const form = buildForm(store, cfg.t, rec, fieldsFor(store, cfg));
   const save = async () => {
     const ch = form.collect();
@@ -105,6 +118,28 @@ export function editPanel(ctx, cfg, ui, rec) {
       cfg.remove ? h('button.btn', { type: 'button', style: { marginLeft: 'auto', color: 'var(--r-fg)' }, onclick: () => removeRecord(ctx, cfg, ui, rec) }, cfg.remove) : null,
       cfg.actions ? cfg.actions(ctx, rec) : null,
       h('span.small.muted', { style: { flex: '1 1 100%' } }, ed('Grey italic values are suggested by the Hub: type over them to set your own. Bold values are calculated.'))));
+}
+
+// The leads' page: everything read-only except the columns a lead may set (LEAD_EDITS), sent to the Hub as a status update.
+function leadPanel(ctx, cfg, rec) {
+  const { store } = ctx;
+  const ok = (LEAD_EDITS[cfg.t] || {}).cols || [];
+  const form = buildForm(store, cfg.t, rec, fieldsFor(store, cfg).map((f) => { const o = typeof f === 'string' ? { h: f } : f; return ok.includes(o.h) ? o : { ...o, readonly: true }; }));
+  const send = async () => {
+    const ch = form.collect();
+    Object.keys(ch).forEach((k) => { if (!ok.includes(k)) delete ch[k]; });
+    if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
+    // A consent agreed or refused today: record the response date too, unless one was typed
+    if (/^(Agreed|Refused)$/.test(String(ch.Status || '')) && ok.includes('Date response received') && !rec.get('Date response received') && !('Date response received' in ch)) ch['Date response received'] = asOf(store.names);
+    try { await store.save(cfg.t, rec.i, ch); toast(`${rec.get(cfg.id)}: sent to ${theTeam()}`); ctx.rerender(); }
+    catch (e) { toast('Could not send: ' + (e.message || e), true); }
+  };
+  return h('aside.panel', { 'aria-label': 'Details' },
+    h('div.panel-head', h('span.panel-id', `${rec.get(cfg.id)}${cfg.status && rec.get(cfg.status) ? ' · ' + rec.get(cfg.status) : ''}`), h('h2.panel-title', rec.get(cfg.name) || rec.get(cfg.id))),
+    h('div.panel-body', form.el),
+    h('div.panel-foot',
+      ok.length ? h('button.btn.btn-primary', { type: 'button', onclick: send }, 'Send the update') : null,
+      h('span.small.muted', { style: { flex: '1 1 100%' } }, ok.length ? `You can change ${ok.map((c) => c.toLowerCase()).join(' and ')} here: it goes to ${theTeam()}'s Hub straight away. Everything else is read-only.` : `Read-only here. Ask ${theTeam()} to change it.`)));
 }
 
 // People (Tim, 0.9.5): take someone off the register when they leave the programme or the company. Their name stays on the items they
@@ -211,7 +246,8 @@ export const thirdparties = registerScreen({
   t: 'tblTPC', title: 'Third parties', one: 'a contract', id: 'TPC ID', name: 'Contract', status: 'Status', use: 'Use_TPC',
   lede: 'Vendor contracts the services rely on, and the consents, assignments or replacements each one needs.',
   placeholder: 'Search by vendor, contract or service', search: ['TPC ID', 'Vendor', 'Contract', 'TSA ID', 'Owner'],
-  cols: [['TPC ID'], ['Vendor'], ['Contract'], ['Action needed'], ['Response due', null, 'date'], ['Status']],
+  cols: [['TPC ID'], ['Vendor'], ['Contract'], ['Action needed'], ['Response due', null, 'date'], ['Status']], also: ['tblTSA', 'tblWorkstreams'],
+  wsOf: (store, r) => { const t = store.records('tblTSA').find((x) => x.get('TSA ID') === r.get('TSA ID')); return t ? t.get('Workstream') : ''; },
   late: (r, T) => open(r, 'Status', ['Agreed', 'Not needed', 'Refused']) && num(r.get('Response due')) && num(r.get('Response due')) < T
 });
 export const datareq = registerScreen({

@@ -1,17 +1,27 @@
 // TransitionSuite outside Excel (the Connected level; build waves P8): a Teams tab or web page for leads and executives.
-// connected.html?tenant=&client=&site=&view=report|request|exec|finance&ws=CUS   (&source=preview: the demo, no sign-in)
+// connected.html?tenant=&client=&site=&view=report|request|plan|day1|f100|register|raid|thirdparties|exec|finance&ws=CUS   (&source=preview: the demo, no sign-in)
 // It reads the snapshot the Hub publishes to the programme's SharePoint site and runs the panel's own screens on it
-// (GraphSource in data.js). Leads send their workstream report and change requests back as items on the submissions list;
-// nothing is written to the Hub from here, and nothing is kept on the web host.
-import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.13.9.20261214144551';
-import { GraphSource, Store } from './data.js?v=0.13.9.20261214144551';
-import myreport from './screens/myreport.js?v=0.13.9.20261214144551';
-import request from './screens/request.js?v=0.13.9.20261214144551';
-import execSummary from './screens/exec.js?v=0.13.9.20261214144551';
-import finance from './screens/finance.js?v=0.13.9.20261214144551';
-import { PUBLISHED } from './connected.js?v=0.13.9.20261214144551';
+// (GraphSource in data.js). Leads send their workstream report, change requests and
+// status updates (plan items, consents: leadedits.js) back as items on the submissions list; nothing is written to the Hub
+// from here, and nothing is kept on the web host. The plans, the TSA register, RAID and third parties open on the lead's
+// own workstream, with "All workstreams" beside it (Tim, 14 Dec 2026).
+import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.14.0.20261214154009';
+import { GraphSource, Store } from './data.js?v=0.14.0.20261214154009';
+import myreport from './screens/myreport.js?v=0.14.0.20261214154009';
+import request from './screens/request.js?v=0.14.0.20261214154009';
+import execSummary from './screens/exec.js?v=0.14.0.20261214154009';
+import finance from './screens/finance.js?v=0.14.0.20261214154009';
+import plan from './screens/plan.js?v=0.14.0.20261214154009';
+import register from './screens/register.js?v=0.14.0.20261214154009';
+import raid from './screens/raid.js?v=0.14.0.20261214154009';
+import { day1, f100 } from './screens/checklist.js?v=0.14.0.20261214154009';
+import { thirdparties } from './screens/registers.js?v=0.14.0.20261214154009';
+import { PUBLISHED } from './connected.js?v=0.14.0.20261214154009';
 
-const VIEWS = { report: ['My workstream report', myreport], request: ['Request a change', request], exec: ['Executive summary', execSummary], finance: ['Finance', finance] };
+const VIEWS = { report: ['My workstream report', myreport], request: ['Request a change', request],
+  plan: ['Exit plan', plan], day1: ['Day 1 plan', day1], f100: ['First 100 days', f100],
+  register: ['TSA register', register], raid: ['RAID', raid], thirdparties: ['Third parties', thirdparties],
+  exec: ['Executive summary', execSummary], finance: ['Finance', finance] };
 const q = new URLSearchParams(location.search);
 const KEY = 'transitionsuite.connected';
 let cfg = {};
@@ -55,7 +65,7 @@ async function start() {
   keepSplash();
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.13.9.20261214144551')).json();
+    const schema = await (await fetch('data/schema.json?v=0.14.0.20261214154009')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {
@@ -84,6 +94,15 @@ function go(k, arg) {
   state.view = k; state.arg = arg || null; render();
 }
 
+// The lead's own workstream: from the link (ws=), else the workstream the signed-in person leads on People.
+function myWs(s) {
+  if (state.myWs !== undefined) return state.myWs;
+  const codes = (s.names.WS_Code || []).map(String);
+  const mine = s.has('tblPeople') ? s.records('tblPeople').find((p) => p.get('Name') === s.src.who && /lead/i.test(p.get('Role'))) : null;
+  state.myWs = (q.get('ws') && codes.includes(q.get('ws')) ? q.get('ws') : mine ? String(mine.get('Workstream code') || '') : '') || '';
+  return state.myWs;
+}
+
 async function render() {
   const s = state.store, n = s.names, [label, mod] = VIEWS[state.view];
   const main = h('main.main', { id: 'main' }, h('div.loading', h('div.spinner'), 'Reading…'));
@@ -92,11 +111,11 @@ async function render() {
       h('div.top-right', h('span.top-label', 'Published'), h('span.top-date', s.src.snap.published ? fmtDate(localSerial(new Date(s.src.snap.published))) : 'not dated'),
         s.src.who ? h('span.top-label', s.src.who) : null)),
     h('nav', { 'aria-label': 'Views', style: { display: 'flex', gap: '6px', flexWrap: 'wrap', padding: '10px max(16px, env(safe-area-inset-left, 0px))' } },
-      Object.entries(VIEWS).map(([k, [l]]) => h('button.fchip', { type: 'button', 'data-k': k, 'aria-pressed': String(k === state.view), onclick: () => go(k) }, l))),
+      Object.entries(VIEWS).filter(([k, [, m]]) => k === state.view || !(m.use && n[m.use] === 'N')).map(([k, [l]]) => h('button.fchip', { type: 'button', 'data-k': k, 'aria-pressed': String(k === state.view), onclick: () => go(k) }, l))),
     main));
   try {
-    await s.need(mod.tables || []);
-    const ctx = { store: s, go, arg: state.arg, rerender: render, changeRD: () => toast(`The reporting date is set by ${theTeam()} in the Hub.`), preview: false, connected: true };
+    await s.need([...new Set([...(mod.tables || []), 'tblPeople'])]);
+    const ctx = { store: s, go, arg: state.arg, rerender: render, changeRD: () => toast(`The reporting date is set by ${theTeam()} in the Hub.`), preview: false, connected: true, myWs: myWs(s) };
     main.replaceChildren(mod.render(ctx));
     endSplash();
     document.title = `${label} · TransitionSuite`;

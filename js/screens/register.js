@@ -1,9 +1,9 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.13.9.20261214144551';
-import { h, fmtDate, fmtMoney, toast, ed, asOf } from '../util.js?v=0.13.9.20261214144551';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.13.9.20261214144551';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.13.9.20261214144551';
-import { buildForm } from '../form.js?v=0.13.9.20261214144551';
+import { openTsaImport } from '../tsaimport.js?v=0.14.0.20261214154009';
+import { h, fmtDate, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.14.0.20261214154009';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.14.0.20261214154009';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.14.0.20261214154009';
+import { buildForm } from '../form.js?v=0.14.0.20261214154009';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);
@@ -19,13 +19,15 @@ const TABS = {
     'Entanglement', 'Exit complexity', 'Move group', 'Staff transfer', 'Exit hypothesis', 'Alternative exit options', 'Dependent services', 'Exit date check'],
   Costs: ['Fee currency', 'Monthly fee (key input)', 'Monthly fee (reporting currency)', 'Charging basis', 'Inside fee cap', 'First billed month',
     'Billing stops', 'Mark-up starts', { h: 'Fee basis note', full: true }],
-  Notes: ['Comments', 'Shared comments', { sec: 'Linked records' }, 'Open issues', 'Open actions', 'Open change requests', 'Latest SLA month', 'Latest SLA result', 'Months below standard']
+  Notes: [{ h: 'Service levels', full: true, area: true, rows: 3 }, 'Comments', 'Shared comments', { sec: 'Linked records' }, 'Open issues', 'Open actions', 'Open change requests', 'Latest SLA month', 'Latest SLA result', 'Months below standard']
 };
 
 export default {
   tables: [T, 'tblChange', 'tblPlan', 'tblPassThrough'],
   render(ctx) {
     const { store, arg } = ctx;
+    const lead = !!ctx.connected;   // the leads' page: read-only (Tim, 14 Dec 2026)
+    if (lead && !ui.wsSet) { ui.wsSet = true; ui.ws = ctx.myWs || ''; }   // own workstream first
     const RD = Number(store.names.RD) || 0, NOW = asOf(store.names), CT = countTests(NOW);
     const sym = store.names.CcySym || '';
     if (arg && !arg.used) {
@@ -69,12 +71,12 @@ export default {
 
     page.append(
       h('div.page-head',
-        h('div', h('h1', 'TSA register'), h('p.lede', `${all.length} services under the TSA and reverse TSA. Select a service to see and edit its details.`)),
-        h('button.btn', { type: 'button', onclick: () => store.show(T, sel ? sel.i : null).catch((e) => toast(e.message, true)) }, 'Show in the worksheet'),
-        h('button.btn', { type: 'button', title: EXTEND_HELP, onclick: () => openExtension(ctx) }, 'Apply an extension'),
+        h('div', h('h1', 'TSA register'), h('p.lede', `${all.length} services under the TSA and reverse TSA. Select a service to see ${lead ? '' : 'and edit '}its details.`)),
+        lead ? null : h('button.btn', { type: 'button', onclick: () => store.show(T, sel ? sel.i : null).catch((e) => toast(e.message, true)) }, 'Show in the worksheet'),
+        lead ? null : h('button.btn', { type: 'button', title: EXTEND_HELP, onclick: () => openExtension(ctx) }, 'Apply an extension'),
         h('button.btn', { type: 'button', title: 'Ask for a change to this service: dates, fees, scope or service levels', onclick: () => ctx.go('request', { tsa: sel ? sel.get('TSA ID') : '' }) }, 'Request a change'),
-        h('button.btn', { type: 'button', onclick: () => openTsaImport(ctx), title: "Bring in the seller's TSA schedule, or a new version of it, from Excel or a .csv file" }, 'Import the schedule'),
-        h('button.btn.btn-primary', { type: 'button', onclick: () => { ui.adding = true; ui.sel = null; rerender(); } }, '+ Add a service')),
+        lead ? null : h('button.btn', { type: 'button', onclick: () => openTsaImport(ctx), title: "Bring in the seller's TSA schedule, or a new version of it, from Excel or a .csv file" }, 'Import the schedule'),
+        lead ? null : h('button.btn.btn-primary', { type: 'button', onclick: () => { ui.adding = true; ui.sel = null; rerender(); } }, '+ Add a service')),
       h('div.filters',
         h('label.sr', { for: 'reg-q' }, 'Search services'),
         (() => {
@@ -125,6 +127,7 @@ function ragChip(v, what) { return v ? h('span.chip', { class: v, title: what ? 
 function detailPanel(ctx, rec) {
   const { store } = ctx;
   if (!rec) return h('aside.panel', h('div.panel-empty', 'Select a service.'));
+  if (ctx.connected) return leadDetail(ctx, rec);
   if (ui.pendingRow !== rec.i) { ui.pending = {}; ui.pendingRow = rec.i; }
   const form = buildForm(store, T, rec, TABS[ui.tab], { pending: ui.pending });
   const nPending = Object.keys(ui.pending).length;
@@ -180,6 +183,22 @@ function detailPanel(ctx, rec) {
       h('button.btn', { type: 'button', onclick: () => store.show(T, rec.i).catch((e) => toast(e.message, true)) }, 'Show row'),
       nPending ? h('span.small', { style: { color: 'var(--link)', fontWeight: 600 } }, `${nPending} unsaved change${nPending === 1 ? '' : 's'} on other tabs`) : null,
       h('span.small.muted', { style: { flex: '1 1 100%' } }, ed('Grey italic values are suggested by the Hub: type over them to set your own. Bold values are calculated.'))));
+}
+
+// The leads' page: every tab read-only, no Save; Request a change is the way to ask for a different date, fee or scope.
+function leadDetail(ctx, rec) {
+  const { store } = ctx;
+  const ro = (f) => ({ ...(typeof f === 'string' ? { h: f } : f), readonly: true });
+  const form = buildForm(store, T, rec, TABS[ui.tab].map((f) => (f.sec ? f : ro(f))));
+  return h('aside.panel', { 'aria-label': 'Service details' },
+    h('div.panel-head',
+      h('span.panel-id', `${rec.get('TSA ID')} · ${rec.get('Direction') === 'Reverse' ? 'Reverse TSA' : 'TSA'} · ${rec.get('Status')}`),
+      h('h2.panel-title', rec.get('Service name')),
+      h('div.tabs', { role: 'tablist' }, Object.keys(TABS).map((t) => h('button.tab', { type: 'button', role: 'tab', 'aria-selected': String(ui.tab === t), onclick: () => { ui.tab = t; ctx.rerender(); } }, t)))),
+    h('div.panel-body', form.el),
+    h('div.panel-foot',
+      h('button.btn', { type: 'button', onclick: () => ctx.go('request', { tsa: rec.get('TSA ID') }) }, 'Request a change to this service'),
+      h('span.small.muted', { style: { flex: '1 1 100%' } }, `Read-only here. ${theTeam()} keeps the register up to date in the Hub.`)));
 }
 
 function addPanel(ctx) {

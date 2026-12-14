@@ -127,6 +127,33 @@
 "kw": "change request teams web page submission take in"
 },
 {
+"title": "What leads see in Teams and on the web page",
+"text": "At the Connected level, leads open My workstream report, Request a change, the Exit plan, Day 1 plan, First 100 days, TSA register, RAID, Third parties, the Executive summary and Finance. Each opens on their own workstream (the ws= part of the link, or the workstream they lead on People), with All workstreams beside it. Everything is read-only except the status of plan items and consents.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": null,
+"kw": "leads Teams web page read only own workstream view plans register RAID consents"
+},
+{
+"title": "Status updates from leads",
+"text": "Leads set the status of an exit plan activity (Not started, In progress with a %, Delayed or Complete), a Day 1 or First 100 days task, or a third-party consent from Teams or the web page. The panel applies them by itself when the Hub opens or on Check for new submissions, logs each under the lead's name on the Change log, and publishes again. Dates and descriptions never change this way: they go through change requests.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": "Plan & Gantt",
+"kw": "status update delayed complete lead consent agreed Reported status"
+},
+{
+"title": "Delayed on the exit plan",
+"text": "Plan & Gantt, Reported status (Lead updates): Delayed means the lead expects to miss the planned finish. It shows as an amber Delayed tag on the exit plan; the dates and the change rules are unchanged. Day 1 and First 100 days have Delayed as a status of their own.",
+"kind": "How to",
+"screen": "plan",
+"screenLabel": "Exit plan",
+"sheet": "Plan & Gantt",
+"kw": "delayed late slipping reported status amber"
+},
+{
 "title": "Publish to Teams automatically",
 "text": "Connected level, Publish automatically: the panel publishes when you set a new reporting date, after you bring in reports and requests, and when you open the Hub if the last publish is over a day old. Publish now publishes at once. Typed comments on the executive summary and Finance publish about 20 seconds after you stop typing.",
 "kind": "How to",

@@ -1555,6 +1555,42 @@
     "dv": null,
     "n": "The checks the workbook can make by itself: an item that now finishes after its service's exit date or the long-stop date, or a critical-path item later than its baseline. The panel also checks the knock-on to other workstreams. The planned and baseline dates show red until a change request names this activity (its Activity ID in Item ID on Change Requests).",
     "sec": "Change control"
+   },
+   {
+    "k": "LStat",
+    "h": "Reported status",
+    "t": "I",
+    "f": "text",
+    "dv": {
+     "list": [
+      "Not started",
+      "In progress",
+      "Delayed",
+      "Complete"
+     ]
+    },
+    "n": "Set by the workstream lead on the leads' page (Teams or the web page), or typed here. Delayed flags an item the lead expects to miss its planned finish; the dates and the change rules are unchanged.",
+    "sec": "Lead updates"
+   },
+   {
+    "k": "LBy",
+    "h": "Reported by",
+    "t": "I",
+    "f": "text",
+    "dv": null,
+    "n": "Who last set the reported status.",
+    "sec": "Lead updates"
+   },
+   {
+    "k": "LOn",
+    "h": "Reported on",
+    "t": "I",
+    "f": "date",
+    "dv": {
+     "date": true
+    },
+    "n": "When the reported status was last set.",
+    "sec": "Lead updates"
    }
   ]
  },
@@ -6359,11 +6395,12 @@
      "list": [
       "Not started",
       "In progress",
+      "Delayed",
       "Complete",
       "Not required"
      ]
     },
-    "n": "Suggested: Not required for workstreams switched off on the Lists sheet.",
+    "n": "Suggested: Not required for workstreams switched off on the Lists sheet. Delayed: the lead expects to miss the due date (set on the leads' page or here).",
     "sec": "Tracking"
    },
    {
@@ -6526,6 +6563,7 @@
       "Suggested",
       "Not started",
       "In progress",
+      "Delayed",
       "Complete",
       "Not required"
      ]

@@ -1,8 +1,8 @@
 // Shared screen for the Day 1 checklist and the first 100 days plan: a long task list with
 // filters, a status you can change in the row, an edit panel, add and delete.
-import { h, fmtDate, toast, plural, asOf } from '../util.js?v=0.13.9.20261214144551';
-import { openPlanImport } from '../planimport.js?v=0.13.9.20261214144551';
-import { buildForm } from '../form.js?v=0.13.9.20261214144551';
+import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.14.0.20261214154009';
+import { openPlanImport } from '../planimport.js?v=0.14.0.20261214154009';
+import { buildForm } from '../form.js?v=0.14.0.20261214154009';
 
 export function checklist(cfg) {
   // cfg: { t, title, lede, id, dueLabel, extraTile(store, recs), lateTest(r, RD), statusTags }
@@ -14,6 +14,8 @@ export function checklist(cfg) {
       const { store } = ctx;
       const RD = asOf(store.names);   // alerts run from today (the workbook's Today), not the reporting date
       const recs = store.records(cfg.t);
+      const lead = !!ctx.connected;   // the leads' page (Teams or the web page): status only, nothing else (Tim, 14 Dec 2026)
+      if (lead && !ui.wsSet) { ui.wsSet = true; ui.ws = ctx.myWs || ''; }   // own workstream first; "All workstreams" shows the rest
       const wsName = Object.fromEntries(store.records('tblWorkstreams').map((r) => [r.get('Code'), r.get('Name')]));
       const stOf = (r) => r.get('Status') || 'Not started';
       const late = (r) => cfg.lateTest(r, RD);
@@ -37,7 +39,8 @@ export function checklist(cfg) {
       const mand = req.filter((r) => r.get('Mandatory or discretionary') === 'Mandatory');
       const mandDone = mand.filter((r) => stOf(r) === 'Complete').length;
       const nLate = recs.filter(late).length;
-      const statusOpts = store.options(store.colDef(cfg.t, 'Status')) || ['Not started', 'In progress', 'Complete', 'Not required'];
+      const statusOpts = (store.options(store.colDef(cfg.t, 'Status')) || ['Not started', 'In progress', 'Delayed', 'Complete', 'Not required'])
+        .filter((o) => !lead || o !== 'Suggested');
       const go = (p) => { Object.assign(ui, p); ctx.rerender(); };
 
       const setStatus = async (r, v) => {
@@ -45,7 +48,7 @@ export function checklist(cfg) {
           const ch = { Status: v };
           if (v === 'Complete' && store.colDef(cfg.t, 'Completed on') && !r.get('Completed on')) ch['Completed on'] = todaySerial();
           await store.save(cfg.t, r.i, ch);
-          toast(`${r.get(cfg.id) || 'Task'}: ${v}`);
+          toast(`${r.get(cfg.id) || 'Task'}: ${v}${lead ? ` (sent to ${theTeam()})` : ''}`);
           ctx.rerender();
         } catch (e) { toast('Could not save: ' + (e.message || e), true); }
       };
@@ -63,7 +66,9 @@ export function checklist(cfg) {
           h('tbody', rows.map((r) => {
             const s = h('select', { 'aria-label': 'Status', style: { border: '1px solid var(--line-strong)', borderRadius: '6px', padding: '4px 6px', background: '#fff', fontSize: '12px', fontWeight: 600 } },
               statusOpts.map((o) => h('option', { value: o }, o)));
+            if (lead && !statusOpts.includes(stOf(r))) s.prepend(h('option', { value: stOf(r), disabled: true }, stOf(r)));
             s.value = stOf(r);
+            if (stOf(r) === 'Delayed') Object.assign(s.style, { background: 'var(--a-bg)', color: 'var(--a-fg)', borderColor: 'var(--a-bar)' });
             s.addEventListener('click', (e) => e.stopPropagation());
             s.addEventListener('change', () => setStatus(r, s.value));
             const isLate = late(r);
@@ -81,9 +86,10 @@ export function checklist(cfg) {
       return h('div.page',
         h('div.page-head',
           h('div', h('h1', cfg.title), h('p.lede', cfg.lede(store))),
-          h('button.btn', { type: 'button', onclick: () => store.show(cfg.t, sel ? sel.i : null).catch((e) => toast(e.message, true)) }, 'Show in the worksheet'),
-          h('button.btn', { type: 'button', onclick: () => openPlanImport(ctx, cfg.t === 'tblDay1' ? 'day1' : 'f100'), title: 'Bring in your own plan from Excel or a .csv file' }, 'Import a plan'),
-          h('button.btn.btn-primary', { type: 'button', onclick: () => go({ adding: true, sel: null }) }, '+ Add a task')),
+          lead ? null : h('button.btn', { type: 'button', onclick: () => store.show(cfg.t, sel ? sel.i : null).catch((e) => toast(e.message, true)) }, 'Show in the worksheet'),
+          lead ? null : h('button.btn', { type: 'button', onclick: () => openPlanImport(ctx, cfg.t === 'tblDay1' ? 'day1' : 'f100'), title: 'Bring in your own plan from Excel or a .csv file' }, 'Import a plan'),
+          lead ? null : h('button.btn.btn-primary', { type: 'button', onclick: () => go({ adding: true, sel: null }) }, '+ Add a task')),
+        lead ? h('div.banner.info', { style: { margin: '0 0 12px' } }, `Set the status of a task in the list: it goes to ${theTeam()}'s Hub straight away. Dates, owners and wording are changed by ${theTeam()}.`) : null,
         h('div.tiles',
           h('div.tile', h('span.tile-label', 'Complete'), h('span.tile-value', `${done} of ${req.length}`), h('div.bar', { style: { flex: '0 0 8px', marginTop: '4px' } }, h('div', { style: { width: (req.length ? Math.round(done / req.length * 100) : 0) + '%' } }))),
           h('div.tile', h('span.tile-label', 'Mandatory complete'), h('span.tile-value', `${mandDone} of ${mand.length}`)),
@@ -103,6 +109,13 @@ export function checklist(cfg) {
   function editPanel(ctx, r) {
     const { store } = ctx;
     if (!r) return h('aside.panel', h('div.panel-empty', 'Select a task.'));
+    if (ctx.connected) {   // read-only here: the status is set in the list
+      const ro = buildForm(store, cfg.t, r, fields(store).map((f) => ({ ...(typeof f === 'string' ? { h: f } : f), readonly: true })));
+      return h('aside.panel', { 'aria-label': 'Task details' },
+        h('div.panel-head', h('span.panel-id', `${r.get(cfg.id)} · ${r.get('Status')}`), h('h2.panel-title', r.get('Task'))),
+        h('div.panel-body', ro.el),
+        h('div.panel-foot', h('span.small.muted', `Change the status in the list. To change anything else, ask ${theTeam()}.`)));
+    }
     const form = buildForm(store, cfg.t, r, fields(store));
     const save = async () => {
       const ch = form.collect();
