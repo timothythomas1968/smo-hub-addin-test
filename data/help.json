@@ -236,12 +236,12 @@
 },
 {
 "title": "Publish to Teams automatically",
-"text": "Connected level, Publish automatically: when you open the Hub and every 5 minutes while the panel is open, the panel publishes if anything has changed since the last publish (nothing is sent otherwise). It also publishes when you set a new reporting date and after you bring in reports and requests. Nothing publishes while the Hub is closed or open without the panel; in Excel on the web it waits until you have published once with Publish now. Publish now publishes at once. Typed comments on the executive summary and Finance publish about 20 seconds after you stop typing.",
+"text": "Connected level, tile 3 (Publish the Hub): tick Publish automatically and the Hub is published every 5 minutes for as long as the panel stays open, whenever anything has changed since the last publish (nothing is sent otherwise). Keep the panel open: it also publishes when you open the Hub. It also publishes when you set a new reporting date and after you bring in reports and requests. Nothing publishes while the Hub is closed or open without the panel; in Excel on the web it waits until you have published once with Publish now. Publish now publishes at once. Typed comments on the executive summary and Finance publish about 20 seconds after you stop typing.",
 "kind": "How to",
 "screen": "connect",
 "screenLabel": "Connected level",
 "sheet": null,
-"kw": "publish automatic schedule every 5 minutes teams sharepoint snapshot"
+"kw": "publish automatic automatically schedule every 5 minutes panel open keep teams sharepoint snapshot"
 },
 {
 "title": "Set how often the workstreams report",
@@ -614,7 +614,7 @@
 },
 {
 "title": "The Connected level (Teams and web page)",
-"text": "Connected level: the SharePoint site settings, publishing (automatic or Publish now), and Check for new submissions, which lists the reports and change requests leads have sent and brings in what you tick.",
+"text": "Connected level: the SharePoint site settings, publishing (automatically every 5 minutes while the panel is open, or Publish now), and Check for new submissions, which lists the reports and change requests leads have sent and brings in what you tick.",
 "kind": "How to",
 "screen": "connect",
 "screenLabel": "Connected level",
@@ -1138,7 +1138,7 @@
 },
 {
 "title": "Prepare the governance packs",
-"text": "Every month › Governance pack. Pick the forum, choose its sections and write your commentary. - Print or save as PDF for a paper pack. - PowerPoint for slides you can edit before sending. Select an ID or a workstream in the pack to see the detail behind it. For leadership, Reports › Executive summary is one page. At the Connected level, finish with Reports › Connected level › Publish now, so leads…",
+"text": "Every month › Governance pack. Pick the forum, choose its sections and write your commentary. - Print or save as PDF for a paper pack. - PowerPoint for slides you can edit before sending. Select an ID or a workstream in the pack to see the detail behind it. For leadership, Reports › Executive summary is one page. At the Connected level, leads and executives see the Hub as it was when it was last p…",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
