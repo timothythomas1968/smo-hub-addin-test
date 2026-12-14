@@ -5,11 +5,11 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.14.10.20261214190902';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.14.10.20261214190902';
-import { isoToSerial, ed } from './util.js?v=0.14.10.20261214190902';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.14.10.20261214190902';
-import { open as openXlsx } from './xlsxread.js?v=0.14.10.20261214190902';
+import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.15.0.20261214202135';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.15.0.20261214202135';
+import { isoToSerial, ed } from './util.js?v=0.15.0.20261214202135';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.15.0.20261214202135';
+import { open as openXlsx } from './xlsxread.js?v=0.15.0.20261214202135';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -301,6 +301,9 @@ export async function takeIn(store, sub) {
     const dup = store.records('tblChange').some((r) => key({ 'Requested by': r.get('Requested by'), 'What should change': r.get('What should change'), 'Raised on': r.get('Raised on') }) === key(rec));
     if (!dup) await store.add('tblChange', Object.fromEntries(Object.entries(rec).filter(([k]) => store.t.tblChange.idx[k] != null && !(store.t.tblChange.cols[k] && store.t.tblChange.cols[k].t === 'C'))));
     line = dup ? 'a change request already in Change Requests' : `change request from ${sub.by || 'a lead'}`;
+  } else if (sub.kind === 'raid') {
+    added = await addRaidItem(store, sub.body.type, sub.body.code, sub.body.item || {});
+    line = addedLine(added) ? `${sub.body.type === 'risk' ? 'risk' : 'issue'} from ${sub.by || 'a lead'} (${addedLine(added)})` : `a ${sub.body.type === 'risk' ? 'risk' : 'issue'} already in RAID`;
   } else if (sub.kind === 'status') {
     line = 'status update: ' + await takeInStatus(store, sub);
   } else throw new Error('a kind of submission this version does not know');

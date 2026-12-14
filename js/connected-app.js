@@ -1,35 +1,45 @@
 // TransitionSuite outside Excel (the Connected level; build waves P8): a Teams tab or web page for leads and executives.
-// connected.html?tenant=&client=&site=&view=report|request|plan|day1|f100|register|raid|thirdparties|exec|finance&ws=CUS   (&source=preview: the demo, no sign-in)
+// connected.html?tenant=&client=&site=&view=home|mine|report|calendar|raise|request|services|decisions|exec|finance|plan|day1|f100|register|raid|thirdparties|people&ws=CUS
+//   (&source=preview: the demo, no sign-in; &me=<name>: whom the demo signs in as)
 // It reads the snapshot the Hub publishes to the programme's SharePoint site and runs the panel's own screens on it
 // (GraphSource in data.js). Leads send their workstream report, change requests and
 // status updates (plan items, consents: leadedits.js) back as items on the submissions list; nothing is written to the Hub
 // from here, and nothing is kept on the web host. The plans, the TSA register, RAID and third parties open on the lead's
 // own workstream, with "All workstreams" beside it (Tim, 14 Dec 2026).
-import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.14.10.20261214190902';
-import { GraphSource, Store } from './data.js?v=0.14.10.20261214190902';
-import myreport from './screens/myreport.js?v=0.14.10.20261214190902';
-import request from './screens/request.js?v=0.14.10.20261214190902';
-import execSummary from './screens/exec.js?v=0.14.10.20261214190902';
-import finance from './screens/finance.js?v=0.14.10.20261214190902';
-import plan from './screens/plan.js?v=0.14.10.20261214190902';
-import register from './screens/register.js?v=0.14.10.20261214190902';
-import raid from './screens/raid.js?v=0.14.10.20261214190902';
-import { day1, f100 } from './screens/checklist.js?v=0.14.10.20261214190902';
-import { thirdparties } from './screens/registers.js?v=0.14.10.20261214190902';
-import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.14.10.20261214190902';
-import { pendingText } from './leadedits.js?v=0.14.10.20261214190902';
+import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.15.0.20261214202135';
+import { GraphSource, Store } from './data.js?v=0.15.0.20261214202135';
+import myreport from './screens/myreport.js?v=0.15.0.20261214202135';
+import request from './screens/request.js?v=0.15.0.20261214202135';
+import execSummary from './screens/exec.js?v=0.15.0.20261214202135';
+import finance from './screens/finance.js?v=0.15.0.20261214202135';
+import plan from './screens/plan.js?v=0.15.0.20261214202135';
+import register from './screens/register.js?v=0.15.0.20261214202135';
+import raid from './screens/raid.js?v=0.15.0.20261214202135';
+import { day1, f100 } from './screens/checklist.js?v=0.15.0.20261214202135';
+import { thirdparties } from './screens/registers.js?v=0.15.0.20261214202135';
+import { mhome, mine, agenda, raise, decisions, services, people } from './screens/mobile.js?v=0.15.0.20261214202135';
+import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.15.0.20261214202135';
+import { pendingText } from './leadedits.js?v=0.15.0.20261214202135';
 
-const VIEWS = { report: ['My workstream report', myreport], request: ['Request a change', request],
+// The views, in the order of the row of buttons. On a phone-width screen the row becomes a bar at the foot of the screen with
+// Home, My items, Report and Calendar, and More for the rest (Tim, 14 Dec 2026: personal devices). Which layout shows
+// depends only on the width of the screen (CSS), not on what the device is: a tablet held upright, or a narrow
+// window on a computer, gets the phone bar too.
+const VIEWS = { home: ['Home', mhome], mine: ['My items', mine], report: ['My workstream report', myreport], calendar: ['Calendar', agenda],
+  raise: ['Raise a risk or issue', raise], request: ['Request a change', request], services: ['Services', services],
+  decisions: ['Decisions needed', decisions], exec: ['Executive summary', execSummary], finance: ['Finance', finance],
   plan: ['Exit plan', plan], day1: ['Day 1 plan', day1], f100: ['First 100 days', f100],
-  register: ['TSA register', register], raid: ['RAID', raid], thirdparties: ['Third parties', thirdparties],
-  exec: ['Executive summary', execSummary], finance: ['Finance', finance] };
+  register: ['TSA register', register], raid: ['RAID', raid], thirdparties: ['Third parties', thirdparties], people: ["Who's who", people] };
+const BAR = [['home', 'Home', '⌂'], ['mine', 'My items', '✓'], ['report', 'Report', '✎'], ['calendar', 'Calendar', '▦']];
+// panel screens a card or link may name, and the leads' page view that shows the same thing
+const ALIAS = { dates: 'calendar', changes: 'request', people: 'people' };
 const q = new URLSearchParams(location.search);
 const KEY = 'transitionsuite.connected';
 let cfg = {};
 try { cfg = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { cfg = {}; }
 ['tenant', 'client', 'site'].forEach((k) => { if (q.get(k)) cfg[k] = q.get(k); });
 try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* storage blocked */ }
-const state = { view: VIEWS[q.get('view')] ? q.get('view') : 'report', store: null, arg: null };
+const state = { view: VIEWS[q.get('view')] ? q.get('view') : 'home', store: null, arg: null, more: false };
 
 const page = (...kids) => {
   document.body.replaceChildren(h('main', { style: { padding: '24px max(16px, env(safe-area-inset-left, 0px))', maxWidth: '720px', margin: '0 auto' } }, h('h1', 'TransitionSuite'), ...kids));
@@ -45,7 +55,7 @@ async function client() {
     return { sent: kept, async listAdd(list, title, payload) { this.sent.push({ list, title, payload }); window.__sent = this.sent; try { sessionStorage.setItem(SK, JSON.stringify(this.sent)); } catch (e) { /* blocked */ } return { id: String(this.sent.length) }; },
       async listItems() { return this.sent.map((x, i) => ({ _id: String(i + 1), Title: x.title, Payload: x.payload, Status: '' })); },
       async readSnapshot() { const r = await fetch(/^us$/i.test(q.get('edition') || '') ? 'data/demo-data-US.json' : 'data/demo-data.json'); return r.json(); },
-      async call() { return { displayName: 'Demo lead' }; } };
+      async call() { return { displayName: q.get('me') || 'Demo lead' }; } };
   }
   if (!cfg.tenant || !cfg.client || !cfg.site) throw Object.assign(new Error('settings'), { settings: true });
   const g = window.GraphClient.create({ tenant: cfg.tenant, client: cfg.client, site: cfg.site, base: location.href });
@@ -74,7 +84,7 @@ async function start() {
   keepSplash();
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.14.10.20261214190902')).json();
+    const schema = await (await fetch('data/schema.json?v=0.15.0.20261214202135')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {
@@ -103,8 +113,11 @@ async function start() {
 }
 
 function go(k, arg) {
+  if (k && typeof k === 'object') { arg = k.arg; k = k.k; }
+  if (ALIAS[k]) k = ALIAS[k];
+  state.more = false;
   if (!VIEWS[k]) { toast('That part is in the Hub itself. Ask ' + theTeam() + '.'); return; }
-  state.view = k; state.arg = arg || null; render();
+  state.view = k; state.arg = arg || null; render(); window.scrollTo(0, 0);
 }
 
 // The lead's own workstream: from the link (ws=), else the workstream the signed-in person leads on People.
@@ -132,8 +145,9 @@ function pendingBanner(s, mod) {
 }
 
 async function render() {
-  if (VIEWS[state.view][1].use && state.store.names[VIEWS[state.view][1].use] === 'N') state.view = 'report';   // a part switched off in set-up
+  if (VIEWS[state.view][1].use && state.store.names[VIEWS[state.view][1].use] === 'N') state.view = 'home';   // a part switched off in set-up
   const s = state.store, n = s.names, [label, mod] = VIEWS[state.view];
+  const shown = Object.entries(VIEWS).filter(([, [, m]]) => !(m.use && n[m.use] === 'N'));
   const main = h('main.main', { id: 'main' }, h('div.loading', h('div.spinner'), 'Reading…'));
   const keep = [...document.querySelectorAll('body > .toast')];   // a confirmation shown just before this redraw stays (Tim's test, 14 Dec 2026)
   document.body.replaceChildren(...keep, h('div.app.app-connected',
@@ -141,9 +155,18 @@ async function render() {
       h('div.top-right', h('span.top-label', 'Published'), h('span.top-date', s.src.snap.published ? fmtDate(localSerial(new Date(s.src.snap.published))) : 'not dated'),
         s.src.who ? h('span.top-label', s.src.who) : null,
         q.get('source') === 'preview' ? null : h('button.btn.btn-sm', { type: 'button', id: 'change-site', title: 'The tenant ID, application ID and site this page reads', onclick: () => askSettings() }, 'Site settings'))),
-    h('nav', { 'aria-label': 'Views', style: { display: 'flex', gap: '6px', flexWrap: 'wrap', padding: '10px max(16px, env(safe-area-inset-left, 0px))' } },
-      Object.entries(VIEWS).filter(([, [, m]]) => !(m.use && n[m.use] === 'N')).map(([k, [l]]) => h('button.fchip', { type: 'button', 'data-k': k, 'aria-pressed': String(k === state.view), onclick: () => go(k) }, l))),
-    main));
+    h('nav.lp-chips', { 'aria-label': 'Views', style: { display: 'flex', gap: '6px', flexWrap: 'wrap', padding: '10px max(16px, env(safe-area-inset-left, 0px))' } },
+      shown.map(([k, [l]]) => h('button.fchip', { type: 'button', 'data-k': k, 'aria-pressed': String(k === state.view), onclick: () => go(k) }, l))),
+    main,
+    // the phone bar (shown by CSS on narrow screens only) and its More sheet
+    h('nav.m-tabbar', { 'aria-label': 'Main views' },
+      BAR.map(([k, l, ic]) => h('button.m-tab', { type: 'button', 'data-k': k, 'aria-pressed': String(k === state.view && !state.more), onclick: () => go(k) }, h('span.m-tab-ic', { 'aria-hidden': 'true' }, ic), l)),
+      h('button.m-tab', { type: 'button', id: 'm-more', 'aria-expanded': String(state.more), 'aria-pressed': String(state.more || !BAR.some(([k]) => k === state.view)), onclick: () => { state.more = !state.more; render(); } }, h('span.m-tab-ic', { 'aria-hidden': 'true' }, '☰'), 'More')),
+    state.more ? h('div.m-sheet-back', { onclick: (e) => { if (e.target.classList.contains('m-sheet-back')) { state.more = false; render(); } } },
+      h('div.m-sheet', { role: 'dialog', 'aria-label': 'All views' },
+        h('h2.m-h', 'Everything on this page'),
+        h('div.m-sheet-list', shown.filter(([k]) => !BAR.some(([b]) => b === k)).map(([k, [l]]) => h('button.m-row', { type: 'button', 'data-k': k, onclick: () => go(k) }, h('span.m-row-title', l)))),
+        q.get('source') === 'preview' ? null : h('button.btn', { type: 'button', onclick: () => askSettings() }, 'Site settings'))) : null));
   try {
     await s.need([...new Set([...(mod.tables || []), 'tblPeople'])]);
     const ctx = { store: s, go, arg: state.arg, rerender: render, changeRD: () => toast(`The reporting date is set by ${theTeam()} in the Hub.`), preview: false, connected: true, myWs: myWs(s) };

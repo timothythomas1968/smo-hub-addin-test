@@ -436,3 +436,68 @@ table.pgrid td.pgrid-tools { white-space: nowrap; padding: 0 8px; vertical-align
 @keyframes splash-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes splash-run { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 @media (prefers-reduced-motion: reduce) { .splash-mark, .splash-word, .splash-by, .splash-bar span { animation: none; } }
+
+/* ---- The leads' page on personal devices (Tim, 14 Dec 2026). The layout follows the screen's width only: up to 640px wide
+   (a phone, or a tablet or window that narrow) the row of view buttons becomes a bar at the foot of the screen. */
+.m-tabbar { display: none; }
+.m-page { display: flex; flex-direction: column; gap: 14px; max-width: 900px; }
+.m-head h1 { margin: 0 0 2px; font-size: 22px; color: var(--navy); }
+.m-head p { margin: 0; }
+.m-h { margin: 6px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+.m-group { display: flex; flex-direction: column; gap: 6px; }
+.m-list { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.m-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; padding: 10px 14px; background: #fff;
+  border: 0; border-bottom: 1px solid var(--line-soft, #ECEFF3); text-align: left; font: inherit; color: inherit; }
+.m-list > .m-row:last-child, .m-sheet-list > .m-row:last-child { border-bottom: 0; }
+button.m-row { cursor: pointer; }
+button.m-row:hover, button.m-row:focus-visible { background: var(--selected, #E6EEF7); }
+.m-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.m-row-title { font-weight: 600; font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
+.m-row-sub { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.m-row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; }
+.m-row-side .btn { min-width: 64px; }
+.m-when { font-size: 12px; font-weight: 700; color: var(--navy); white-space: nowrap; }
+.m-when.late { color: var(--r-fg); }
+.m-tag { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 2px 8px; background: var(--n-bg, #ECEFF3); color: var(--n-fg); white-space: nowrap; }
+.m-tag.amber { background: var(--a-bg); color: var(--a-fg); } .m-tag.red { background: var(--r-bg); color: var(--r-fg); } .m-tag.green { background: var(--g-bg); color: var(--g-fg); }
+.m-seg { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.m-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin-left: 4px; }
+.m-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.m-tile { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--navy);
+  border-radius: 10px; cursor: pointer; font: inherit; color: inherit; min-width: 0; }
+.m-tile.red { border-top-color: var(--r-bar); }
+.m-tile b { font-size: 24px; font-weight: 600; color: var(--ink); line-height: 1.2; }
+.m-tile-t { font-size: 12px; font-weight: 700; color: var(--navy); }
+.m-tile-s { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.m-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.m-search { width: 100%; min-height: 44px; font: inherit; font-size: 16px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; }
+.m-form { display: flex; flex-direction: column; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.m-form input[type="text"], .m-form textarea, .m-form select { width: 100%; }
+.m-form .btn-primary { margin-top: 8px; align-self: flex-start; }
+.m-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 0 12px; }
+.m-cal { display: flex; gap: 10px; align-items: center; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--line-soft, #ECEFF3); background: #fff; }
+.m-list > .m-cal:last-child { border-bottom: 0; }
+.m-cal-day { flex: 0 0 52px; display: flex; flex-direction: column; font-size: 12px; color: var(--muted); }
+.m-cal-day b { font-size: 14px; color: var(--navy); }
+.m-cal-what { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; background: none; border: 0; padding: 0; text-align: left; font: inherit; color: inherit; }
+button.m-cal-what { cursor: pointer; }
+.m-add { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line-strong); background: #fff; color: var(--navy); font-size: 18px; cursor: pointer; }
+.m-sheet-back { position: fixed; inset: 0; background: rgba(0, 20, 40, .35); z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+.m-sheet { background: var(--page, #F3F4F6); width: 100%; max-width: 560px; max-height: 80vh; overflow-y: auto; border-radius: 14px 14px 0 0;
+  padding: 14px 16px calc(80px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; }
+.m-sheet-list { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+@media (max-width: 640px) {
+  .app-connected .lp-chips { display: none !important; }
+  .app-connected .main { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .app-connected input, .app-connected select, .app-connected textarea { font-size: 16px; max-width: 100%; }   /* below 16px, an iPhone zooms in on every box */
+  .m-tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; background: #fff; border-top: 1px solid var(--line);
+    padding: 4px 4px env(safe-area-inset-bottom, 0px); box-shadow: 0 -2px 8px rgba(0, 0, 0, .06); }
+  .m-tab { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 54px; justify-content: center; border: 0; background: none;
+    font: inherit; font-size: 11px; font-weight: 600; color: var(--muted); cursor: pointer; border-radius: 8px; }
+  .m-tab-ic { font-size: 20px; line-height: 1; }
+  .m-tab[aria-pressed="true"] { color: var(--navy); background: var(--selected, #E6EEF7); }
+  .m-tiles { grid-template-columns: 1fr 1fr; }
+  .m-head h1 { font-size: 20px; }
+  .m-actions .btn { flex: 1 1 100%; min-height: 44px; }
+}
+@media print { .m-tabbar, .m-sheet-back { display: none !important; } }

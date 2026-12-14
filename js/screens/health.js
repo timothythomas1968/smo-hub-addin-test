@@ -1,11 +1,11 @@
 // Home's one-page health check: ten cards, each a number, a small chart and the few items that need attention.
 // Everything is worked out live from the workbook: alerts from today (asOf), reporting items from the reporting date (RD). Cards for parts of the Hub
 // a programme does not use (the Use_ set-up answers, or a tier without that sheet) are left out.
-import { markupRule } from '../findata.js?v=0.14.10.20261214190902';
-import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.14.10.20261214190902';
-import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.14.10.20261214190902';
-import { readinessOf } from '../readiness.js?v=0.14.10.20261214190902';
-import { reportsIn } from '../counts.js?v=0.14.10.20261214190902';
+import { markupRule } from '../findata.js?v=0.15.0.20261214202135';
+import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.15.0.20261214202135';
+import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.15.0.20261214202135';
+import { readinessOf } from '../readiness.js?v=0.15.0.20261214202135';
+import { reportsIn } from '../counts.js?v=0.15.0.20261214202135';
 
 export const HEALTH_TABLES = ['tblREG', 'tblTPC', 'tblOBL', 'tblActions', 'tblSLA', 'tblStatus', 'tblWorkstreams', 'tblDataReq', 'tblWO',
   'tblDay1', 'tblFirst100', 'tblPlan', 'tblChange', 'tblInvoices', 'tblCostLines', 'tblReadiness', 'tblPeople', 'tblTSA'];

@@ -4,9 +4,9 @@
 // new risks, issues and decisions appear as they would after a paste. Several files can be picked at once.
 // The cells read are the report file's Export block A3:H30 (workbook/builder/wr_file_part.py); the paste area is L:S of each
 // section, from row s+5 (wr_part.py PASTE_OFF = 10). Keep the three in step.
-import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.14.10.20261214190902';
-import { fromBlock } from './wrblock.js?v=0.14.10.20261214190902';
-import { open as openBook } from './xlsxread.js?v=0.14.10.20261214190902';
+import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.15.0.20261214202135';
+import { fromBlock } from './wrblock.js?v=0.15.0.20261214202135';
+import { open as openBook } from './xlsxread.js?v=0.15.0.20261214202135';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35, ROWS = 28, COLS = 'ABCDEFGH';
@@ -52,9 +52,36 @@ export function otherMonth(store, month) {
 
 /** A report's risks, issues and decisions go into the logs as New (as when a report is saved in the panel; evaluation D),
  *  unless the log already has an item of that workstream with the same title. Returns {risk, iss, dec, titles}. */
+const RAID_REG = { risk: ['tblRisks', 'Risk'], iss: ['tblIssues', 'Issue'], dec: ['tblDecisions', 'Decision needed'] };
+/** One risk, issue or decision into its RAID log as New (from a report, or raised on the leads' page). */
+async function addOne(store, k, code, x, today) {
+  let rec;
+  if (k === 'risk') rec = { Risk: x.Title, Description: x.Desc, 'TSA ID': x.TSA, 'Likelihood (1-5)': x.L, 'Impact (1-5)': x.I, Owner: x.Owner, 'Mitigation / response': x.Resp, 'Status (adopt or remove)': 'New', Workstream: code, 'Date raised': today };
+  if (k === 'iss') rec = { Issue: x.Title, Description: x.Desc, 'TSA ID': x.TSA, Priority: x.Pri, 'Due date': x.Due, Owner: x.Owner, 'Other party must act': x.XP, Status: 'New', Workstream: code, 'Date raised': today, 'Latest update': x.Resp };
+  if (k === 'dec') rec = { 'Decision needed': [x.Title, x.Desc].filter((v) => String(v || '').trim()).join(': '), 'TSA ID': x.TSA, 'Needed by': x.Due, 'Decided by': x.Forum, Owner: x.Owner, Decision: x.Dec, Status: 'New', Workstream: code };
+  const t = RAID_REG[k][0], T = store.t[t];
+  await store.add(t, Object.fromEntries(Object.entries(rec).filter(([h, v]) => T.idx[h] != null && v !== undefined && !(T.cols[h] && T.cols[h].t === 'C'))));
+}
+/** A risk or issue raised on the leads' page (kind "raid"): into RAID as New, unless one with that title is already there for the workstream.
+ *  Returns the counts addReportItems returns, so the same message says what was added. */
+export async function addRaidItem(store, k, code, x) {
+  if (!['risk', 'iss'].includes(k)) throw new Error('only a risk or an issue can be raised from the leads\' page');
+  if (!String(x && x.Title || '').trim()) throw new Error('it has no title');
+  const codes = (store.names.WS_Code || []).map(String);
+  if (!codes.includes(String(code))) throw new Error(`workstream ${code} is not one of the Hub's workstreams`);
+  const [t, tc] = RAID_REG[k], out = { risk: 0, iss: 0, dec: 0, titles: [] };
+  await store.need([t]);
+  const norm = (v) => String(v || '').trim().toLowerCase();
+  const dup = store.records(t).some((r) => String(r.get('Workstream')) === String(code) && norm(String(r.get(tc)).split(': ')[0]) === norm(x.Title));
+  if (dup) return out;
+  await addOne(store, k, code, x, asOf(store.names));
+  out[k] = 1; out.titles.push(`${k === 'risk' ? 'risk' : 'issue'} "${x.Title}"`);
+  return out;
+}
+
 export async function addReportItems(store, code, block) {
   const r = fromBlock(block), today = asOf(store.names), out = { risk: 0, iss: 0, dec: 0, titles: [] };
-  const REG = { risk: ['tblRisks', 'Risk'], iss: ['tblIssues', 'Issue'], dec: ['tblDecisions', 'Decision needed'] };
+  const REG = RAID_REG;
   await store.need(Object.values(REG).map((x) => x[0]));
   const norm = (x) => String(x || '').trim().toLowerCase();
   for (const k of ['risk', 'iss', 'dec']) {
@@ -62,12 +89,7 @@ export async function addReportItems(store, code, block) {
     const have = new Set(store.records(t).filter((x) => String(x.get('Workstream')) === String(code)).map((x) => norm(String(x.get(tc)).split(': ')[0])));
     for (const x of r[k]) {
       if (have.has(norm(x.Title))) continue;
-      let rec;
-      if (k === 'risk') rec = { Risk: x.Title, Description: x.Desc, 'TSA ID': x.TSA, 'Likelihood (1-5)': x.L, 'Impact (1-5)': x.I, Owner: x.Owner, 'Mitigation / response': x.Resp, 'Status (adopt or remove)': 'New', Workstream: code, 'Date raised': today };
-      if (k === 'iss') rec = { Issue: x.Title, Description: x.Desc, 'TSA ID': x.TSA, Priority: x.Pri, 'Due date': x.Due, Owner: x.Owner, 'Other party must act': x.XP, Status: 'New', Workstream: code, 'Date raised': today };
-      if (k === 'dec') rec = { 'Decision needed': [x.Title, x.Desc].filter((v) => String(v || '').trim()).join(': '), 'TSA ID': x.TSA, 'Needed by': x.Due, 'Decided by': x.Forum, Owner: x.Owner, Decision: x.Dec, Status: 'New', Workstream: code };
-      const T = store.t[t];
-      await store.add(t, Object.fromEntries(Object.entries(rec).filter(([h]) => T.idx[h] != null)));
+      await addOne(store, k, code, x, today);
       have.add(norm(x.Title)); out[k]++; out.titles.push(`${({ risk: 'risk', iss: 'issue', dec: 'decision' })[k]} "${x.Title}"`);
     }
   }
@@ -164,7 +186,7 @@ export function openReportImport(ctx, onDone, opts = {}) {
         if (om) why = `It is for ${om}, but the Hub's reporting month is ${fmtMonth(RD)}. To take it in, change the reporting month to ${om} first.`;
         else if (!codes.includes(String(sub.body.code))) why = `Workstream ${sub.body.code} is not one of the Hub's workstreams.`;
       }
-      if (!why && sub.kind !== 'report' && sub.kind !== 'cr') why = 'This version of the panel does not know this kind of submission.';
+      if (!why && !['report', 'cr', 'raid'].includes(sub.kind)) why = 'This version of the panel does not know this kind of submission.';
       return { sub, on: !why, why };
     });
     if (!subs.length) { subList.replaceChildren(h('p.small.muted', opts.crOnly ? 'No change requests waiting from Teams or the web page.' : 'Nothing waiting from Teams or the web page.')); refresh(); return; }
@@ -179,9 +201,9 @@ export function openReportImport(ctx, onDone, opts = {}) {
       const rec = (sub.body && sub.body.record) || {};
       return h('div.card', { style: { padding: '10px 12px', borderLeft: `4px solid var(--${x.why ? 'r' : 'a'}-bar)`, display: 'flex', gap: '10px', alignItems: 'flex-start' } }, tick,
         h('div', { style: { flex: 1, minWidth: 0 } },
-          h('div', { style: { fontWeight: 600 } }, sub.kind === 'cr' ? `Change request: ${rec.Title || sub.title}` : sub.title),
+          h('div', { style: { fontWeight: 600 } }, sub.kind === 'cr' ? `Change request: ${rec.Title || sub.title}` : sub.kind === 'raid' ? `${sub.body.type === 'risk' ? 'Risk' : 'Issue'} raised (${sub.body.code}): ${(sub.body.item || {}).Title || ''}` : sub.title),
           h('div.small.muted', by),
-          sub.kind === 'cr' ? h('div.small', 'Goes into Change Requests as New, to review there.') : null,
+          sub.kind === 'cr' ? h('div.small', 'Goes into Change Requests as New, to review there.') : sub.kind === 'raid' ? h('div.small', h('span.tag-new', 'NEW'), ' Goes into RAID as New, to accept there.') : null,
           x.why ? h('div.small', { style: { color: 'var(--r-fg)' } }, x.why) : null));
     }));
     refresh();
@@ -193,7 +215,7 @@ export function openReportImport(ctx, onDone, opts = {}) {
     const addUp = (a) => { if (a) for (const k in tot) tot[k] += a[k]; };
     for (const r of ready) { try { addUp((await writeBlock(store, r.code, r.block)).added); done.push(`${r.code} report`); } catch (e) { failed.push(`${r.code}: ${e.message || e}`); } }
     for (const x of subs.filter((y) => y.on && !y.why)) {
-      try { const r = await C.takeIn(store, x.sub); addUp(r.added); done.push(r.added ? `${x.sub.body.code} report` : r.line); } catch (e) { failed.push(`${x.sub.title}: ${e.message || e}`); }
+      try { const r = await C.takeIn(store, x.sub); addUp(r.added); done.push(r.added && x.sub.kind === 'report' ? `${x.sub.body.code} report` : r.line); } catch (e) { failed.push(`${x.sub.title}: ${e.message || e}`); }
     }
     back.remove();
     const al = addedLine(tot);

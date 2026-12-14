@@ -154,6 +154,51 @@
 "kw": "site settings tenant client id address wrong site teams web page change reconnect no list published"
 },
 {
+"title": "Use TransitionSuite on a phone or tablet",
+"text": "At the Connected level, leads and stakeholders open the leads' web page, or the TransitionSuite app in Teams, on a phone or tablet. On a narrow screen the views move to a bar at the foot: Home (reports in, my items, the next 7 days, decisions needed and the health cards), My items, Report and Calendar, with More for the rest. The panel itself needs Excel on Windows, a Mac or the web: Excel on an iPad or an Android tablet does not run it, but the workbook opens there.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": null,
+"kw": "phone mobile iphone android ipad tablet personal device teams app small screen"
+},
+{
+"title": "See what I own (leads' page)",
+"text": "Leads' page, My items: every open action, decision, issue, risk, plan task, Day 1 and First 100 days task, consent and obligation you own, overdue first. My workstream shows the whole workstream's. Tap one to see it and, for plan tasks and consents, update its status.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": null,
+"kw": "my items my actions owned overdue due lead phone"
+},
+{
+"title": "Raise a risk or issue from a phone",
+"text": "Leads' page, Raise a risk or issue: a short form that goes to the programme office. Import reports (or Check for new submissions) lists it; once brought in it is in RAID as New, to accept there.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": "Risks",
+"kw": "raise risk issue phone lead new submit"
+},
+{
+"title": "Look up a service on a phone",
+"text": "Leads' page, Services: search any service by ID, name or owner, or see My services and My workstream. It shows the exit date, the notice deadline and readiness; tap one for its details.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": "TSA Register",
+"kw": "service lookup search my services exit date notice phone"
+},
+{
+"title": "Add a programme date to my calendar",
+"text": "Leads' page, Calendar: the Hub's dates from today, a week at a time. Tap + beside a date to download it as a calendar file, then open the file to add it to Outlook or your phone's calendar. Only mine shows the dates you own.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": "Calendar",
+"kw": "calendar agenda ics add to calendar outlook phone meeting dates"
+},
+{
 "title": "Publish as a different account",
 "text": "Connected level, Publish the Hub: under Publish now it says who the panel is signed in as. The panel signs in by itself with the account Excel or your browser remembers, which may be a lead's if you tried the leads' page in the same browser. Choose Sign in as someone else and pick an owner of the programme site, then Publish now. Try the leads' page in a private window to avoid this.",
 "kind": "How to",
