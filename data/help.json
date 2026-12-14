@@ -145,6 +145,15 @@
 "kw": "lead update status waiting sent pending not showing refresh declined teams web page"
 },
 {
+"title": "Change the site a lead's page reads",
+"text": "On the leads' page (Teams or the web page) choose Site settings at the top right, or Change the site settings when it could not open the programme. Paste the leads' web page address from the Connected level screen (The leads' web page) into any box: the tenant ID, application ID and site address fill in. Then Connect.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": null,
+"kw": "site settings tenant client id address wrong site teams web page change reconnect no list published"
+},
+{
 "title": "Publish as a different account",
 "text": "Connected level, Publish the Hub: under Publish now it says who the panel is signed in as. The panel signs in by itself with the account Excel or your browser remembers, which may be a lead's if you tried the leads' page in the same browser. Choose Sign in as someone else and pick an owner of the programme site, then Publish now. Try the leads' page in a private window to avoid this.",
 "kind": "How to",

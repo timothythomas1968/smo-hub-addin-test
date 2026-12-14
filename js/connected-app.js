@@ -5,19 +5,19 @@
 // status updates (plan items, consents: leadedits.js) back as items on the submissions list; nothing is written to the Hub
 // from here, and nothing is kept on the web host. The plans, the TSA register, RAID and third parties open on the lead's
 // own workstream, with "All workstreams" beside it (Tim, 14 Dec 2026).
-import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.14.7.20261214180814';
-import { GraphSource, Store } from './data.js?v=0.14.7.20261214180814';
-import myreport from './screens/myreport.js?v=0.14.7.20261214180814';
-import request from './screens/request.js?v=0.14.7.20261214180814';
-import execSummary from './screens/exec.js?v=0.14.7.20261214180814';
-import finance from './screens/finance.js?v=0.14.7.20261214180814';
-import plan from './screens/plan.js?v=0.14.7.20261214180814';
-import register from './screens/register.js?v=0.14.7.20261214180814';
-import raid from './screens/raid.js?v=0.14.7.20261214180814';
-import { day1, f100 } from './screens/checklist.js?v=0.14.7.20261214180814';
-import { thirdparties } from './screens/registers.js?v=0.14.7.20261214180814';
-import { PUBLISHED } from './connected.js?v=0.14.7.20261214180814';
-import { pendingText } from './leadedits.js?v=0.14.7.20261214180814';
+import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.14.8.20261214184105';
+import { GraphSource, Store } from './data.js?v=0.14.8.20261214184105';
+import myreport from './screens/myreport.js?v=0.14.8.20261214184105';
+import request from './screens/request.js?v=0.14.8.20261214184105';
+import execSummary from './screens/exec.js?v=0.14.8.20261214184105';
+import finance from './screens/finance.js?v=0.14.8.20261214184105';
+import plan from './screens/plan.js?v=0.14.8.20261214184105';
+import register from './screens/register.js?v=0.14.8.20261214184105';
+import raid from './screens/raid.js?v=0.14.8.20261214184105';
+import { day1, f100 } from './screens/checklist.js?v=0.14.8.20261214184105';
+import { thirdparties } from './screens/registers.js?v=0.14.8.20261214184105';
+import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.14.8.20261214184105';
+import { pendingText } from './leadedits.js?v=0.14.8.20261214184105';
 
 const VIEWS = { report: ['My workstream report', myreport], request: ['Request a change', request],
   plan: ['Exit plan', plan], day1: ['Day 1 plan', day1], f100: ['First 100 days', f100],
@@ -53,13 +53,18 @@ async function client() {
   return g;
 }
 
-function askSettings() {
-  const box = (k, label) => h('div.field', h('label.field-label', { for: 'c-' + k }, label), h('input', { id: 'c-' + k, type: 'text', value: cfg[k] || '' }));
+// The site settings: asked for the first time, and changed later from "Change the site settings" (Tim's Teams test, 14 Dec 2026:
+// a wrong site was kept on the device with no way back). Pasting the leads' web page address into any box fills all three.
+function askSettings(why) {
+  const fill = (v) => ['tenant', 'client', 'site'].forEach((k) => { if (v[k]) document.getElementById('c-' + k).value = v[k]; });
+  const box = (k, label) => h('div.field', h('label.field-label', { for: 'c-' + k }, label), h('input', { id: 'c-' + k, type: 'text', value: cfg[k] || '',
+    oninput: (e) => { const v = fromLeadsAddress(e.target.value); if (v) { fill(v); toast('Filled in from the web page address'); } } }));
   page(h('section.card', h('h2', 'Connect to the programme site'),
-    h('p.small.muted', `Your ${theTeam()} sends you a link with these filled in. They are kept on this device only, and none of them is secret.`),
+    why ? h('div.banner.warn', { style: { margin: '0 0 10px' } }, why) : null,
+    h('p.small.muted', `Your ${theTeam()} sends you a link with these filled in: paste the whole link into any box and all three fill in. ${theTeam().charAt(0).toUpperCase() + theTeam().slice(1)} finds it on the panel's Connected level screen, under The leads' web page. They are kept on this device only, and none of them is secret.`),
     box('tenant', 'Tenant ID'), box('client', 'Application (client) ID'), box('site', 'SharePoint site address'),
     h('button.btn.btn-primary', { type: 'button', onclick: () => {
-      ['tenant', 'client', 'site'].forEach((k) => { cfg[k] = document.getElementById('c-' + k).value.trim(); });
+      ['tenant', 'client', 'site'].forEach((k) => { const raw = document.getElementById('c-' + k).value.trim(); const v = fromLeadsAddress(raw); cfg[k] = v ? v[k] : raw; });
       try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* storage blocked */ }
       start();
     } }, 'Connect')));
@@ -69,7 +74,7 @@ async function start() {
   keepSplash();
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.14.7.20261214180814')).json();
+    const schema = await (await fetch('data/schema.json?v=0.14.8.20261214184105')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {
@@ -91,7 +96,9 @@ async function start() {
     if (e.settings) return askSettings();
     console.error(e);
     page(h('div.banner.warn', /nothing published/.test(e.message || '') ? 'The programme has not been published yet. Ask the programme office to publish it from the TransitionSuite panel (Connected level).' : 'Could not open the programme: ' + (e.message || e)),
-      h('button.btn', { type: 'button', onclick: start }, 'Try again'));
+      h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+        h('button.btn', { type: 'button', onclick: start }, 'Try again'),
+        q.get('source') === 'preview' ? null : h('button.btn', { type: 'button', id: 'change-site', onclick: () => askSettings('Check the three values below: the site address in particular. ' + (e.message || '')) }, 'Change the site settings')));
   }
 }
 
@@ -132,7 +139,8 @@ async function render() {
   document.body.replaceChildren(...keep, h('div.app.app-connected',
     h('header.top', h('div.brand', h('div.brand-text', h('span.brand-name', h('b', 'Transition'), h('span.brand-suite', 'Suite')), h('span.brand-sub', `${n.ProgName || ed('Separation programme')}`))),
       h('div.top-right', h('span.top-label', 'Published'), h('span.top-date', s.src.snap.published ? fmtDate(localSerial(new Date(s.src.snap.published))) : 'not dated'),
-        s.src.who ? h('span.top-label', s.src.who) : null)),
+        s.src.who ? h('span.top-label', s.src.who) : null,
+        q.get('source') === 'preview' ? null : h('button.btn.btn-sm', { type: 'button', id: 'change-site', title: 'The tenant ID, application ID and site this page reads', onclick: () => askSettings() }, 'Site settings'))),
     h('nav', { 'aria-label': 'Views', style: { display: 'flex', gap: '6px', flexWrap: 'wrap', padding: '10px max(16px, env(safe-area-inset-left, 0px))' } },
       Object.entries(VIEWS).filter(([, [, m]]) => !(m.use && n[m.use] === 'N')).map(([k, [l]]) => h('button.fchip', { type: 'button', 'data-k': k, 'aria-pressed': String(k === state.view), onclick: () => go(k) }, l))),
     main));

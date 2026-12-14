@@ -1,1 +1,1 @@
-Add-in 0.14.7 · workbooks v0.11 release candidate · published 2026-12-14 18:08 UTC
+Add-in 0.14.8 · workbooks v0.11 release candidate · published 2026-12-14 18:41 UTC

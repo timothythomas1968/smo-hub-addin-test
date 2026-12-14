@@ -5,11 +5,11 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.14.7.20261214180814';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.14.7.20261214180814';
-import { isoToSerial, ed } from './util.js?v=0.14.7.20261214180814';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.14.7.20261214180814';
-import { open as openXlsx } from './xlsxread.js?v=0.14.7.20261214180814';
+import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.14.8.20261214184105';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.14.8.20261214184105';
+import { isoToSerial, ed } from './util.js?v=0.14.8.20261214184105';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.14.8.20261214184105';
+import { open as openXlsx } from './xlsxread.js?v=0.14.8.20261214184105';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
