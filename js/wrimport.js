@@ -4,9 +4,9 @@
 // new risks, issues and decisions appear as they would after a paste. Several files can be picked at once.
 // The cells read are the report file's Export block A3:H30 (workbook/builder/wr_file_part.py); the paste area is L:S of each
 // section, from row s+5 (wr_part.py PASTE_OFF = 10). Keep the three in step.
-import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.15.0.20261214202135';
-import { fromBlock } from './wrblock.js?v=0.15.0.20261214202135';
-import { open as openBook } from './xlsxread.js?v=0.15.0.20261214202135';
+import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.15.1.20261214211545';
+import { fromBlock } from './wrblock.js?v=0.15.1.20261214211545';
+import { open as openBook } from './xlsxread.js?v=0.15.1.20261214211545';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35, ROWS = 28, COLS = 'ABCDEFGH';

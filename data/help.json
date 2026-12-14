@@ -155,7 +155,7 @@
 },
 {
 "title": "Use TransitionSuite on a phone or tablet",
-"text": "At the Connected level, leads and stakeholders open the leads' web page, or the TransitionSuite app in Teams, on a phone or tablet. On a narrow screen the views move to a bar at the foot: Home (reports in, my items, the next 7 days, decisions needed and the health cards), My items, Report and Calendar, with More for the rest. The panel itself needs Excel on Windows, a Mac or the web: Excel on an iPad or an Android tablet does not run it, but the workbook opens there.",
+"text": "At the Connected level, leads and stakeholders open the leads' web page, or the TransitionSuite app in Teams, on a phone or tablet. On a narrow screen the views move to a bar at the foot: Home (a lead sees only their own report, items, dates and their workstream's decisions; the programme office, the Hub owner and anyone on People in the programme also see reports in and the health cards), My items, Report and TSAs, with More for the rest (Calendar is there). The panel itself needs Excel on Windows, a Mac or the web: Excel on an iPad or an Android tablet does not run it, but the workbook opens there.",
 "kind": "How to",
 "screen": "connect",
 "screenLabel": "Connected level",
@@ -182,12 +182,12 @@
 },
 {
 "title": "Look up a service on a phone",
-"text": "Leads' page, Services: search any service by ID, name or owner, or see My services and My workstream. It shows the exit date, the notice deadline and readiness; tap one for its details.",
+"text": "Leads' page, TSAs (the bar at the foot of a phone) or TSA register: search any service by ID, name or owner; it opens on your own workstream, with All workstreams beside it. Tap a service for its exit date, notice deadline and readiness.",
 "kind": "How to",
 "screen": "connect",
 "screenLabel": "Connected level",
 "sheet": "TSA Register",
-"kw": "service lookup search my services exit date notice phone"
+"kw": "service lookup search my services exit date notice phone tsa"
 },
 {
 "title": "Add a programme date to my calendar",

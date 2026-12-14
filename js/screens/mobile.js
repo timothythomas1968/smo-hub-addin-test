@@ -1,13 +1,13 @@
 // The leads' page on personal devices (Tim, 14 Dec 2026): screens that suit a phone, read from the published Hub.
-// Home (reports in and the health cards), My items, an agenda Calendar, Raise a risk or issue, Decisions needed, Services
-// (look up any service, or see my own) and Who's who. They run on the leads' page only (Teams tab or web page, phone,
+// Home (for the programme office: reports in and the health cards; for everyone else: their own things only), My items, an agenda Calendar, Raise a risk or issue, Decisions needed
+// and Who's who. (Services was dropped for the TSA register, Tim, 14 Dec 2026.) They run on the leads' page only (Teams tab or web page, phone,
 // tablet or computer); the layout follows the screen's width, not the device. Nothing here writes to the Hub: a raised
 // risk or issue is sent as a submission, which the panel brings into RAID as New (Import reports).
-import { h, toast, fmtDate, ed, theTeam, asOf, dateBox, isoToSerial, fieldBox } from '../util.js?v=0.15.0.20261214202135';
-import { reportsIn } from '../counts.js?v=0.15.0.20261214202135';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.15.0.20261214202135';
-import { events, TYPES } from './dates.js?v=0.15.0.20261214202135';
-import { reportedStatus } from '../leadedits.js?v=0.15.0.20261214202135';
+import { h, toast, fmtDate, ed, theTeam, asOf, dateBox, isoToSerial, fieldBox } from '../util.js?v=0.15.1.20261214211545';
+import { reportsIn } from '../counts.js?v=0.15.1.20261214211545';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.15.1.20261214211545';
+import { events, TYPES } from './dates.js?v=0.15.1.20261214211545';
+import { reportedStatus } from '../leadedits.js?v=0.15.1.20261214211545';
 
 const num = (v) => Number(v) || 0;
 const norm = (s) => String(s || '').trim().toLowerCase();
@@ -30,27 +30,32 @@ function seg(options, value, on) {
   return h('div.m-seg', { role: 'group' }, options.map(([k, l]) => h('button.fchip', { type: 'button', 'aria-pressed': String(k === value), onclick: () => on(k) }, l)));
 }
 
-// ---------- Home: reports in, the lead's own counts, then the Hub's health cards
+// ---------- Home. The programme office sees reports in and the health cards; everyone else sees only their own
+// things (their report, their items, the dates, their workstream's decisions). Tim, 14 Dec 2026: other workstreams'
+// reports, set-up gaps and service failures are not put in front of leads; they can still look under More.
 export const mhome = {
   tables: [...new Set([...HEALTH_TABLES, 'tblWorkstreams', 'tblDecisions', 'tblIssues', 'tblRisks', 'tblForums'])],
   render(ctx) {
-    const { store, go } = ctx, n = store.names, T = asOf(n), { who } = me(ctx);
+    const { store, go } = ctx, n = store.names, T = asOf(n), { who, ws } = me(ctx), office = !!ctx.office;
     const ri = reportsIn(store);
-    const mine = myItems(store, who, ctx.myWs).filter((x) => x.mine);
+    const mine = myItems(store, who, ws).filter((x) => x.mine);
     const late = mine.filter((x) => x.late).length;
+    const decs = office || !ws ? openDecisions(store) : openDecisions(store).filter((r) => String(r.get('Workstream')) === String(ws) || isMine(r.get('Owner'), who));
+    const lead = ws && ri.active.includes(ws);
     const tiles = [
-      ['Reports in', `${ri.in.length} of ${ri.active.length}`, ri.waiting.length ? 'Waiting: ' + ri.waiting.join(', ') : 'All in', () => go('report')],
+      office ? ['Reports in', `${ri.in.length} of ${ri.active.length}`, ri.waiting.length ? 'Waiting: ' + ri.waiting.join(', ') : 'All in', () => go('report')]
+        : lead ? ['My report', ri.has(ws) ? 'Sent' : 'Not yet', wsName(store, ws), () => go('report'), ri.has(ws) ? null : 'red'] : null,
       ['My items', String(mine.length), late ? `${late} overdue` : 'None overdue', () => go('mine'), late ? 'red' : null],
       ['Next 7 days', String(events(store).filter((e) => e.d >= T && e.d < T + 7).length), 'dates in the calendar', () => go('calendar')],
-      ['Decisions needed', String(openDecisions(store).length), 'waiting on a forum', () => go('decisions')]
-    ];
+      ['Decisions needed', String(decs.length), office || !ws ? 'waiting on a forum' : 'for your workstream', () => go('decisions')]
+    ].filter(Boolean);
     let cards = null;
-    try { cards = healthCheck(ctx); } catch (e) { cards = h('p.small.muted', 'The health check could not be worked out from what was published.'); }
+    if (office) { try { cards = healthCheck(ctx); } catch (e) { cards = h('p.small.muted', 'The health check could not be worked out from what was published.'); } }
     return h('div.page.m-page',
       head(`Hello${who ? ', ' + who.split(' ')[0] : ''}`, `${n.ProgName || ed('Separation programme')} · reporting month ${n.RD ? fmtDate(num(n.RD)).replace(/^\d+ /, '') : 'not set'} · today ${fmtDate(T)}`),
       h('div.m-tiles', tiles.map(([t, big, sub, open, tone]) => h('button.m-tile', { type: 'button', onclick: open, class: tone || null }, h('span.m-tile-t', t), h('b', big), h('span.m-tile-s', sub)))),
       h('div.m-actions',
-        h('button.btn.btn-primary', { type: 'button', onclick: () => go('report') }, 'Send my report'),
+        office ? null : h('button.btn.btn-primary', { type: 'button', onclick: () => go('report') }, 'Send my report'),
         h('button.btn', { type: 'button', onclick: () => go('raise') }, 'Raise a risk or issue'),
         h('button.btn', { type: 'button', onclick: () => go('request') }, 'Request a change')),
       cards);
@@ -141,55 +146,24 @@ export const agenda = {
 
 // ---------- Decisions needed, by forum
 function openDecisions(store) { return recs(store, 'tblDecisions').filter((r) => ['Open', 'New'].includes(r.get('Status'))); }
+const uiDec = { show: null };
 export const decisions = {
   tables: ['tblDecisions', 'tblForums', 'tblWorkstreams'],
   render(ctx) {
-    const { store, go } = ctx, T = asOf(store.names);
-    const list = openDecisions(store).sort((a, b) => (num(a.get('Needed by')) || 9e9) - (num(b.get('Needed by')) || 9e9));
+    const { store, go } = ctx, T = asOf(store.names), { who, ws } = me(ctx);
+    const scoped = !ctx.office && !!ws;
+    if (!uiDec.show) uiDec.show = scoped ? 'ws' : 'all';
+    const list = openDecisions(store).filter((r) => uiDec.show === 'all' || String(r.get('Workstream')) === String(ws) || isMine(r.get('Owner'), who)).sort((a, b) => (num(a.get('Needed by')) || 9e9) - (num(b.get('Needed by')) || 9e9));
     const forums = [...new Set(list.map((r) => r.get('Decided by') || ''))].sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b));
     return h('div.page.m-page',
       head('Decisions needed', 'Decisions waiting on a forum, soonest first. Read only: decisions are recorded in the Hub.'),
+      scoped ? seg([['ws', 'My workstream'], ['all', 'All workstreams']], uiDec.show, (k) => { uiDec.show = k; ctx.rerender(); }) : null,
       !list.length ? h('p.small.muted', 'No decisions are waiting.') : null,
       forums.map((f) => group(f || 'No forum named yet', list.filter((r) => (r.get('Decided by') || '') === f).map((r) => row({
         title: r.get('Decision needed'), sub: [r.get('Decision ID'), r.get('Workstream') && wsName(store, r.get('Workstream')), r.get('Owner')].filter(Boolean).join(' · '),
         when: num(r.get('Needed by')) ? fmtDate(num(r.get('Needed by')), true) : '', late: num(r.get('Needed by')) > 0 && num(r.get('Needed by')) < T,
         tag: r.get('Status') === 'New' ? { text: 'New', tone: 'amber' } : null,
         open: () => go('raid', { tab: 'DEC', id: r.get('Decision ID') }) })))));
-  }
-};
-
-// ---------- Services: look up any service, or see my own (Tim, 14 Dec 2026)
-const uiSvc = { q: '', show: null };
-export const services = {
-  tables: ['tblTSA', 'tblWorkstreams'],
-  render(ctx) {
-    const { store, go } = ctx, { who, ws } = me(ctx), T = asOf(store.names);
-    const all = recs(store, 'tblTSA').filter((r) => r.get('TSA ID'));
-    const mineOf = (r) => isMine(r.get('Recipient service owner'), who) || isMine(r.get('Provider service owner'), who);
-    const mineN = all.filter(mineOf).length, wsN = ws ? all.filter((r) => String(r.get('Workstream')) === String(ws)).length : 0;
-    if (!uiSvc.show) uiSvc.show = mineN ? 'mine' : wsN ? 'ws' : 'all';
-    const words = norm(uiSvc.q).split(/\s+/).filter(Boolean);
-    let list = uiSvc.q ? all : all.filter((r) => (uiSvc.show === 'mine' ? mineOf(r) : uiSvc.show === 'ws' ? String(r.get('Workstream')) === String(ws) : true));
-    if (words.length) list = list.filter((r) => { const t = norm([r.get('TSA ID'), r.get('Service name'), r.get('Service description'), r.get('Recipient service owner'), r.get('Provider service owner'), r.get('Workstream (full name)')].join(' ')); return words.every((w) => t.includes(w)); });
-    const exitD = (r) => num(r.get('Actual exit date')) || num(r.get('Planned exit date')) || num(r.get('Forecast exit date'));
-    list.sort((a, b) => (exitD(a) || 9e9) - (exitD(b) || 9e9));
-    const results = h('div.m-list', list.slice(0, 80).map((r) => {
-      const ex = exitD(r), nd = num(r.get('Exit notice deadline')), rag = r.get('Exit readiness RAG');
-      const gone = /^(Exited|Terminated)$/.test(r.get('Status'));
-      return row({ title: `${r.get('TSA ID')} ${r.get('Service name')}`,
-        sub: [gone ? ed(r.get('Status')) : `Exit ${ex ? fmtDate(ex) : 'not set'}`, !gone && nd ? `notice by ${fmtDate(nd)}` : '', r.get('Recipient service owner')].filter(Boolean).join(' · '),
-        late: !gone && nd > 0 && nd < T, when: !gone && nd > 0 && nd < T + 30 ? 'Notice ' + fmtDate(nd, true) : '',
-        tag: rag && !gone ? { text: 'Readiness ' + ed(rag), tone: /red/i.test(rag) ? 'red' : /amber/i.test(rag) ? 'amber' : /green/i.test(rag) ? 'green' : null } : null,
-        open: () => go('register', { id: r.get('TSA ID') }) });
-    }));
-    const search = h('input.m-search', { type: 'search', placeholder: 'Find a service: ID, name or owner', 'aria-label': 'Find a service', value: uiSvc.q,
-      oninput: (e) => { uiSvc.q = e.target.value; const pos = e.target.selectionStart; ctx.rerender(); requestAnimationFrame(() => { const s = document.querySelector('.m-search'); if (s) { s.focus(); try { s.setSelectionRange(pos, pos); } catch (x) { /* fine */ } } }); } });
-    return h('div.page.m-page',
-      head('Services', 'Look up any service, or see the ones you own. Tap one for its details.'),
-      search,
-      uiSvc.q ? null : seg([...(mineN ? [['mine', `My services (${mineN})`]] : []), ...(wsN ? [['ws', `My workstream (${wsN})`]] : []), ['all', `All (${all.length})`]], uiSvc.show, (k) => { uiSvc.show = k; ctx.rerender(); }),
-      list.length ? results : h('p.small.muted', uiSvc.q ? 'No service matches.' : 'No services here.'),
-      list.length > 80 ? h('p.small.muted', `Showing 80 of ${list.length}: search to narrow it down.`) : null);
   }
 };
 

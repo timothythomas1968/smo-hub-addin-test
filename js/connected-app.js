@@ -1,36 +1,36 @@
 // TransitionSuite outside Excel (the Connected level; build waves P8): a Teams tab or web page for leads and executives.
-// connected.html?tenant=&client=&site=&view=home|mine|report|calendar|raise|request|services|decisions|exec|finance|plan|day1|f100|register|raid|thirdparties|people&ws=CUS
+// connected.html?tenant=&client=&site=&view=home|mine|report|calendar|raise|request|decisions|exec|finance|plan|day1|f100|register|raid|thirdparties|people&ws=CUS
 //   (&source=preview: the demo, no sign-in; &me=<name>: whom the demo signs in as)
 // It reads the snapshot the Hub publishes to the programme's SharePoint site and runs the panel's own screens on it
 // (GraphSource in data.js). Leads send their workstream report, change requests and
 // status updates (plan items, consents: leadedits.js) back as items on the submissions list; nothing is written to the Hub
 // from here, and nothing is kept on the web host. The plans, the TSA register, RAID and third parties open on the lead's
 // own workstream, with "All workstreams" beside it (Tim, 14 Dec 2026).
-import { h, toast, fmtDate, setEdition, ed, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.15.0.20261214202135';
-import { GraphSource, Store } from './data.js?v=0.15.0.20261214202135';
-import myreport from './screens/myreport.js?v=0.15.0.20261214202135';
-import request from './screens/request.js?v=0.15.0.20261214202135';
-import execSummary from './screens/exec.js?v=0.15.0.20261214202135';
-import finance from './screens/finance.js?v=0.15.0.20261214202135';
-import plan from './screens/plan.js?v=0.15.0.20261214202135';
-import register from './screens/register.js?v=0.15.0.20261214202135';
-import raid from './screens/raid.js?v=0.15.0.20261214202135';
-import { day1, f100 } from './screens/checklist.js?v=0.15.0.20261214202135';
-import { thirdparties } from './screens/registers.js?v=0.15.0.20261214202135';
-import { mhome, mine, agenda, raise, decisions, services, people } from './screens/mobile.js?v=0.15.0.20261214202135';
-import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.15.0.20261214202135';
-import { pendingText } from './leadedits.js?v=0.15.0.20261214202135';
+import { h, toast, fmtDate, setEdition, ed, team, theTeam, localSerial, keepSplash, endSplash } from './util.js?v=0.15.1.20261214211545';
+import { GraphSource, Store } from './data.js?v=0.15.1.20261214211545';
+import myreport from './screens/myreport.js?v=0.15.1.20261214211545';
+import request from './screens/request.js?v=0.15.1.20261214211545';
+import execSummary from './screens/exec.js?v=0.15.1.20261214211545';
+import finance from './screens/finance.js?v=0.15.1.20261214211545';
+import plan from './screens/plan.js?v=0.15.1.20261214211545';
+import register from './screens/register.js?v=0.15.1.20261214211545';
+import raid from './screens/raid.js?v=0.15.1.20261214211545';
+import { day1, f100 } from './screens/checklist.js?v=0.15.1.20261214211545';
+import { thirdparties } from './screens/registers.js?v=0.15.1.20261214211545';
+import { mhome, mine, agenda, raise, decisions, people } from './screens/mobile.js?v=0.15.1.20261214211545';
+import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.15.1.20261214211545';
+import { pendingText } from './leadedits.js?v=0.15.1.20261214211545';
 
 // The views, in the order of the row of buttons. On a phone-width screen the row becomes a bar at the foot of the screen with
-// Home, My items, Report and Calendar, and More for the rest (Tim, 14 Dec 2026: personal devices). Which layout shows
+// Home, My items, Report and TSAs (the TSA register), and More for the rest (Tim, 14 Dec 2026: personal devices). Which layout shows
 // depends only on the width of the screen (CSS), not on what the device is: a tablet held upright, or a narrow
 // window on a computer, gets the phone bar too.
 const VIEWS = { home: ['Home', mhome], mine: ['My items', mine], report: ['My workstream report', myreport], calendar: ['Calendar', agenda],
-  raise: ['Raise a risk or issue', raise], request: ['Request a change', request], services: ['Services', services],
+  raise: ['Raise a risk or issue', raise], request: ['Request a change', request],
   decisions: ['Decisions needed', decisions], exec: ['Executive summary', execSummary], finance: ['Finance', finance],
   plan: ['Exit plan', plan], day1: ['Day 1 plan', day1], f100: ['First 100 days', f100],
   register: ['TSA register', register], raid: ['RAID', raid], thirdparties: ['Third parties', thirdparties], people: ["Who's who", people] };
-const BAR = [['home', 'Home', '⌂'], ['mine', 'My items', '✓'], ['report', 'Report', '✎'], ['calendar', 'Calendar', '▦']];
+const BAR = [['home', 'Home', '⌂'], ['mine', 'My items', '✓'], ['report', 'Report', '✎'], ['register', 'TSAs', '▤']];   // Tim, 14 Dec 2026: TSAs, not Calendar
 // panel screens a card or link may name, and the leads' page view that shows the same thing
 const ALIAS = { dates: 'calendar', changes: 'request', people: 'people' };
 const q = new URLSearchParams(location.search);
@@ -84,7 +84,7 @@ async function start() {
   keepSplash();
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.15.0.20261214202135')).json();
+    const schema = await (await fetch('data/schema.json?v=0.15.1.20261214211545')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {
@@ -129,6 +129,17 @@ function myWs(s) {
   return state.myWs;
 }
 
+// The programme office (Tim, 14 Dec 2026): the Hub owner, the team's lead, or anyone on People in the programme
+// (Workstream code or function "Programme"). They get the whole Home; everyone else, a Home of their own things only.
+// Leads can still open the programme-wide views themselves; they are just not put in front of them.
+function isOffice(s) {
+  if (state.office !== undefined) return state.office;
+  const norm = (v) => String(v || '').trim().toLowerCase(), who = norm(s.src.who), prog = ['programme', 'program'];
+  const p = who && s.has('tblPeople') ? s.records('tblPeople').find((r) => norm(r.get('Name')) === who) : null;
+  state.office = !!who && (norm(s.names.HubOwner) === who || !!p && (prog.includes(norm(p.get('Workstream code'))) || prog.includes(norm(p.get('Workstream or function'))) || norm(p.get('Role')) === norm(`${team()} lead`)));
+  return state.office;
+}
+
 // Updates this person sent that the published Hub does not show yet: a refresh shows the old status otherwise (Tim, 14 Dec 2026)
 function pendingBanner(s, mod) {
   const tabs = new Set(mod.tables || []);
@@ -169,7 +180,7 @@ async function render() {
         q.get('source') === 'preview' ? null : h('button.btn', { type: 'button', onclick: () => askSettings() }, 'Site settings'))) : null));
   try {
     await s.need([...new Set([...(mod.tables || []), 'tblPeople'])]);
-    const ctx = { store: s, go, arg: state.arg, rerender: render, changeRD: () => toast(`The reporting date is set by ${theTeam()} in the Hub.`), preview: false, connected: true, myWs: myWs(s) };
+    const ctx = { store: s, go, arg: state.arg, rerender: render, changeRD: () => toast(`The reporting date is set by ${theTeam()} in the Hub.`), preview: false, connected: true, myWs: myWs(s), office: isOffice(s) };
     main.replaceChildren(...[pendingBanner(s, mod)].filter(Boolean), mod.render(ctx));
     endSplash();
     document.title = `${label} · TransitionSuite`;
