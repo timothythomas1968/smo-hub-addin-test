@@ -3,7 +3,7 @@
 // builder: workbook/builder/model_part.py), column by column, and writes what it finds, once, to the model log on the same sheet
 // (TS_MLog: date, who, sheet, what). The log is for support: the client cannot see the About sheet from Excel's menus.
 // norm(), pattern() and fnv() must stay the same as in workbook/builder/fingerprint.py.
-import { h, toast } from './util.js?v=0.14.8.20261214184105';
+import { h, toast } from './util.js?v=0.14.10.20261214190902';
 
 const STR = /"(?:[^"]|"")*"/g;
 const REF = /(?<![A-Z0-9_.$])(\$?)([A-Z]{1,3})(\$?)([0-9]+)(?![0-9A-Z_(])/g;
@@ -88,7 +88,7 @@ export async function checkModel() {
     const reads = [];
     for (const [name, cols] of Object.entries(fp.sheets)) {
       if (!have.has(name)) { findings.push({ sheet: name, what: 'Sheet renamed or deleted' }); continue; }
-      const u = wb.worksheets.getItem(name).getUsedRangeOrNullObject(true).load('formulas,address,isNullObject');
+      const u = wb.worksheets.getItem(name).getUsedRangeOrNullObject(true).load('formulas,address');
       reads.push([name, cols, u]);
     }
     await ctx.sync();
@@ -158,11 +158,11 @@ export async function logFindings(store, findings) {
 
 /** Once a week when the panel opens: a quiet check. Only says something when it finds a change. */
 export async function weeklyCheck(store) {
-  const last = Number(store.getSetting('model-check-last') || 0);
+  const last = Number(store.src.getSetting('model-check-last') || 0);
   if (Date.now() - last < 7 * 86400000) return;
   const r = await checkModel();
   if (r.none) return;
-  await store.setSetting('model-check-last', Date.now());
+  await store.src.setSetting('model-check-last', Date.now());
   await logFindings(store, r.findings);
   if (r.findings.length) toast(`The model check found ${r.findings.length} change(s) to TransitionSuite's own sheets. See Help › About TransitionSuite.`, true);
 }
@@ -176,7 +176,7 @@ export function modelCheckBox(store, inExcel) {
       const r = await checkModel();
       if (r.none) { out.replaceChildren(h('span.muted', r.none)); return; }
       await logFindings(store, r.findings);
-      await store.setSetting('model-check-last', Date.now());
+      await store.src.setSetting('model-check-last', Date.now());
       out.replaceChildren(r.findings.length
         ? h('div', h('div.banner.warn', `${r.findings.length} change(s) to TransitionSuite's own sheets. These parts are not covered by support until they are put back (Undo, or ask Whisper Consulting). Your own columns and sheets are fine.`),
           h('ul', { style: { margin: '6px 0 0 16px', maxHeight: '180px', overflowY: 'auto' } }, ...r.findings.slice(0, 60).map((f) => h('li', (f.sheet ? f.sheet + ': ' : '') + f.what))))
