@@ -5,11 +5,11 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.14.1.20261214154812';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.14.1.20261214154812';
-import { isoToSerial } from './util.js?v=0.14.1.20261214154812';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.14.1.20261214154812';
-import { open as openXlsx } from './xlsxread.js?v=0.14.1.20261214154812';
+import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.14.2.20261214160409';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.14.2.20261214160409';
+import { isoToSerial, ed } from './util.js?v=0.14.2.20261214160409';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.14.2.20261214160409';
+import { open as openXlsx } from './xlsxread.js?v=0.14.2.20261214160409';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -59,19 +59,34 @@ export async function settingsFromHub(file) {
   return null;
 }
 export async function saveConnectConfig(store, cfg) { await store.src.setSetting(KEY, cfg); }
-/** The address of the leads' web page for these settings ('' until the Connected level is set up). */
-export function leadsPage(store) {
+/** The address of the leads' web page for these settings ('' until the Connected level is set up). With a workstream code,
+ *  the page opens on that workstream (ws=): the link for one lead (Tim, 14 Dec 2026). */
+export function leadsPage(store, code) {
   const cfg = connectConfig(store);
   if (!(cfg.tenant && cfg.client && cfg.site)) return '';
   const u = new URL('connected.html', location.href);
-  u.search = new URLSearchParams({ tenant: cfg.tenant, client: cfg.client, site: cfg.site });
+  u.search = new URLSearchParams({ tenant: cfg.tenant, client: cfg.client, site: cfg.site, ...(code ? { ws: code } : {}) });
   return u.href;
+}
+/** The active workstreams with their lead on our side and the lead's email (People): [{code, name, lead, email}]. */
+export function wsLeads(store) {
+  const side = store.names.Perspective === 'Seller' ? 'Seller lead' : 'Buyer lead';
+  const mail = store.has('tblPeople') ? Object.fromEntries(store.records('tblPeople').map((r) => [r.get('Name'), r.get('Email')])) : {};
+  return store.records('tblWorkstreams').filter((r) => r.get('Code') && r.get('Active (Y/N)') !== 'N')
+    .map((r) => ({ code: String(r.get('Code')), name: String(r.get('Name') || r.get('Code')), lead: String(r.get(side) || ''), email: String(mail[r.get(side)] || '') }));
+}
+/** The email that sends one lead their own link: [subject, body]. */
+export function linkEmail(store, w) {
+  const prog = store.names.ProgName || ed('the separation programme');
+  return [`Your TransitionSuite page for ${w.name}`,
+    ed(`Hello${w.lead ? ' ' + w.lead.split(' ')[0] : ''},\n\nThis is your page for ${prog}. It opens on ${w.name}: your workstream report, your exit plan, Day 1 and First 100 days tasks, the TSA register, RAID and third-party consents. You can set the status of your plan items and consents there, send your report and ask for changes.\n\n`)
+    + leadsPage(store, w.code) + ed(`\n\nSign in with your work account. If TransitionSuite is in Teams, the tab shows the same page.\n\nThank you.`)];
 }
 /** How a lead sends a report, for the emails that ask for one (Tim, 8 Dec 2026): at the Connected level the leads' own page
  *  (Teams tab or web page); otherwise the report file. Never a link to the Hub workbook: leads do not work in the Hub, and a
  *  link to it opens whichever sheet it was last saved on. */
 export function howToReport(store, code) {
-  const page = leadsPage(store);
+  const page = leadsPage(store, code);
   if (page) return `open the TransitionSuite tab in Teams, or this page in your browser, choose My workstream report${code ? ` (${code})` : ''}, and send your report from there:\n${page}`;
   return 'fill in your workstream report file and send it back by email. Ask if you need a fresh copy of the file';
 }

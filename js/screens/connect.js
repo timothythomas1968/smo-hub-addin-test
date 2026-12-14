@@ -1,16 +1,50 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.14.1.20261214154812';
-import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, AUTO_HELP, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.14.1.20261214154812';
-import { openReportImport } from '../wrimport.js?v=0.14.1.20261214154812';
+import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.14.2.20261214160409';
+import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.14.2.20261214160409';
+import { openReportImport } from '../wrimport.js?v=0.14.2.20261214160409';
 
 const ui = { subs: null, loading: false, error: '', busy: false, checked: 0 };
 // a time where the reader is, not in UTC
 const when = (iso) => { const d = new Date(iso); return isNaN(d) ? String(iso) : `${fmtDate(localSerial(d))} at ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 
+// The link for one workstream (Tim, 14 Dec 2026): pick the workstream, and its own link shows, with Copy and Email it.
+// The page then opens on that workstream. In Teams there is no link: the tab finds the workstream from People, by name.
+function wsLink(ctx) {
+  const { store } = ctx;
+  const list = wsLeads(store);
+  if (!list.length) return null;
+  const out = h('div', { style: { marginTop: '8px' } });
+  const pick = h('select', { id: 'ws-link', 'aria-label': 'Workstream for the link' }, h('option', { value: '' }, 'Choose a workstream…'),
+    list.map((w) => h('option', { value: w.code }, `${w.name} (${w.code})`)));
+  const show = () => {
+    const w = list.find((x) => x.code === pick.value);
+    if (!w) { out.replaceChildren(); return; }
+    const url = leadsPage(store, w.code);
+    const [subj, body] = linkEmail(store, w);
+    const copy = async () => {
+      try { await navigator.clipboard.writeText(url); toast('Link copied'); return; } catch (e) { /* the clipboard can be blocked in the panel: select and copy instead */ }
+      const r = document.createRange(); r.selectNodeContents(link); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      try { toast(document.execCommand('copy') ? 'Link copied' : 'Link selected: press Ctrl+C (Cmd+C on a Mac) to copy it'); } catch (e) { toast('Link selected: press Ctrl+C (Cmd+C on a Mac) to copy it'); }
+    };
+    const link = h('span.ws-url', { style: { wordBreak: 'break-all', userSelect: 'all', display: 'block', background: 'var(--input)', border: '1px solid var(--line)', borderRadius: '6px', padding: '6px 8px', margin: '6px 0' } }, url);
+    out.replaceChildren(link,
+      h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+        h('button.btn.btn-sm', { type: 'button', onclick: copy }, 'Copy'),
+        h('a.btn.btn-sm', { href: `mailto:${encodeURIComponent(w.email)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`, target: '_blank', rel: 'noopener', style: { textDecoration: 'none' } }, 'Email it'),
+        h('span.small.muted', w.lead ? `To ${w.lead}${w.email ? '' : ' (no email on People yet: add it, or type it in the email)'}` : 'No lead named for this workstream yet')));
+  };
+  pick.addEventListener('change', show);
+  return h('div', { style: { marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--line-soft)' } },
+    h('label.field-label', { for: 'ws-link' }, 'A link for one workstream'),
+    h('div.small.muted', { style: { margin: '0 0 6px' } }, 'The page opens on that workstream. Choose one to see its link.'),
+    pick, out,
+    h('div.small.muted', { style: { marginTop: '8px' } }, 'In Teams there is no link: the tab opens on the workstream the person leads on People, so their name there must match their Microsoft 365 name exactly.'));
+}
+
 export default {
-  tables: ['tblChange', 'tblWorkstreams'],
+  tables: ['tblChange', 'tblWorkstreams', 'tblPeople'],
   render(ctx) {
     const { store } = ctx;
     const cfg = connectConfig(store);
@@ -93,7 +127,8 @@ export default {
           box('site', 'SharePoint site address', 'https://yourcompany.sharepoint.com/sites/YourProject', ed('Open the programme\'s SharePoint site and copy the address up to the site\'s name, e.g.') + ' https://yourcompany.sharepoint.com/sites/YourProject.'),
           h('button.btn.btn-primary', { type: 'button', onclick: save }, 'Save'),
           ready ? h('div.small', { style: { marginTop: '10px' } }, h('b', 'The leads\' web page: '), h('span', { style: { wordBreak: 'break-all', userSelect: 'all' } }, leadsPage(store)),
-            h('div.small.muted', 'Send it to the leads, or ask your IT team to add the TransitionSuite Teams app, which opens the same page in a tab.')) : null),
+            h('div.small.muted', 'Send it to the leads, or ask your IT team to add the TransitionSuite Teams app, which opens the same page in a tab.'),
+            wsLink(ctx)) : null),
         h('section.card', { style: { flex: '1 1 320px', minWidth: 0 } }, h('h2.cap', '2. Publish the Hub'),
           h('p.small.muted', 'Leads see the Hub as it was when you last published. With automatic publishing on, the panel publishes by itself when you set a new reporting date, after you take in reports and requests, when you open the Hub if the last publish is more than a day old, and shortly after you type a comment on the executive summary or Finance. Publish now publishes straight away.'),
           // hover help on the switch (Tim, 9 Dec 2026): what it does, and when

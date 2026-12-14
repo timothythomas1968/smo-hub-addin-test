@@ -1,9 +1,9 @@
 // Home: the month at a glance, built live from the workbook.
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.14.1.20261214154812';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates } from '../counts.js?v=0.14.1.20261214154812';
-import { readinessOf } from '../readiness.js?v=0.14.1.20261214154812';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.14.1.20261214154812';
-import * as C from '../connected.js?v=0.14.1.20261214154812';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.14.2.20261214160409';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates } from '../counts.js?v=0.14.2.20261214160409';
+import { readinessOf } from '../readiness.js?v=0.14.2.20261214160409';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.14.2.20261214160409';
+import * as C from '../connected.js?v=0.14.2.20261214160409';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's
@@ -99,7 +99,11 @@ export default {
       const to = [...new Set(leads.map((l) => mail[l]).filter(Boolean))];
       if (!to.length) { toast('No email addresses for the workstream leads yet: add them on the People sheet or in the set-up wizard', true); return; }
       const subj = `Workstream reports for ${periodLabel(RD)}`;
-      const body = ed(`Hello all,\n\nPlease send your workstream report for ${periodLabel(RD)} by the usual date. To do that, `) + C.howToReport(store) + ed('.\n\nThank you.');
+      // At the Connected level each lead gets their own link, opening on their workstream (Tim, 14 Dec 2026)
+      const own = C.leadsPage(store) ? C.wsLeads(store).map((w) => `${w.name}${w.lead ? ' (' + w.lead + ')' : ''}:\n${C.leadsPage(store, w.code)}`).join('\n\n') : '';
+      const body = own
+        ? ed(`Hello all,\n\nPlease send your workstream report for ${periodLabel(RD)} by the usual date. Open the TransitionSuite tab in Teams, or your own link below in your browser, and send your report from My workstream report.\n\n`) + own + ed('\n\nThank you.')
+        : ed(`Hello all,\n\nPlease send your workstream report for ${periodLabel(RD)} by the usual date. To do that, `) + C.howToReport(store) + ed('.\n\nThank you.');
       window.open(`mailto:?bcc=${encodeURIComponent(to.join(';'))}&subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`, '_blank');
       setTick('start', true).then(() => ctx.rerender());
     };

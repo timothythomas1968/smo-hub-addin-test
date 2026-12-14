@@ -136,6 +136,15 @@
 "kw": "leads Teams web page read only own workstream view plans register RAID consents"
 },
 {
+"title": "Send a lead their own link",
+"text": "Connected level, A link for one workstream: choose the workstream and its own link shows, opening the leads' page on that workstream. Copy it, or Email it to the lead named for that workstream (their email from People). Home's Email the leads gives every lead their own link too. In Teams there is no link: the tab opens on the workstream the person leads on People, so their name there must match their Microsoft 365 name.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": null,
+"kw": "link URL lead workstream copy email share web page address ws"
+},
+{
 "title": "Status updates from leads",
 "text": "Leads set the status of an exit plan activity (Not started, In progress with a %, Delayed or Complete), a Day 1 or First 100 days task, or a third-party consent from Teams or the web page. The panel applies them by itself when the Hub opens or on Check for new submissions, logs each under the lead's name on the Change log, and publishes again. Dates and descriptions never change this way: they go through change requests.",
 "kind": "How to",
