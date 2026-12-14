@@ -2,13 +2,14 @@
 // change") and it lists the places in the Hub that cover it: how-to steps, panel screens, sheets and sections of the guides,
 // each with a button to go there. The index is src/data/help.json, built by tools/make_help.py. Nothing leaves the
 // computer: the index comes with the add-in's own files and the search runs here.
-import { h, ed, toast } from './util.js?v=0.14.3.20261214162338';
-import { VERSION } from './app.js?v=0.14.3.20261214162338';
+import { h, ed, toast } from './util.js?v=0.14.5.20261214165803';
+import { modelCheckBox } from './modelcheck.js?v=0.14.5.20261214165803';
+import { VERSION } from './app.js?v=0.14.5.20261214165803';
 
 let INDEX = null;
 async function index() {
   if (!INDEX) {
-    const res = await fetch('data/help.json?v=0.14.3.20261214162338');
+    const res = await fetch('data/help.json?v=0.14.5.20261214165803');
     if (!res.ok) throw new Error('the help index is missing from the add-in\'s files');
     INDEX = (await res.json()).items.map((x) => ({ ...x, hay: norm(`${x.title} ${x.kw || ''} ${x.text} ${x.sheet || ''} ${x.screenLabel || ''}`), t: norm(x.title) }));
   }
@@ -56,6 +57,8 @@ function about(ctx) {
       row('Panel', 'Version ' + VERSION),
       row('Workbook', n.TS_Version ? `Version ${n.TS_Version}${n.TS_Build ? ' · build ' + n.TS_Build : ''}` : 'A Hub from before the build stamp'),
       row(lic.startsWith('Demo') ? 'Copy' : 'Licensed to', lic && lic !== '-' ? lic : ''),
+      h('div.muted', { style: { marginTop: '6px' } }, ed('You may add your own columns to the right of a table (under "Your columns") and your own sheets after ▸ YOUR SHEETS, and change dropdown lists, formatting and input cells. Changing TransitionSuite\'s own formulas, headings, columns or rows is not covered by support until it is put back.')),
+      modelCheckBox(ctx.store, ctx.inExcel),
       h('div.muted', { style: { marginTop: '6px' } }, ed('© 2026 Whisper Consulting LLC. All rights reserved. TransitionSuite is licensed, not sold: use it for the licensed programme as your licence agreement allows.'))));
 }
 

@@ -190,6 +190,24 @@
 "kw": "about version licence license copyright build whisper consulting"
 },
 {
+"title": "Check whether TransitionSuite's own sheets have been changed",
+"text": "Help, About TransitionSuite, Check the model: compares every TransitionSuite formula, heading, table and name with how the Hub was built, and lists what changed. The panel also checks once a week. In the workbook alone, Data Quality check DQ-40 and the list under the checks show it.",
+"kind": "How to",
+"screen": null,
+"screenLabel": null,
+"sheet": "Data Quality",
+"kw": "about"
+},
+{
+"title": "Add your own columns or sheets",
+"text": "To the right of any table, where it says Your columns: type a heading and the table takes the column in. Your own sheets go after the YOUR SHEETS tab. Both stay supported and are carried across in an upgrade. Don't change TransitionSuite's own formulas, headings, columns or rows.",
+"kind": "How to",
+"screen": null,
+"screenLabel": null,
+"sheet": "Data Quality",
+"kw": "own columns"
+},
+{
 "title": "Choose which parts of the Hub you use",
 "text": "Set-up wizard, Which parts you use: switch off the parts you don't need (pass-through, work orders, Day 1 and so on). They leave the menu, Home and the reports.",
 "kind": "How to",
@@ -1109,6 +1127,12 @@
 {
 "title": "After the dry run",
 "text": "Send back the timings and the \"where it got complicated\" notes. Each one becomes either a fix to the product or a line in this guide.",
+"kind": "Guide",
+"guide": "Getting started"
+},
+{
+"title": "Adapting your Hub safely",
+"text": "The Hub is yours to fill in and to extend, in set places. Stay within them and everything stays supported. | You may | Where | |---|---| | Add your own columns | To the right of a table, where it says Your columns ▸. Type a heading and the table takes the column in. | | Add your own sheets | After the ▸ YOUR SHEETS tab, at the end. | | Change dropdown lists | On Lists and Start Here (workstreams, …",
 "kind": "Guide",
 "guide": "Getting started"
 }

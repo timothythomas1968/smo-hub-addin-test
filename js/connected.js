@@ -5,11 +5,11 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.14.3.20261214162338';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.14.3.20261214162338';
-import { isoToSerial, ed } from './util.js?v=0.14.3.20261214162338';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.14.3.20261214162338';
-import { open as openXlsx } from './xlsxread.js?v=0.14.3.20261214162338';
+import { writeBlock, otherMonth, addedLine } from './wrimport.js?v=0.14.5.20261214165803';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.14.5.20261214165803';
+import { isoToSerial, ed } from './util.js?v=0.14.5.20261214165803';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.14.5.20261214165803';
+import { open as openXlsx } from './xlsxread.js?v=0.14.5.20261214165803';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -135,8 +135,15 @@ export async function publish(store) {
   const cfg = connectConfig(store);
   const g = await graphClient(cfg);
   const snap = await buildSnapshot(store);
-  const r = await g.publishSnapshot(snap, PUBLISHED);
-  await store.src.setSetting('connected-last', { at: r.stamp || snap.published, parts: r.parts, chars: r.chars });
+  let r;
+  try { r = await g.publishSnapshot(snap, PUBLISHED); }
+  catch (e) {
+    // 403: signed in, but this account may not add items to the published list (Tim's test, 14 Dec 2026): say who it is
+    const who = g.account || '';
+    if (e.status === 403) throw Object.assign(new Error(`${who ? who + ' is' : 'The account signed in is'} not allowed to add to the "${PUBLISHED}" list (403). Publish as an owner of the programme site; leads can only read that list.`), { status: 403, account: who });
+    throw e;
+  }
+  await store.src.setSetting('connected-last', { at: r.stamp || snap.published, parts: r.parts, chars: r.chars, by: g.account || '' });
   if (publishDue(store)) await store.src.setSetting('connected-due', null);
   return r;
 }
