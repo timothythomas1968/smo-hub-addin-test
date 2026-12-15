@@ -67,6 +67,13 @@
         }
         if (host.kind === 'office') {
           state.method = 'Office dialog';
+          // Excel for Mac (Tim, 15 Dec 2026): no displayDialogAsync where Excel offers no dialog, e.g. inside the full window
+          if (!(Office.context.ui && typeof Office.context.ui.displayDialogAsync === 'function')) {
+            const why = state.silentError ? ` (Signing in by itself did not work either: ${state.silentError}.)` : '';
+            return no(new Error((/[?&]mode=window\b/.test(location.search)
+              ? 'The sign-in window cannot open from the full window. Choose Back to the panel, then Publish now there.'
+              : 'Excel did not offer a sign-in window here. Close the panel and open it again, then choose Publish now.') + why));
+          }
           return Office.context.ui.displayDialogAsync(authUrl(pick), { height: 60, width: 30, promptBeforeOpen: needsPrompt() }, (res) => {
             if (res.status !== Office.AsyncResultStatus.Succeeded) return no(new Error(`Office dialog could not open (${res.error.code}: ${res.error.message})${state.silentError ? '. Silent sign-in had failed first: ' + state.silentError : ''}`));
             const d = res.value;
