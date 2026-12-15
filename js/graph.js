@@ -35,6 +35,11 @@
     const authUrl = (pick) => { const u = new URL('auth.html', cfg.base || location.href); u.search = new URLSearchParams(Object.assign({ tenant: cfg.tenant, client: cfg.client, teams: host.kind === 'teams' ? '1' : '0' }, pick ? { prompt: 'select_account' } : {})); return u.href; };
 
     async function silent() {
+      // The full window (an Office dialog) cannot sign in itself: it borrows the panel's sign-in (Tim, 15 Dec 2026)
+      if (cfg.tokenFrom) {
+        try { const t = await cfg.tokenFrom(); tok = { access: t.access, until: t.until }; state.method = 'through the panel'; return true; }
+        catch (e) { state.silentError = String(e && e.message || e); return false; }
+      }
       // after Sign in as someone else, never fall back silently to the account Office or Teams is signed in with
       if (!host.naa || !window.msal || cfg.signin === 'window' || state.picked) return false;
       try {
@@ -69,9 +74,9 @@
           state.method = 'Office dialog';
           // Excel for Mac (Tim, 15 Dec 2026): no displayDialogAsync where Excel offers no dialog, e.g. inside the full window
           if (!(Office.context.ui && typeof Office.context.ui.displayDialogAsync === 'function')) {
-            const why = state.silentError ? ` (Signing in by itself did not work either: ${state.silentError}.)` : '';
+            const why = state.silentError && !/[?&]mode=window\b/.test(location.search) ? ` (Signing in by itself did not work either: ${state.silentError}.)` : '';
             return no(new Error((/[?&]mode=window\b/.test(location.search)
-              ? 'The sign-in window cannot open from the full window. Choose Back to the panel, then Publish now there.'
+              ? (state.silentError || 'The sign-in window cannot open from the full window. Choose Back to the panel, then Publish now there.')
               : 'Excel did not offer a sign-in window here. Close the panel and open it again, then choose Publish now.') + why));
           }
           return Office.context.ui.displayDialogAsync(authUrl(pick), { height: 60, width: 30, promptBeforeOpen: needsPrompt() }, (res) => {
@@ -149,6 +154,7 @@
       async start() { host = await detectHost(); return host; },
       signIn, switchAccount, call, siteId,
       /** Signed in, or able to sign in without a window (for automatic publishing, which must never pop one up). */
+      get token() { return tok && Date.now() < tok.until ? { access: tok.access, until: tok.until } : null; },
       async trySilent() { if (tok && Date.now() < tok.until) return true; return silent(); }, listId, listItems, listAdd, listUpdate, listDelete,
       async json(path) { const sid = await siteId(); const t = await call(`/sites/${sid}/drive/root:/${inFolder(path)}:/content`); return typeof t === 'string' ? JSON.parse(t) : t; },
       async put(path, obj) { const sid = await siteId(); return call(`/sites/${sid}/drive/root:/${inFolder(path)}:/content`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj, null, 2) }); },

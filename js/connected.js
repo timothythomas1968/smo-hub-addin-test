@@ -5,11 +5,12 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.15.6.20261215210956';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.15.6.20261215210956';
-import { isoToSerial, ed } from './util.js?v=0.15.6.20261215210956';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.15.6.20261215210956';
-import { open as openXlsx } from './xlsxread.js?v=0.15.6.20261215210956';
+import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.15.7.20261215212051';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.15.7.20261215212051';
+import { isoToSerial, ed } from './util.js?v=0.15.7.20261215212051';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.15.7.20261215212051';
+import { open as openXlsx } from './xlsxread.js?v=0.15.7.20261215212051';
+import { inWindow, panelToken } from './window.js?v=0.15.7.20261215212051';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -101,7 +102,7 @@ export async function graphClient(cfg) {
   if (!window.GraphClient) await load('js/graph.js');
   if (!window.GraphClient) throw new Error('the Microsoft 365 connection could not be loaded');
   const k = [cfg.tenant, cfg.client, cfg.site].join('|');
-  if (!client || clientKey !== k) { client = window.GraphClient.create({ tenant: cfg.tenant, client: cfg.client, site: cfg.site, base: location.href }); clientKey = k; await client.start(); }
+  if (!client || clientKey !== k) { client = window.GraphClient.create({ tenant: cfg.tenant, client: cfg.client, site: cfg.site, base: location.href, tokenFrom: inWindow ? panelToken : undefined }); clientKey = k; await client.start(); }
   return client;
 }
 

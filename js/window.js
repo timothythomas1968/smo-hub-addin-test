@@ -36,6 +36,10 @@ function receiver(onMessage) {
 
 // ---------------------------------------------------------------- the panel's side: open the window and answer it
 let dialog = null;
+// The full window cannot open Microsoft's sign-in window (a dialog cannot open another), so it asks the panel for its
+// Microsoft 365 sign-in (Tim, 15 Dec 2026: Publish now failed in the full window on the Mac). The panel answers with onTokenRequest.
+let tokenRequest = null;
+export function onTokenRequest(fn) { tokenRequest = fn; }
 export const windowOpen = () => !!dialog;
 
 /** Open the full window. onOpen() runs once it is open; onClosed() when the user closes it. */
@@ -55,6 +59,13 @@ export function openFullWindow(src, { onOpen, onClosed, onError }) {
       }
       if (msg.t === 'close') { try { dialog.close(); } catch (e) { /* already closed */ } dialog = null; onClosed && onClosed(); return; }
       if (msg.t !== 'call') return;
+      if (msg.m === 'graphToken') {
+        try {
+          if (!tokenRequest) throw new Error('The panel cannot sign in for the full window.');
+          send({ t: 'reply', id: msg.id, ok: true, v: await tokenRequest() });
+        } catch (e) { send({ t: 'reply', id: msg.id, ok: false, e: (e && e.message) || String(e) }); }
+        return;
+      }
       if (!CALLS.includes(msg.m) || typeof src[msg.m] !== 'function') { send({ t: 'reply', id: msg.id, ok: false, e: `The panel cannot do "${msg.m}".` }); return; }
       const t0 = performance.now();
       try {
@@ -70,9 +81,13 @@ export function notifyWindow(obj) { if (dialog) sendParts((s) => dialog.messageC
 export function closeFullWindow() { if (dialog) { try { dialog.close(); } catch (e) { /* closed */ } dialog = null; } }
 
 // ---------------------------------------------------------------- the window's side: the same calls as ExcelSource, through the panel
+let relay = null;
+/** The window's side: the panel's Microsoft 365 sign-in, as { access, until }. */
+export const panelToken = () => { if (!relay) throw new Error('The full window is not connected to the panel.'); return relay.call('graphToken'); };
 export class RelaySource {
   constructor() { this.kind = 'excel'; this.pending = new Map(); this.settings = {}; this.n = 0; this.onEvent = null; this.calls = []; }
   connect() {
+    relay = this;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('The full window could not reach the panel. Close this window and open it again from the panel.')), 15000);
       const receive = receiver((msg) => {

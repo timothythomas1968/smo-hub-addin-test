@@ -1,33 +1,33 @@
 // TransitionSuite add-in shell (repository and code names keep the old smo-hub names): header, navigation, routing.
-import { h, toast, fmtDate, setEdition, ed, realToday, installSelectFix, keepSplash, endSplash } from './util.js?v=0.15.6.20261215210956';
-import { ExcelSource, PreviewSource, Store } from './data.js?v=0.15.6.20261215210956';
-import { openRDDialog } from './rd.js?v=0.15.6.20261215210956';
-import home from './screens/home.js?v=0.15.6.20261215210956';
-import register from './screens/register.js?v=0.15.6.20261215210956';
-import raid from './screens/raid.js?v=0.15.6.20261215210956';
-import dates from './screens/dates.js?v=0.15.6.20261215210956';
-import interview from './screens/interview.js?v=0.15.6.20261215210956';
-import report from './screens/report.js?v=0.15.6.20261215210956';
-import invoice from './screens/invoice.js?v=0.15.6.20261215210956';
-import pack from './screens/pack.js?v=0.15.6.20261215210956';
-import plan from './screens/plan.js?v=0.15.6.20261215210956';
-import setup from './screens/setup.js?v=0.15.6.20261215210956';
-import contents from './screens/contents.js?v=0.15.6.20261215210956';
-import { tidyTabs } from './tabs.js?v=0.15.6.20261215210956';
-import { openHelp } from './help.js?v=0.15.6.20261215210956';
-import { inWindow, canOpenWindow, openFullWindow, windowOpen, notifyWindow, closeFullWindow, RelaySource } from './window.js?v=0.15.6.20261215210956';
-import { day1, f100 } from './screens/checklist.js?v=0.15.6.20261215210956';
-import consolidated from './screens/consolidated.js?v=0.15.6.20261215210956';
-import finance from './screens/finance.js?v=0.15.6.20261215210956';
-import execSummary from './screens/exec.js?v=0.15.6.20261215210956';
-import people from './screens/people.js?v=0.15.6.20261215210956';
-import request from './screens/request.js?v=0.15.6.20261215210956';
-import changelog from './screens/changelog.js?v=0.15.6.20261215210956';
-import connect from './screens/connect.js?v=0.15.6.20261215210956';
-import dq from './screens/dq.js?v=0.15.6.20261215210956';
-import { changes, invoices, obligations, thirdparties, datareq, workorders, passthrough, baselines } from './screens/registers.js?v=0.15.6.20261215210956';
+import { h, toast, fmtDate, setEdition, ed, realToday, installSelectFix, keepSplash, endSplash } from './util.js?v=0.15.7.20261215212051';
+import { ExcelSource, PreviewSource, Store } from './data.js?v=0.15.7.20261215212051';
+import { openRDDialog } from './rd.js?v=0.15.7.20261215212051';
+import home from './screens/home.js?v=0.15.7.20261215212051';
+import register from './screens/register.js?v=0.15.7.20261215212051';
+import raid from './screens/raid.js?v=0.15.7.20261215212051';
+import dates from './screens/dates.js?v=0.15.7.20261215212051';
+import interview from './screens/interview.js?v=0.15.7.20261215212051';
+import report from './screens/report.js?v=0.15.7.20261215212051';
+import invoice from './screens/invoice.js?v=0.15.7.20261215212051';
+import pack from './screens/pack.js?v=0.15.7.20261215212051';
+import plan from './screens/plan.js?v=0.15.7.20261215212051';
+import setup from './screens/setup.js?v=0.15.7.20261215212051';
+import contents from './screens/contents.js?v=0.15.7.20261215212051';
+import { tidyTabs } from './tabs.js?v=0.15.7.20261215212051';
+import { openHelp } from './help.js?v=0.15.7.20261215212051';
+import { inWindow, canOpenWindow, openFullWindow, windowOpen, notifyWindow, closeFullWindow, RelaySource, onTokenRequest } from './window.js?v=0.15.7.20261215212051';
+import { day1, f100 } from './screens/checklist.js?v=0.15.7.20261215212051';
+import consolidated from './screens/consolidated.js?v=0.15.7.20261215212051';
+import finance from './screens/finance.js?v=0.15.7.20261215212051';
+import execSummary from './screens/exec.js?v=0.15.7.20261215212051';
+import people from './screens/people.js?v=0.15.7.20261215212051';
+import request from './screens/request.js?v=0.15.7.20261215212051';
+import changelog from './screens/changelog.js?v=0.15.7.20261215212051';
+import connect from './screens/connect.js?v=0.15.7.20261215212051';
+import dq from './screens/dq.js?v=0.15.7.20261215212051';
+import { changes, invoices, obligations, thirdparties, datareq, workorders, passthrough, baselines } from './screens/registers.js?v=0.15.7.20261215212051';
 
-export const VERSION = '0.15.6';
+export const VERSION = '0.15.7';
 
 // The menu (0.10 item 2): the monthly routine, then the registers grouped together, then the plans.
 const NAV = [
@@ -234,6 +234,13 @@ function showTiming(label) {
 const ALREADY_OPEN = 'The full window is already open. It may be hidden behind Excel: look for it on the taskbar (Windows) or in the Window menu (Mac). To start it again, close it first.';
 function fullWindow() {
   if (windowOpen()) { toast(ALREADY_OPEN, true); return; }   // Tim, 2 Dec: Office's own message didn't say what was wrong
+  // the full window publishes and reads Teams submissions with the panel's sign-in (it cannot open a sign-in window itself)
+  onTokenRequest(async () => {
+    const C = await import('./connected.js');
+    const g = await C.graphClient(C.connectConfig(state.store));
+    if (!(await g.trySilent()) || !g.token) throw new Error('The panel could not sign in to Microsoft 365 by itself. Choose Back to the panel and press Publish now there: it opens the sign-in window if one is needed.');
+    return g.token;
+  });
   openFullWindow(state.store.src, {
     onOpen: () => {
       document.getElementById('main').replaceChildren(h('div.page',
@@ -266,7 +273,7 @@ async function start(inExcel) {
   keepSplash();
   document.body.replaceChildren(loading('Opening TransitionSuite…'));
   try {
-    const schema = await (await fetch('data/schema.json?v=0.15.6.20261215210956')).json();
+    const schema = await (await fetch('data/schema.json?v=0.15.7.20261215212051')).json();
     let src;
     if (inWindow) { src = new RelaySource(); await src.connect(); }
     else if (inExcel) src = new ExcelSource();
