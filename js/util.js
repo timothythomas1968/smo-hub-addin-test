@@ -263,11 +263,18 @@ export const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + '
 let toastTimer;
 export function toast(msg, err, action) {
   document.querySelectorAll('.toast').forEach((t) => t.remove());
+  // Long enough to read (Tim, 15 Dec 2026: "all messages disappear too quickly"): a problem stays 30 s, anything else
+  // about 3 s plus a little per word; the pointer over it holds it, and × closes it.
   const t = h('div.toast', { role: 'status', class: err ? 'err' : null }, msg,
-    action ? h('button.toast-act', { type: 'button', onclick: () => { t.remove(); action.fn(); } }, action.label) : null);
+    action ? h('button.toast-act', { type: 'button', onclick: () => { t.remove(); action.fn(); } }, action.label) : null,
+    h('button.toast-x', { type: 'button', title: 'Close', 'aria-label': 'Close', onclick: () => t.remove() }, '×'));
   document.body.appendChild(t);
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.remove(), action ? 9000 : err ? 6000 : 2600);
+  const words = String(msg || '').split(/\s+/).length;
+  const ms = err ? 30000 : action ? 12000 : Math.min(15000, 3000 + words * 250);
+  const start = () => { clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), ms); };
+  t.addEventListener('mouseenter', () => clearTimeout(toastTimer));
+  t.addEventListener('mouseleave', start);
+  start();
 }
 
 /** Print just this element (also how users save a PDF: choose "Microsoft Print to PDF" or "Save as PDF"). */
