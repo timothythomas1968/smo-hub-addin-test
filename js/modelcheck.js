@@ -3,7 +3,7 @@
 // builder: workbook/builder/model_part.py), column by column, and writes what it finds, once, to the model log on the same sheet
 // (TS_MLog: date, who, sheet, what). The log is for support: the client cannot see the About sheet from Excel's menus.
 // norm(), pattern() and fnv() must stay the same as in workbook/builder/fingerprint.py.
-import { h, toast } from './util.js?v=0.15.4.20261214230118';
+import { h, toast } from './util.js?v=0.15.5.20261215200926';
 
 const STR = /"(?:[^"]|"")*"/g;
 const REF = /(?<![A-Z0-9_.$])(\$?)([A-Z]{1,3})(\$?)([0-9]+)(?![0-9A-Z_(])/g;
@@ -26,7 +26,11 @@ function num(all, s) {
   let r = String(x); if (!r.includes('.') && !r.includes('e')) r += '.0';
   return r.replace(/e\+?/, 'e');
 }
+/** A formula cell as Office.js gives it: "=…", or "{=…}" for an array (Ctrl+Shift+Enter) formula, as Excel for Mac returns them
+ *  (Tim's Mac, 15 Dec 2026: every array formula showed as lost). The builder writes array formulas without the braces. */
+export const isFormula = (f) => typeof f === 'string' && /^\{?=/.test(f);
 export function norm(f) {
+  if (/^\{=.*\}$/s.test(f)) f = f.slice(1, -1);
   f = f.startsWith('=') ? f.slice(1) : f;
   return outside(f, (t) => t.toUpperCase().replace(/_XLFN\.|_XLWS\.|_XLUDF\.|@|'|\s+/g, '').replace(/(TRUE|FALSE)\(\)/g, '$1').replace(NUM, num));
 }
@@ -56,7 +60,7 @@ function summarise(formulas, top, left, skip) {
   const cols = {};
   for (let i = 0; i < formulas.length; i++) for (let j = 0; j < formulas[i].length; j++) {
     const f = formulas[i][j];
-    if (typeof f !== 'string' || !f.startsWith('=')) continue;
+    if (!isFormula(f)) continue;
     const r = top + i, c = left + j;
     if (skip.has(r + ',' + c)) continue;
     (cols[c] = cols[c] || []).push([r, fnv(pattern(f, r, c))]);
@@ -164,7 +168,7 @@ export async function weeklyCheck(store) {
   if (r.none) return;
   await store.src.setSetting('model-check-last', Date.now());
   await logFindings(store, r.findings);
-  if (r.findings.length) toast(`The model check found ${r.findings.length} change(s) to TransitionSuite's own sheets. See Help › About TransitionSuite.`, true);
+  if (r.findings.length) toast(`Your Hub still works. The weekly check noticed ${r.findings.length} change(s) to TransitionSuite's own formulas or headings: see Help › About TransitionSuite.`, true);
 }
 
 /** The "Check the model" part of Help › About. */
@@ -178,7 +182,7 @@ export function modelCheckBox(store, inExcel) {
       await logFindings(store, r.findings);
       await store.src.setSetting('model-check-last', Date.now());
       out.replaceChildren(r.findings.length
-        ? h('div', h('div.banner.warn', `${r.findings.length} change(s) to TransitionSuite's own sheets. These parts are not covered by support until they are put back (Undo, or ask Whisper Consulting). Your own columns and sheets are fine.`),
+        ? h('div', h('div.banner.warn', `${r.findings.length} change(s) to TransitionSuite's own formulas or headings. Your Hub still works and your own columns and sheets are fine. If you didn't mean to make these changes, put them back (Undo) or ask Whisper Consulting, who can check and restore them for you.`),
           h('ul', { style: { margin: '6px 0 0 16px', maxHeight: '180px', overflowY: 'auto' } }, ...r.findings.slice(0, 60).map((f) => h('li', (f.sheet ? f.sheet + ': ' : '') + f.what))))
         : h('span', { style: { color: 'var(--green-text, #1B5E36)' } }, '✓ No changes to TransitionSuite\'s own sheets, tables, names or formulas.'));
     } catch (e) { out.replaceChildren(h('span.muted', 'The check could not run: ' + (e.message || e))); }
