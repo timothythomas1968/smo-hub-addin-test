@@ -3,8 +3,8 @@
 //   3. checks before writing, with matching of workstreams and people;  4. how to write (replace, add, update);
 //   5. a summary of what will be written, then write it and show the result.
 // The file is read in the browser (xlsxread.js) and never leaves the computer.
-import { h, toast, fmtDate, ed, isUS, plural } from './util.js?v=0.15.8.20261215222648';
-import { readFile } from './xlsxread.js?v=0.15.8.20261215222648';
+import { h, toast, fmtDate, ed, isUS, plural } from './util.js?v=0.16.0.20261216183235';
+import { readFile } from './xlsxread.js?v=0.16.0.20261216183235';
 
 const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11 };
 const serial = (y, m, d) => { const t = Date.UTC(y, m, d); const x = new Date(t); return x.getUTCMonth() === m && x.getUTCDate() === d ? Math.round(t / 864e5) + 25569 : null; };
@@ -154,7 +154,7 @@ export function importWizard(ctx, cfg) {
     body = h('div', h('ul', lines.map((t) => h('li', t))));
     const go = btn('Import', async () => {
       st.busy = true; go.disabled = true; go.textContent = 'Writing…';
-      try { if (cfg.onHeaders) cfg.onHeaders(headers(), st.map); st.result = await cfg.write(a.items, st.mode, st.choices, { map: st.map, headers: headers(), file: st.file ? st.file.name : '', analysis: a }); st.busy = false; render(); ctx.rerender(); toast('Imported'); }
+      try { if (cfg.onHeaders) cfg.onHeaders(headers(), st.map); st.result = await cfg.write(a.items, st.mode, st.choices, { map: st.map, headers: headers(), file: st.file ? st.file.name : '', analysis: a }); await ctx.store.writeLog([{ where: 'Import', item: cfg.title || 'File import', field: st.file ? st.file.name : '', from: '', to: String(st.result || 'Imported').slice(0, 300) }]).catch(() => {}); st.busy = false; render(); ctx.rerender(); toast('Imported'); }
       catch (e) { st.busy = false; go.disabled = false; go.textContent = 'Import'; toast('Could not import: ' + (e.message || e), true); }
     });
     return box.replaceChildren(head, body, st.result ? nav() : nav(btn('Back', () => { st.step = 4; render(); }, false), go));

@@ -3,7 +3,8 @@
 // builder: workbook/builder/model_part.py), column by column, and writes what it finds, once, to the model log on the same sheet
 // (TS_MLog: date, who, sheet, what). The log is for support: the client cannot see the About sheet from Excel's menus.
 // norm(), pattern() and fnv() must stay the same as in workbook/builder/fingerprint.py.
-import { h, toast } from './util.js?v=0.15.8.20261215222648';
+import { put } from './data.js?v=0.16.0.20261216183235';
+import { h, toast } from './util.js?v=0.16.0.20261216183235';
 
 const STR = /"(?:[^"]|"")*"/g;
 const REF = /(?<![A-Z0-9_.$])(\$?)([A-Z]{1,3})(\$?)([0-9]+)(?![0-9A-Z_(])/g;
@@ -152,7 +153,7 @@ export async function logFindings(store, findings) {
     let added = 0;
     for (const f of findings) {
       if (seen.has(f.sheet + '|' + f.what) || k >= rg.values.length) continue;
-      rg.getRow(k).values = [[stamp, who || '', f.sheet, f.what]];
+      [stamp, who || '', f.sheet, f.what].forEach((v, c) => put(rg.getCell(k, c), v));   // text stays text (R1)
       k++; added++;
     }
     await ctx.sync();

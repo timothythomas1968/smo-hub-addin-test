@@ -1,8 +1,8 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.15.8.20261215222648';
-import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, settingsFromHub } from '../connected.js?v=0.15.8.20261215222648';
-import { openReportImport } from '../wrimport.js?v=0.15.8.20261215222648';
+import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.16.0.20261216183235';
+import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, settingsFromHub, PUBLISH_PARTS, publishParts } from '../connected.js?v=0.16.0.20261216183235';
+import { openReportImport } from '../wrimport.js?v=0.16.0.20261216183235';
 
 const ui = { subs: null, loading: false, error: '', busy: false, checked: 0 };
 // a time where the reader is, not in UTC
@@ -169,6 +169,17 @@ export default {
           h('label.small', { title: AUTO_HELP, style: { display: 'flex', gap: '8px', alignItems: 'center', margin: '6px 0' } },
             h('input.cb-plain', { type: 'checkbox', checked: cfg.auto !== false || null, onchange: async (e) => { await saveConnectConfig(store, Object.assign({}, cfg, { auto: e.target.checked })); toast(e.target.checked ? 'Automatic publishing on' : 'Automatic publishing off: use Publish now'); ctx.rerender(); } }),
             'Publish automatically', h('span.help-dot', { title: AUTO_HELP, 'aria-label': AUTO_HELP, style: { display: 'inline-flex', width: '16px', height: '16px', borderRadius: '50%', background: 'var(--line)', color: 'var(--ink-heading)', fontSize: '11px', fontWeight: 700, alignItems: 'center', justifyContent: 'center', cursor: 'help' } }, '?')),
+          // what goes into the published copy (security review R4, Dec 2026): Finance off unless switched on
+          h('fieldset', { style: { border: '1px solid var(--line)', borderRadius: '6px', padding: '8px 10px', margin: '8px 0' } },
+            h('legend.small', { style: { fontWeight: 600, padding: '0 4px' } }, 'What leads and executives can see'),
+            ...PUBLISH_PARTS.map(([k, label, what]) => h('label.small', { title: what, style: { display: 'flex', gap: '8px', alignItems: 'flex-start', margin: '4px 0' } },
+              h('input.cb-plain', { type: 'checkbox', 'data-part': k, checked: publishParts(store)[k] || null, onchange: async (e) => {
+                const now = Object.assign({}, publishParts(store), { [k]: e.target.checked });
+                await store.src.setSetting('connected-publish', now);
+                toast(`${label} ${e.target.checked ? 'will be' : 'won\'t be'} published. It takes effect at the next publish.`);
+              } }),
+              h('span', h('b', label), h('span.muted', ` · ${what}`)))),
+            h('p.small.muted', { style: { margin: '4px 0 0' } }, "The change log, the panel's own settings and the stakeholder notes on People are never published.")),
           publishDue(store) ? h('p.small', { style: { color: 'var(--amber-ink, #7A4A00)' } }, `A publish is due (${publishDue(store).reason}) but needed you to sign in${publishDue(store).error ? ` (${publishDue(store).error})` : ''}. Choose Publish now.`) : null,
           last && last.at ? h('p.small', `Last published ${when(last.at)} (${plural(last.parts || 1, 'part')})${last.by ? ' by ' + last.by : ''}.`) : h('p.small', 'Not published yet.'),
           ui.pubErr ? h('div.banner.warn', { style: { margin: '0 0 8px' } }, 'Could not publish: ' + ui.pubErr) : null,

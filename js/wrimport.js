@@ -4,9 +4,9 @@
 // new risks, issues and decisions appear as they would after a paste. Several files can be picked at once.
 // The cells read are the report file's Export block A3:H30 (workbook/builder/wr_file_part.py); the paste area is L:S of each
 // section, from row s+5 (wr_part.py PASTE_OFF = 10). Keep the three in step.
-import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.15.8.20261215222648';
-import { fromBlock } from './wrblock.js?v=0.15.8.20261215222648';
-import { open as openBook } from './xlsxread.js?v=0.15.8.20261215222648';
+import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.16.0.20261216183235';
+import { fromBlock } from './wrblock.js?v=0.16.0.20261216183235';
+import { open as openBook } from './xlsxread.js?v=0.16.0.20261216183235';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35, ROWS = 28, COLS = 'ABCDEFGH';
@@ -145,7 +145,7 @@ export function openReportImport(ctx, onDone, opts = {}) {
       if (had) notes.push('It replaces the report already brought in for this workstream.');
       if (seen[r.code]) notes.push(`A second file for ${r.code}: this one is used.`);
       seen[r.code] = true;
-      ready = ready.filter((x) => x.code !== r.code).concat([{ code: r.code, s, block: r.block }]);
+      ready = ready.filter((x) => x.code !== r.code).concat([{ code: r.code, s, block: r.block, file: f.name }]);
       out.push(reportCard(`${r.code} · ${f.name}`, r.month, r.block, notes));
     }
     list.replaceChildren(...(out.length ? out : [h('p.small.muted', 'No files picked.')]));
@@ -165,7 +165,7 @@ export function openReportImport(ctx, onDone, opts = {}) {
   }
 
   async function loadSubs() {
-    C = await import('./connected.js?v=0.15.8.20261215222648');
+    C = await import('./connected.js?v=0.16.0.20261216183235');
     if (!C.isSetUp(C.connectConfig(store))) { subList.replaceChildren(); subSec.hidden = true; return; }
     subSec.hidden = false;
     subList.replaceChildren(h('div.loading', h('div.spinner'), 'Checking what leads have sent…'));
@@ -213,7 +213,7 @@ export function openReportImport(ctx, onDone, opts = {}) {
     go.disabled = true; go.textContent = 'Bringing them in…';
     const tot = { risk: 0, iss: 0, dec: 0 }, done = [], failed = [];
     const addUp = (a) => { if (a) for (const k in tot) tot[k] += a[k]; };
-    for (const r of ready) { try { addUp((await writeBlock(store, r.code, r.block)).added); done.push(`${r.code} report`); } catch (e) { failed.push(`${r.code}: ${e.message || e}`); } }
+    for (const r of ready) { try { addUp((await writeBlock(store, r.code, r.block)).added); done.push(`${r.code} report`); await store.writeLog([{ where: 'Import reports', item: `${r.code} report`, field: r.file || 'report file', from: '', to: 'Imported' }]).catch(() => {}); } catch (e) { failed.push(`${r.code}: ${e.message || e}`); } }
     for (const x of subs.filter((y) => y.on && !y.why)) {
       try { const r = await C.takeIn(store, x.sub); addUp(r.added); done.push(r.added && x.sub.kind === 'report' ? `${x.sub.body.code} report` : r.line); } catch (e) { failed.push(`${x.sub.title}: ${e.message || e}`); }
     }

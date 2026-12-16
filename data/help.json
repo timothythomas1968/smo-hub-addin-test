@@ -577,6 +577,33 @@
 "kw": "audit log history who changed"
 },
 {
+"title": "See what the Hub stores, and clear it before sharing",
+"text": "Set-up › Settings stored: everything the panel keeps in the workbook (the Panel settings table and the hidden add-in settings). Clear before sharing removes the hidden copies.",
+"kind": "How to",
+"screen": "settings",
+"screenLabel": "Settings stored",
+"sheet": "Lists",
+"kw": "settings hidden stored share privacy clear before sharing"
+},
+{
+"title": "Choose what leads and executives can see",
+"text": "Reports › Connected level › Publish the Hub: tick Finance, People's contact details, and Risks, issues and decisions. Finance is left out until you tick it. The change log and stakeholder notes are never published.",
+"kind": "How to",
+"screen": "connect",
+"screenLabel": "Connected level",
+"sheet": "Lists",
+"kw": "publish finance withhold privacy leads see"
+},
+{
+"title": "Set the classification line on packs",
+"text": "Set-up wizard › Review › Your letterhead › Classification line: printed on packs, slides and the executive summary (for example Confidential). Leave it empty to print none.",
+"kind": "How to",
+"screen": "setup",
+"screenLabel": "Set-up wizard",
+"sheet": "Lists",
+"kw": "confidential classification label marking footer"
+},
+{
 "title": "Set-up questions",
 "text": "Set-up wizard: the set-up questions, answered once. They fill in the Start Here sheet.",
 "kind": "How to",
@@ -823,6 +850,13 @@
 "kind": "Screen",
 "screen": "setup",
 "screenLabel": "Set-up wizard"
+},
+{
+"title": "Settings stored",
+"text": "The Settings stored screen in the panel.",
+"kind": "Screen",
+"screen": "settings",
+"screenLabel": "Settings stored"
 },
 {
 "title": "Home",

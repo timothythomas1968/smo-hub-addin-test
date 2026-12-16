@@ -3,11 +3,25 @@
 // Nothing leaves the computer. Used by "Import a plan" (brief 4.7) and, later, the TSA schedule import and Import reports.
 // Needs DecompressionStream: Excel for Microsoft 365 on Windows and the web; on the Mac, macOS 13.3 or later.
 
+// Limits (security review R1): a file is refused if it is over 20 MB, or if any part unpacks to more than 10 MB, so a
+// crafted file can't fill the computer's memory. Real report files, schedules and plans are far smaller.
+export const MAX_FILE = 20 * 1024 * 1024, MAX_PART = 10 * 1024 * 1024;
+const tooBig = () => new Error('this file is too large to import (over 10 MB once unpacked). Check it is the right file');
+
 async function inflate(bytes) {
   if (typeof DecompressionStream !== 'function') throw new Error('this version of Office cannot unzip files (DecompressionStream missing)');
-  const ds = new DecompressionStream('deflate-raw');
-  const out = new Response(new Blob([bytes]).stream().pipeThrough(ds));
-  return new Uint8Array(await out.arrayBuffer());
+  const rd = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const parts = []; let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    n += value.length;
+    if (n > MAX_PART) { try { await rd.cancel(); } catch (e) { /* already closed */ } throw tooBig(); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n); let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
 }
 
 /** The files inside a ZIP: name -> async () => Uint8Array. */
@@ -32,7 +46,7 @@ export function unzip(buf) {
     files[name] = async () => {
       const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
       const data = u8.subarray(start, start + csize);
-      if (method === 0) return data;
+      if (method === 0) { if (data.length > MAX_PART) throw tooBig(); return data; }
       if (method === 8) return inflate(data);
       throw new Error('unsupported compression in ' + name);
     };
@@ -48,6 +62,7 @@ const xml = async (files, name) => {
 const kids = (node, tag) => Array.from(node.getElementsByTagNameNS('*', tag));
 
 export async function open(src) {
+  if ((src.byteLength ?? src.size ?? 0) > MAX_FILE) throw new Error('this file is too large to import (over 20 MB). Check it is the right file');
   const buf = src instanceof ArrayBuffer ? src : await src.arrayBuffer();
   const files = unzip(buf);
   const wb = await xml(files, 'xl/workbook.xml');
@@ -117,7 +132,9 @@ export function csvRows(text) {
 
 /** Any picked file: { sheets: [names], rows(sheet) -> rows }. A .csv has one sheet. */
 export async function readFile(file) {
+  if (file.size > MAX_FILE) throw new Error('this file is too large to import (over 20 MB). Check it is the right file');
   if (/\.(csv|txt|tsv)$/i.test(file.name)) {
+    if (file.size > MAX_PART) throw tooBig();
     const rows = csvRows(await file.text());
     return { sheets: ['(the file)'], rows: async () => rows };
   }

@@ -1,7 +1,7 @@
 // Set-up wizard: the Start Here questions, the people in each role, the services marked in the Library,
 // and the letterhead, in five steps. Every answer is written straight to the workbook cell the sheets use.
-import { h, fmtDate, toast, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf } from '../util.js?v=0.15.8.20261215222648';
-import { buildForm, personLabel } from '../form.js?v=0.15.8.20261215222648';
+import { h, fmtDate, toast, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine } from '../util.js?v=0.16.0.20261216183235';
+import { buildForm, personLabel } from '../form.js?v=0.16.0.20261216183235';
 
 const STEPS = [
   ['deal', 'The deal', ['About the programme', 'Key dates', 'Money']],
@@ -314,17 +314,17 @@ function reviewStep(ctx, reqMissing, unnamed, marked, go) {
   const { store } = ctx;
   const n = store.names;
   const office = store.src.getSetting('office-name') || 'Separation Management Office';
-  const logo = store.src.getSetting('logo');
+  const logo = safeLogo(store.src.getSetting('logo'));
   const officeIn = h('input', { type: 'text', value: office, style: inp() });
+  const clsIn = h('input', { type: 'text', value: classLine(store), placeholder: 'e.g. Confidential', style: inp() });
+  clsIn.addEventListener('change', async () => { await store.src.setSetting('classification', clsIn.value.trim()); toast(clsIn.value.trim() ? 'Classification line saved' : 'No classification line on packs'); });
   officeIn.addEventListener('change', async () => { await store.src.setSetting('office-name', officeIn.value.trim()); toast('Office name saved'); });
-  const logoIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/svg+xml' });
-  logoIn.addEventListener('change', () => {
+  const logoIn = h('input', { type: 'file', accept: 'image/png,image/jpeg' });
+  logoIn.addEventListener('change', async () => {
     const f = logoIn.files[0];
     if (!f) return;
-    if (f.size > 300 * 1024) { toast('Please use a logo under 300 KB', true); return; }
-    const rd = new FileReader();
-    rd.onload = async () => { await store.src.setSetting('logo', rd.result); toast('Logo saved with the workbook'); ctx.rerender(); };
-    rd.readAsDataURL(f);
+    try { await store.src.setSetting('logo', await readLogo(f)); toast('Logo saved with the workbook'); ctx.rerender(); }
+    catch (e) { toast(e.message, true); logoIn.value = ''; }
   });
   const item = (ok, title, sub, step) => h('div', { style: { display: 'flex', gap: '10px', padding: '8px 0', borderTop: '1px solid var(--line-soft)', alignItems: 'flex-start' } },
     h('span', { style: { fontWeight: 700, color: ok ? 'var(--g-fg)' : 'var(--a-fg)', width: '16px' } }, ok ? '✓' : '!'),
@@ -337,8 +337,8 @@ function reviewStep(ctx, reqMissing, unnamed, marked, go) {
       item(!unnamed, 'People', unnamed ? `Name the ${team()} lead (the Hub owner)` : 'The Hub owner is named; other roles are optional', 3),
       item(marked > 0, 'Services', marked ? [`${plural(marked, 'service')} marked. `, h('button.link-btn', { type: 'button', onclick: () => ctx.go('register') }, 'Enter their monthly fees on the TSA register ›')] : 'No services marked yet', 4)),
     h('aside.panel', h('div.panel-head', h('span.panel-id', 'Shown on invoices and packs'), h('h2.panel-title', 'Your letterhead')),
-      h('div.panel-body', fieldBox('Office name', officeIn),
-        h('div.field', h('span.field-label', 'Logo (PNG, JPG or SVG, under 300 KB)'), logo ? h('img', { src: logo, alt: 'Current logo', style: { maxHeight: '56px', maxWidth: '220px', objectFit: 'contain' } }) : h('span.small.muted', 'No logo yet'), logoIn,
+      h('div.panel-body', fieldBox('Office name', officeIn), fieldBox('Classification line (packs, slides, executive summary)', clsIn),
+        h('div.field', h('span.field-label', 'Logo (PNG or JPG, under 300 KB)'), logo ? h('img', { src: logo, alt: 'Current logo', style: { maxHeight: '56px', maxWidth: '220px', objectFit: 'contain' } }) : h('span.small.muted', 'No logo yet'), logoIn,
           logo ? h('button.link-btn', { type: 'button', style: { alignSelf: 'flex-start' }, onclick: async () => { await store.src.setSetting('logo', null); ctx.rerender(); } }, 'Remove logo') : null))));
 }
 

@@ -1,0 +1,2 @@
+/* The sign-in page (auth.html). Kept in a file so the host's Content-Security-Policy can refuse inline styles. */
+body { font: 14px/1.5 'Segoe UI', system-ui, sans-serif; color: #212529; margin: 32px; }

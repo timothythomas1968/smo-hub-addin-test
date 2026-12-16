@@ -1,11 +1,11 @@
 // Home's one-page health check: ten cards, each a number, a small chart and the few items that need attention.
 // Everything is worked out live from the workbook: alerts from today (asOf), reporting items from the reporting date (RD). Cards for parts of the Hub
 // a programme does not use (the Use_ set-up answers, or a tier without that sheet) are left out.
-import { markupRule } from '../findata.js?v=0.15.8.20261215222648';
-import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.15.8.20261215222648';
-import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.15.8.20261215222648';
-import { readinessOf } from '../readiness.js?v=0.15.8.20261215222648';
-import { reportsIn } from '../counts.js?v=0.15.8.20261215222648';
+import { markupRule } from '../findata.js?v=0.16.0.20261216183235';
+import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.16.0.20261216183235';
+import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.16.0.20261216183235';
+import { readinessOf } from '../readiness.js?v=0.16.0.20261216183235';
+import { reportsIn } from '../counts.js?v=0.16.0.20261216183235';
 
 export const HEALTH_TABLES = ['tblREG', 'tblTPC', 'tblOBL', 'tblActions', 'tblSLA', 'tblStatus', 'tblWorkstreams', 'tblDataReq', 'tblWO',
   'tblDay1', 'tblFirst100', 'tblPlan', 'tblChange', 'tblInvoices', 'tblCostLines', 'tblReadiness', 'tblPeople', 'tblTSA'];
@@ -62,7 +62,8 @@ export function healthCheck(ctx) {
 
   // 2. Spend this year and next: TSA fees from the register (calendar years), and one-off costs
   const tsa = store.records('tblTSA');
-  if (tsa.length) {
+  const noFin = !!(store.src.snap && store.src.snap.withheld && store.src.snap.withheld.finance);   // Finance not published (leads' page)
+  if (tsa.length && !noFin) {
     const y0 = yearOf(T), MK = markupRule(store);   // with the extension mark-ups, as the sheet's Home and the Cost Tracker (9 Dec 2026)
     const feeIn = (year, dir) => tsa.filter((r) => r.get('Direction') === dir).reduce((sum, r) => {
       const fee = num(r.get('Monthly fee (reporting currency)')), s = monthStart(num(r.get('Service start')) || num(n.CloseDate));

@@ -4,12 +4,12 @@
 // Improved for the executives (Tim, 20 Nov 2026; build waves P2): the status trend over the last six reporting periods,
 // the top risks by score, cost against the fee cap and the budget, exits in the next 90 days with their readiness,
 // extensions requested and their cost, milestones slipping, and decisions overdue.
-import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly } from '../util.js?v=0.15.8.20261215222648';
-import { COL, donut, columns, meter, legend } from '../charts.js?v=0.15.8.20261215222648';
-import { financeData } from '../findata.js?v=0.15.8.20261215222648';
-import { serviceCounts } from '../counts.js?v=0.15.8.20261215222648';
-import { commentBox, publishBar } from '../comments.js?v=0.15.8.20261215222648';
-import { mshort } from './health.js?v=0.15.8.20261215222648';
+import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.16.0.20261216183235';
+import { COL, donut, columns, meter, legend } from '../charts.js?v=0.16.0.20261216183235';
+import { financeData } from '../findata.js?v=0.16.0.20261216183235';
+import { serviceCounts } from '../counts.js?v=0.16.0.20261216183235';
+import { commentBox, publishBar } from '../comments.js?v=0.16.0.20261216183235';
+import { mshort } from './health.js?v=0.16.0.20261216183235';
 
 const EXEC_UI = { execChoose: false };   // the section chooser is open (kept between redraws)
 
@@ -21,6 +21,8 @@ export default {
     // the footer says which day the figures are for: the demo fixes its "today", and Teams shows the Hub as last published
     const asAt = `figures as of ${fmtDate(T)}` + (T !== realToday() && /DEMO/i.test(store.file || '') ? ' (the date this demo is fixed at)' : '');
     const F = financeData(store), s = (v) => mshort(v, sym);
+    // Finance not published to the leads' page (Connected level screen, security review R4): no money anywhere on this page
+    const noFin = !!(store.src.snap && store.src.snap.withheld && store.src.snap.withheld.finance);
     const cnt = serviceCounts(store.records('tblTSA'), T);
     const X = F.exits, gap = X.actual - X.plan;
     const y0 = F.years.find((y) => y.key === new Date((T - 25569) * 86400000).getUTCFullYear()) || F.years[0] || { fc: 0, plan: 0, key: '' };
@@ -78,11 +80,11 @@ export default {
       h('div.tiles',
         kpi('Services exited', `${X.actual} of ${X.total}`, `forward services · ${X.plan} planned by now, ${X.contract} by the contract`, h('div', chip(gap === 0 ? 'On plan' : gap > 0 ? `${gap} ahead` : `${-gap} behind`, gap < 0 ? 'Red' : 'Green')), () => go('register', { filter: 'exited' })),
         rev.length ? kpi('Reverse services exited', `${revOut} of ${rev.length}`, 'services we provide to the other party', null, () => go('register', { filter: 'exited' })) : null,
-        kpi('Monthly run-rate', s(F.runRate), `forward services, ${F.liveNow} running${F.revRate ? ` · reverse ${s(F.revRate)} a month` : ''}`, null, () => go('finance')),
-        kpi(`TSA fees ${y0.key}`, s(y0.fc), `forecast · current plan ${s(y0.plan)}${F.cap ? ` · fee cap ${s(F.cap)} overall` : ''}`, null, () => go('finance', { year: y0.key })),
-        kpi('One-off costs', s(F.oneoff.fac), `forecast at completion · budget ${s(F.oneoff.budget)}`, null, () => go('finance'))),
+        noFin ? null : kpi('Monthly run-rate', s(F.runRate), `forward services, ${F.liveNow} running${F.revRate ? ` · reverse ${s(F.revRate)} a month` : ''}`, null, () => go('finance')),
+        noFin ? null : kpi(`TSA fees ${y0.key}`, s(y0.fc), `forecast · current plan ${s(y0.plan)}${F.cap ? ` · fee cap ${s(F.cap)} overall` : ''}`, null, () => go('finance', { year: y0.key })),
+        noFin ? null : kpi('One-off costs', s(F.oneoff.fac), `forecast at completion · budget ${s(F.oneoff.budget)}`, null, () => go('finance'))),
       h('div.row-wrap', { style: { alignItems: 'flex-start' } },
-        h('section.card', { style: { flex: '2 1 380px', minWidth: 0, overflowX: 'auto' } }, h('h2.cap', 'TSA fees by year: current plan and forecast'),
+        noFin ? null : h('section.card', { style: { flex: '2 1 380px', minWidth: 0, overflowX: 'auto' } }, h('h2.cap', 'TSA fees by year: current plan and forecast'),
           columns(F.years.map((y) => ({ label: String(y.key), bars: [{ v: y.plan, c: COL.n, label: 'Current plan' }, { v: y.fc, c: COL.navy, label: 'Forecast' }] })), { width: Math.max(280, F.years.length * 110), height: 160, fmt: s, label: 'TSA fees by year' }),
           legend([{ c: COL.n, label: 'Current plan' }, { c: COL.navy, label: 'Forecast' }])),
         h('section.card', { style: { flex: '1 1 260px', minWidth: 0 } }, h('h2.cap', `Workstreams · ${fmtMonth(per)}`),
@@ -94,7 +96,7 @@ export default {
           periods.length ? h('table.data', { style: { width: 'auto' } },
             h('thead', h('tr', h('th', 'Workstream'), ...periods.map((p) => h('th', { style: { textAlign: 'center' } }, periodLabel(p).replace(/^(\w{3}) \d{2}(\d{2})$/, '$1 $2'))))),
             h('tbody', ...trendRows.map((ws) => h('tr', h('td', ws === ed('Programme') ? h('b', ed('Programme overall')) : (wsName[ws] || ws)), ...periods.map((p) => h('td', { style: { textAlign: 'center' } }, ragDot(ragAt(ws, p)))))))) : h('p.small.muted', 'No status reported yet.')),
-        h('section.card', { style: { flex: '1 1 260px', minWidth: 0 } }, h('h2.cap', 'Cost against the cap and the budget'),
+        noFin ? null : h('section.card', { style: { flex: '1 1 260px', minWidth: 0 } }, h('h2.cap', 'Cost against the cap and the budget'),
           h('div.small', h('b', 'TSA fees, whole programme: '), `${s(feeTotal)} forecast · ${s(feeToDate)} to date`),
           F.cap ? h('div', { style: { margin: '6px 0 2px' } }, meter(feeTotal, F.cap, { width: 240, label: 'TSA fees against the fee cap' }), h('div.small.muted', feeTotal > F.cap ? `${s(feeTotal - F.cap)} over the fee cap of ${s(F.cap)}` : `${s(F.cap - feeTotal)} headroom under the fee cap of ${s(F.cap)}`)) : h('div.small.muted', 'No fee cap in the contract.'),
           F.pt.length ? h('div.small', { style: { marginTop: '8px' } }, h('b', 'Pass-through costs: '), `${s(F.years.reduce((a, y) => a + y.pt, 0))} over the programme (invoiced and forecast), on top of the TSA fees · ${s(F.ptRate)} in ${fmtMonth(F.T)}`) : null,
@@ -111,9 +113,9 @@ export default {
       h('div.row-wrap', { style: { alignItems: 'flex-start' } },
         h('section.card', { style: { flex: '1 1 320px', minWidth: 0 } }, h('h2.cap', 'Extensions requested'),
           ext.length ? [
-            h('div.small', `${plural(extPending.length, 'request')} waiting, ${s(extCost(extPending))} in extra fees · ${extApproved.length} approved, ${s(extCost(extApproved))}`),
+            h('div.small', noFin ? `${plural(extPending.length, 'request')} waiting · ${extApproved.length} approved` : `${plural(extPending.length, 'request')} waiting, ${s(extCost(extPending))} in extra fees · ${extApproved.length} approved, ${s(extCost(extApproved))}`),
             ...ext.slice(0, 4).map((r) => rowLine(chip(/^(Approved|Implemented)/.test(r.get('Status')) ? 'Approved' : 'Waiting', /^(Approved|Implemented)/.test(r.get('Status')) ? 'Green' : 'Amber'),
-              h('div', h('button.drill', { type: 'button', onclick: () => go('changes', { id: r.get('CR ID') }) }, `${r.get('Title') || r.get('CR ID')} (${r.get('CR ID')})`), h('div.small.muted', s((Number(r.get('Fee impact (calculated, reporting currency)')) || 0) + (Number(r.get('Other cost impact')) || 0))))))] : h('p.small.muted', 'No extensions requested.')),
+              h('div', h('button.drill', { type: 'button', onclick: () => go('changes', { id: r.get('CR ID') }) }, `${r.get('Title') || r.get('CR ID')} (${r.get('CR ID')})`), noFin ? null : h('div.small.muted', s((Number(r.get('Fee impact (calculated, reporting currency)')) || 0) + (Number(r.get('Other cost impact')) || 0))))))] : h('p.small.muted', 'No extensions requested.')),
         h('section.card', { style: { flex: '1 1 320px', minWidth: 0 } }, h('h2.cap', `Milestones late or slipping · ${slipping.length}`),
           slipping.length ? slipping.slice(0, 5).map((r) => rowLine(chip(`${Math.round(slipDays(r))} days`, slipDays(r) > 20 ? 'Red' : 'Amber'),
             h('div', h('button.drill', { type: 'button', onclick: () => go('plan', { id: r.get('Activity ID') }) }, `${r.get('Activity')} (${r.get('Activity ID')})`), h('div.small.muted', [wsName[r.get('Workstream')] || r.get('Workstream'), `now ${fmtDate(Number(r.get('Planned finish')), true)}`, slipNew(r) ? `slipped this ${periodLabel(n.RD).startsWith('week') || periodLabel(n.RD).startsWith('fortnight') ? 'period' : 'month'}` : ''].filter(Boolean).join(' · '))))) : h('p.small.muted', n.Use_SP === 'N' ? 'The exit plan is not in use.' : 'No milestones are late or behind their baseline.'))),
@@ -126,6 +128,7 @@ export default {
         h('section.card', { style: { flex: '1 1 320px', minWidth: 0 } }, h('h2.cap', 'Watch list'),
           watch.length ? watch.map((x) => h('div', { style: { display: 'flex', gap: '10px', padding: '6px 0', borderTop: '1px solid var(--line-soft)' } }, chip('Red', 'Red'),
             h('div', h('button.drill', { type: 'button', onclick: () => go('register', { id: x.id }) }, `${x.name} (${x.id})`), h('div.small.muted', x.ptg || 'No path to green recorded yet')))) : h('p.small.muted', 'No services are red.'))),
+      classLine(store) ? h('div.small', { style: { fontWeight: 600, letterSpacing: '0.5px' } }, classLine(store)) : null,
       h('div.small.muted.no-print', { style: { borderTop: '1px solid var(--line)', paddingTop: '6px' } }, ed(`Prepared by ${theTeam()} with TransitionSuite · ${asAt} · reporting ${monthly() ? 'month' : 'period'} ${periodLabel(n.RD)}.${F.baseline && F.baseline.original ? ` Against baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}; see the Finance report for the original contract values.` : ''} Select a figure, decision or service to see the detail.`))));
 
     // Choose sections and tiles, and the programme office's own comment under each section (Tim, test 46).

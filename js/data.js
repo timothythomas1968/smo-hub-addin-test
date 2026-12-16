@@ -5,8 +5,8 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle } from './util.js?v=0.15.8.20261215222648';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.15.8.20261215222648';
+import { ed, isUS, setTeam, setCycle } from './util.js?v=0.16.0.20261216183235';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.16.0.20261216183235';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -19,6 +19,16 @@ const SCALAR_NAMES = ['Today', 'RepFreq', 'RepDay', 'PlanXWS', 'PlanMSCR', 'RevP
 const LIST_NAMES = ['WS_Code', 'WS_Name', 'WS_Active', 'L_People', 'TSA_ID', 'WRS_WS', 'WRS_Sum', 'TSA_NoTax', 'DCR_Key', 'DCR_Rule', 'MV_Forum', 'MV_From', 'MV_To', 'MD_Type', 'MD_Ref', 'MD_From', 'MD_New', 'MD_Pend'];
 // Columns that have no dropdown in the workbook but are easier to fill from a list.
 const FALLBACK_LISTS = { Workstream: 'WS_Code', Owner: 'L_People', 'TSA ID': 'TSA_ID' };
+
+/** Text from anywhere outside the panel (a lead's submission, an imported report, a typed field) must never become a
+ *  formula: Excel reads a value starting with = (and, when typed, + - @) as one, and a formula could call out to the web.
+ *  Such text is written into a text-formatted cell, so Excel keeps it exactly as typed (security review R1, Dec 2026).
+ *  Plain numbers written as text ("-5", "+3.2") are left alone, so Excel still stores them as numbers. */
+export function looksLikeFormula(v) {
+  if (typeof v !== 'string' || !/^[=+\-@\t\r]/.test(v)) return false;
+  return !/^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i.test(v.trim());
+}
+export function put(rng, v) { if (looksLikeFormula(v)) rng.numberFormat = [['@']]; rng.values = [[v]]; }
 
 export function colNum(L) { let n = 0; for (const ch of L) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
 export function colName(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
@@ -74,7 +84,7 @@ export class ExcelSource {
   async write(name, row, writes, unhide) {
     return Excel.run(async (ctx) => {
       const body = ctx.workbook.tables.getItem(name).getDataBodyRange();
-      for (const w of writes) body.getCell(row, w.col).values = [[w.value]];
+      for (const w of writes) put(body.getCell(row, w.col), w.value);
       await ctx.sync();
       if (unhide) {
         try { body.getRow(row).rowHidden = false; await ctx.sync(); } catch (e) { /* protected sheet: leave hidden */ }
@@ -87,7 +97,7 @@ export class ExcelSource {
     if (!rows.length) return;
     return Excel.run(async (ctx) => {
       const body = ctx.workbook.tables.getItem(name).getDataBodyRange();
-      for (const r of rows) for (const w of r.writes) body.getCell(r.row, w.col).values = [[w.value]];
+      for (const r of rows) for (const w of r.writes) put(body.getCell(r.row, w.col), w.value);
       await ctx.sync();
       if (unhide) { try { for (const r of rows) body.getRow(r.row).rowHidden = false; await ctx.sync(); } catch (e) { /* protected sheet */ } }
     });
@@ -104,7 +114,7 @@ export class ExcelSource {
 
   async writeNames(pairs) {
     return Excel.run(async (ctx) => {
-      for (const [n, v] of pairs) ctx.workbook.names.getItem(n).getRange().values = [[v]];
+      for (const [n, v] of pairs) put(ctx.workbook.names.getItem(n).getRange(), v);
       await ctx.sync();
     });
   }
@@ -112,7 +122,7 @@ export class ExcelSource {
   /** Write item i (0-based) of a one-column named range, e.g. WS_Active. */
   async writeNameItem(name, i, value) {
     return Excel.run(async (ctx) => {
-      ctx.workbook.names.getItem(name).getRange().getCell(i, 0).values = [[value]];
+      put(ctx.workbook.names.getItem(name).getRange().getCell(i, 0), value);
       await ctx.sync();
     });
   }
@@ -121,7 +131,7 @@ export class ExcelSource {
   async writeCells(sheet, cells) {
     return Excel.run(async (ctx) => {
       const ws = ctx.workbook.worksheets.getItem(sheet);
-      for (const c of cells) ws.getRange(c.addr).values = [[c.value]];
+      for (const c of cells) put(ws.getRange(c.addr), c.value);
       await ctx.sync();
     });
   }
@@ -194,6 +204,9 @@ export class ExcelSource {
       await ctx.sync();
       sheets.items.forEach((w) => { if (w.visibility !== 'VeryHidden' && !want(w) && w.name !== active.name && w.visibility === 'Visible') w.visibility = Excel.SheetVisibility.hidden; });
       await ctx.sync();
+      // the Change Log is very hidden (security review R8): out of the Unhide list, read by the panel's Change log screen
+      sheets.items.forEach((w) => { if (w.name === 'Change Log' && w.name !== active.name && w.visibility !== 'VeryHidden') w.visibility = Excel.SheetVisibility.veryHidden; });
+      await ctx.sync().catch(() => {});
     });
   }
 
@@ -234,6 +247,8 @@ export class ExcelSource {
   }
 
   getSetting(k) { try { return Office.context.document.settings.get(k); } catch (e) { return null; } }
+  /** Remove a document setting altogether (Settings screen, Clear before sharing). */
+  removeSetting(k) { return new Promise((res) => { try { Office.context.document.settings.remove(k); Office.context.document.settings.saveAsync(() => res()); } catch (e) { res(); } }); }
   setSetting(k, v) {
     // Office document settings are saved inside the workbook, so ticks travel with the file.
     return new Promise((res) => { try { Office.context.document.settings.set(k, v); Office.context.document.settings.saveAsync(() => res()); } catch (e) { res(); } });
@@ -307,6 +322,7 @@ export class PreviewSource {
   async showRange() { throw new Error('Preview only: open the add-in in Excel to jump to the worksheet.'); }
   getSetting(k) { try { return JSON.parse(localStorage.getItem('smohub.' + k)); } catch (e) { return null; } }
   async setSetting(k, v) { try { localStorage.setItem('smohub.' + k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
+  async removeSetting(k) { try { localStorage.removeItem('smohub.' + k); } catch (e) { /* ignore */ } }
   async show() { throw new Error('Preview only: open the add-in in Excel to jump to the worksheet.'); }
 }
 
@@ -407,6 +423,7 @@ export class Store {
     if (this.settingsInstalled) return;
     this.settingsInstalled = true;
     const src = this.src, get0 = src.getSetting.bind(src), set0 = src.setSetting.bind(src), store = this;
+    src.getDocSetting = get0;   // the hidden document setting itself (Settings screen)
     const inCells = (k) => k !== 'logo' && !String(k).startsWith('Office.');
     const row = (k) => { const t = store.t.tblSettings; return t ? t.rows.find((x) => String(x.v[t.idx.Setting] ?? '') === k) : null; };
     src.getSetting = (k) => {

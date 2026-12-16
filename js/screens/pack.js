@@ -1,9 +1,9 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile } from '../util.js?v=0.15.8.20261215222648';
-import { packDeck } from '../packdeck.js?v=0.15.8.20261215222648';
-import { financeData } from '../findata.js?v=0.15.8.20261215222648';
-import { countTests, serviceCounts, COUNT_RULES } from '../counts.js?v=0.15.8.20261215222648';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine } from '../util.js?v=0.16.0.20261216183235';
+import { packDeck } from '../packdeck.js?v=0.16.0.20261216183235';
+import { financeData } from '../findata.js?v=0.16.0.20261216183235';
+import { countTests, serviceCounts, COUNT_RULES } from '../counts.js?v=0.16.0.20261216183235';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -109,11 +109,11 @@ function buildPack(store, f, on, commentary, go) {
   const decisions = decAll.filter((r) => r.get('Decided by') === f.name);   // each forum's pack shows only its own decisions (Tim, 6 Nov 2026)
   const decNoForum = shared ? [] : decAll.filter((r) => !r.get('Decided by'));
   const office = store.src.getSetting('office-name') || 'Separation Management Office';
-  const logo = store.src.getSetting('logo');
+  const logo = safeLogo(store.src.getSetting('logo'));
   const ours = n.Perspective === 'Seller' ? n.SellerName : n.BuyerName, theirs = n.Perspective === 'Seller' ? n.BuyerName : n.SellerName;
 
   // What the slides are built from (the PowerPoint button): every section's title, tables and text, as plain values.
-  const model = { sections: [], tiles: [], commentary, forum: f.name, shared, ours, theirs, office, logo, period: fmtMonth(RD), asAt: fmtDate(RD), prog: n.ProgName || '' };
+  const model = { sections: [], tiles: [], commentary, forum: f.name, shared, ours, theirs, office, logo, cls: classLine(store), period: fmtMonth(RD), asAt: fmtDate(RD), prog: n.ProgName || '' };
   let curSec = null;
   const note = (text) => { if (curSec && text) curSec.items.push({ text }); };
   const cap = (t, src) => { curSec = { title: t, src, items: [] }; model.sections.push(curSec); return capEl(t, src); };
@@ -234,7 +234,7 @@ function buildPack(store, f, on, commentary, go) {
   }
   parts.push(h('div.small.muted', { style: { marginTop: '22px', borderTop: '1px solid var(--line)', paddingTop: '6px' } }, `${office} · ${n.ProgName || ''} · produced ${fmtDate(Math.round(Date.now() / 86400000 + 25569))}`));
   const root = h('div', { id: 'pack' }, h('div.pack-page.invoice-page', { style: { background: '#fff', border: '1px solid var(--line)', borderRadius: '4px', padding: '30px 34px', fontSize: '13px' } }, parts,
-    h('div', { style: { marginTop: '24px', paddingTop: '8px', borderTop: '1px solid var(--line3, #ECEFF3)', fontSize: '10px', color: 'var(--muted, #5A6573)' } }, 'Prepared with TransitionSuite')));
+    h('div', { style: { marginTop: '24px', paddingTop: '8px', borderTop: '1px solid var(--line3, #ECEFF3)', fontSize: '10px', color: 'var(--muted, #5A6573)' } }, [classLine(store), 'Prepared with TransitionSuite'].filter(Boolean).join(' · '))));
   root.model = model;
   return root;
 }

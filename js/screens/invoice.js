@@ -1,7 +1,7 @@
 // Our invoice: the invoice we send the other party for the services we provide, built by the Our Invoice sheet.
 // Settings (month, currency, number, date, tax, payment details) and the other-charges log are edited here;
 // the invoice itself is shown as a printable page with the client's logo.
-import { h, fmtDate, fmtMonth, toast, printNode, isoToSerial, serialToIso, fromSerial, toSerial, fieldBox, dateBox, ed } from '../util.js?v=0.15.8.20261215222648';
+import { h, fmtDate, fmtMonth, toast, printNode, isoToSerial, serialToIso, fromSerial, toSerial, fieldBox, dateBox, ed, readLogo, safeLogo } from '../util.js?v=0.16.0.20261216183235';
 
 const SHEET = 'Our Invoice';
 const OC0 = 20, OC1 = 119;
@@ -66,7 +66,7 @@ function build(ctx) {
   const taxTot = lines.reduce((a, l) => a + taxOf(l), 0);
   const ccy = c('H9') || c('K6') || n.RepCcy;
   const office = store.src.getSetting('office-name') || 'Separation Management Office';
-  const logo = store.src.getSetting('logo');
+  const logo = safeLogo(store.src.getSetting('logo'));
   const ours = buyer ? n.BuyerName : n.SellerName, theirs = buyer ? n.SellerName : n.BuyerName;
 
   // ---------- settings (written to the Our Invoice sheet)
@@ -93,14 +93,12 @@ function build(ctx) {
       ctx.rerender();
     } catch (e) { toast('Could not save: ' + (e.message || e), true); }
   };
-  const logoIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/svg+xml', style: { fontSize: '12px' } });
-  logoIn.addEventListener('change', () => {
+  const logoIn = h('input', { type: 'file', accept: 'image/png,image/jpeg', style: { fontSize: '12px' } });
+  logoIn.addEventListener('change', async () => {
     const f = logoIn.files[0];
     if (!f) return;
-    if (f.size > 300 * 1024) { toast('Please use a logo under 300 KB', true); return; }
-    const rd = new FileReader();
-    rd.onload = async () => { await store.src.setSetting('logo', rd.result); toast('Logo saved with the workbook'); ctx.rerender(); };
-    rd.readAsDataURL(f);
+    try { await store.src.setSetting('logo', await readLogo(f)); toast('Logo saved with the workbook'); ctx.rerender(); }
+    catch (e) { toast(e.message, true); logoIn.value = ''; }
   });
   const settings = h('aside.panel', { 'aria-label': 'Invoice settings' },
     h('div.panel-head', h('span.panel-id', 'Not printed'), h('h2.panel-title', 'Invoice settings')),

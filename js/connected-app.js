@@ -6,20 +6,20 @@
 // status updates (plan items, consents: leadedits.js) back as items on the submissions list; nothing is written to the Hub
 // from here, and nothing is kept on the web host. The plans, the TSA register, RAID and third parties open on the lead's
 // own workstream, with "All workstreams" beside it (Tim, 14 Dec 2026).
-import { h, toast, fmtDate, setEdition, ed, team, theTeam, localSerial, isoToSerial, keepSplash, endSplash } from './util.js?v=0.15.8.20261215222648';
-import { GraphSource, Store } from './data.js?v=0.15.8.20261215222648';
-import myreport from './screens/myreport.js?v=0.15.8.20261215222648';
-import request from './screens/request.js?v=0.15.8.20261215222648';
-import execSummary from './screens/exec.js?v=0.15.8.20261215222648';
-import finance from './screens/finance.js?v=0.15.8.20261215222648';
-import plan from './screens/plan.js?v=0.15.8.20261215222648';
-import register from './screens/register.js?v=0.15.8.20261215222648';
-import raid from './screens/raid.js?v=0.15.8.20261215222648';
-import { day1, f100 } from './screens/checklist.js?v=0.15.8.20261215222648';
-import { thirdparties } from './screens/registers.js?v=0.15.8.20261215222648';
-import { mhome, mine, agenda, raise, decisions, people } from './screens/mobile.js?v=0.15.8.20261215222648';
-import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.15.8.20261215222648';
-import { pendingText } from './leadedits.js?v=0.15.8.20261215222648';
+import { h, toast, fmtDate, setEdition, ed, team, theTeam, localSerial, isoToSerial, keepSplash, endSplash } from './util.js?v=0.16.0.20261216183235';
+import { GraphSource, Store } from './data.js?v=0.16.0.20261216183235';
+import myreport from './screens/myreport.js?v=0.16.0.20261216183235';
+import request from './screens/request.js?v=0.16.0.20261216183235';
+import execSummary from './screens/exec.js?v=0.16.0.20261216183235';
+import finance from './screens/finance.js?v=0.16.0.20261216183235';
+import plan from './screens/plan.js?v=0.16.0.20261216183235';
+import register from './screens/register.js?v=0.16.0.20261216183235';
+import raid from './screens/raid.js?v=0.16.0.20261216183235';
+import { day1, f100 } from './screens/checklist.js?v=0.16.0.20261216183235';
+import { thirdparties } from './screens/registers.js?v=0.16.0.20261216183235';
+import { mhome, mine, agenda, raise, decisions, people } from './screens/mobile.js?v=0.16.0.20261216183235';
+import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.16.0.20261216183235';
+import { pendingText } from './leadedits.js?v=0.16.0.20261216183235';
 
 // The views, in the order of the row of buttons. On a phone-width screen the row becomes a bar at the foot of the screen with
 // Home, My items, Report and TSAs (the TSA register), and More for the rest (Tim, 14 Dec 2026: personal devices). Which layout shows
@@ -84,7 +84,7 @@ async function start() {
   keepSplash();
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.15.8.20261215222648')).json();
+    const schema = await (await fetch('data/schema.json?v=0.16.0.20261216183235')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {
@@ -182,7 +182,11 @@ async function render() {
   try {
     await s.need([...new Set([...(mod.tables || []), 'tblPeople'])]);
     const ctx = { store: s, go, arg: state.arg, rerender: render, changeRD: () => toast(`The reporting date is set by ${theTeam()} in the Hub.`), preview: false, connected: true, myWs: myWs(s), office: isOffice(s) };
-    main.replaceChildren(...[pendingBanner(s, mod)].filter(Boolean), mod.render(ctx));
+    const held = (s.src.snap && s.src.snap.withheld) || {};
+    const notShared = (state.view === 'finance' && held.finance) || (['raid', 'decisions'].includes(state.view) && held.raid);
+    main.replaceChildren(...[pendingBanner(s, mod)].filter(Boolean), notShared
+      ? h('div.card', { style: { margin: '16px', maxWidth: '640px' } }, h('h2.cap', label), h('p', `${theTeam()} hasn't published this part of the Hub to this page. Ask them if you need it.`))
+      : mod.render(ctx));
     endSplash();
     document.title = `${label} · TransitionSuite`;
   } catch (e) { endSplash(); console.error(e); main.replaceChildren(h('div.banner.warn', 'Could not show this: ' + (e.message || e))); }

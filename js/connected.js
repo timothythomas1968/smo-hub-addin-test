@@ -5,12 +5,12 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.15.8.20261215222648';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.15.8.20261215222648';
-import { isoToSerial, ed } from './util.js?v=0.15.8.20261215222648';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.15.8.20261215222648';
-import { open as openXlsx } from './xlsxread.js?v=0.15.8.20261215222648';
-import { inWindow, panelToken } from './window.js?v=0.15.8.20261215222648';
+import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.16.0.20261216183235';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.16.0.20261216183235';
+import { isoToSerial, ed } from './util.js?v=0.16.0.20261216183235';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.16.0.20261216183235';
+import { open as openXlsx } from './xlsxread.js?v=0.16.0.20261216183235';
+import { inWindow, panelToken } from './window.js?v=0.16.0.20261216183235';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -117,29 +117,61 @@ export async function switchAccount(store) {
 }
 
 /** The Hub as one snapshot, in the same shape as the demo snapshot (data/demo-data.json), so the leads' page runs the same screens. */
+/** What the programme office publishes (security review R4, Dec 2026). Finance is left out unless switched on (Tim, 16 Dec 2026);
+ *  people's contact details and RAID are in unless switched off. Never published: the change log, the panel's own settings
+ *  (except the comments the leads' page shows) and the stakeholder notes on People, which no lead screen uses. */
+export const PUBLISH_PARTS = [
+  ['finance', 'Finance', 'TSA fees, mark-ups, invoices, one-off costs, pass-through and work order costs, and the Finance and money parts of the executive summary', false],
+  ['contacts', "People's contact details", 'Email addresses and phone numbers on Who\'s who', true],
+  ['raid', 'Risks, issues and decisions', 'The RAID log and Decisions needed', true]];
+export function publishParts(store) {
+  const saved = store.src.getSetting('connected-publish') || {};
+  return Object.fromEntries(PUBLISH_PARTS.map(([k, , , on]) => [k, saved[k] == null ? on : !!saved[k]]));
+}
+const MONEY_TABLES = ['tblInvoices', 'tblPassThrough', 'tblCostLines', 'tblBaselines', 'tblBaseHist'];
+const MONEY_NAMES = /^(FeeCap|FEE_|MkPct|MkCum|InvC2|TPC_OurTotal|ConsentCap)/;
+const CONTACT_COLS = ['Email', 'Phone'];
+const NOTE_COLS = ['Influence', 'Interest', 'Quadrant', 'Needs and concerns', 'Engagement owner', 'Contact frequency', 'Next contact'];
+const RAID_TABLES = ['tblRisks', 'tblIssues', 'tblDecisions', 'tblAssumpDep', 'tblActions'];
+const SETTINGS_SHOWN = ['exec-comm', 'fin-comm', 'exec-hide', 'office-name', 'classification'];
+
+/** The Hub as one snapshot, in the same shape as the demo snapshot (data/demo-data.json), so the leads' page runs the same screens. */
 export async function buildSnapshot(store) {
   // the registers (schema.json) and the Lists tables the screens read (workstreams, forums, currencies and the like);
-  // not the service library or the plan templates, which only the set-up wizard uses
+  // not the service library, the plan templates or the change log
   const LISTS = ['tblWorkstreams', 'tblForums', 'tblCurrencies', 'tblEntities', 'tblReqTypes', 'tblRoles', 'tblSettings', 'tblMeetingMoves',
-    'tblAgreements', 'tblCountries', 'tblDateRules', 'tblRoutes', 'tblRegulators', 'tblChangeLog'];
-  const names = [...Object.keys(store.schema), ...LISTS];
+    'tblAgreements', 'tblCountries', 'tblDateRules', 'tblRoutes', 'tblRegulators'];
+  const parts = publishParts(store), withheld = Object.fromEntries(Object.entries(parts).filter(([, on]) => !on).map(([k]) => [k, true]));
+  const skip = new Set([...(withheld.finance ? MONEY_TABLES : []), ...(withheld.raid ? RAID_TABLES : [])]);
+  const names = [...Object.keys(store.schema), ...LISTS].filter((n) => !skip.has(n));
   for (const n of names) { try { await store.need([n]); } catch (e) { /* a Hub without that table */ } }
   const tables = {};
   for (const n of names) {
     const t = store.t[n];
     if (!t) continue;
+    // columns blanked before publishing: money (when Finance is off), contact details (when switched off), stakeholder notes (always)
+    const fmt = Object.fromEntries(((store.schema[n] || {}).cols || []).map((c) => [c.h, c.f]));
+    const blank = new Set(t.headers.map((hd, j) => [hd, j]).filter(([hd]) =>
+      (withheld.finance && (fmt[hd] === 'money' || /fee|mark-up|cost|invoice|amount|budget/i.test(hd) && !/date|ID$/i.test(hd)))
+      || (n === 'tblPeople' && (NOTE_COLS.includes(hd) || (withheld.contacts && CONTACT_COLS.includes(hd))))).map(([, j]) => j));
+    let rows = t.rows.filter((r) => r.v.some((x) => x !== '' && x != null));
+    if (n === 'tblSettings') {
+      const shown = SETTINGS_SHOWN.filter((k) => !(withheld.finance && k === 'fin-comm'));
+      rows = rows.filter((r) => shown.includes(String(r.v[t.idx.Setting] ?? '')));
+    }
     tables[n] = { sheet: t.sheet, headers: t.headers, size: t.rows.length,
-      rows: t.rows.filter((r) => r.v.some((x) => x !== '' && x != null)).map((r) => ({ i: r.i, v: r.v, f: r.f.map((x) => (x ? '1' : '0')).join('') })) };
+      rows: rows.map((r) => ({ i: r.i, v: blank.size ? r.v.map((x, j) => (blank.has(j) ? '' : x)) : r.v, f: r.f.map((x) => (x ? '1' : '0')).join('') })) };
   }
   // the workstream report sections (B:I), so a lead's page can start from what is already on the sheet
   const cells = {};
   try {
-    const n = Math.max((store.names.WS_Code || []).length, 1), last = 9 + 35 * n;
+    const k = Math.max((store.names.WS_Code || []).length, 1), last = 9 + 35 * k;
     const v = await store.readRange(SHEET, `B9:I${last}`);
     const c = cells[SHEET] = {};
     v.forEach((row, i) => row.forEach((x, j) => { if (x !== '' && x != null) c['BCDEFGHI'[j] + (9 + i)] = x; }));
   } catch (e) { /* a Hub without the sheet */ }
-  return { file: store.file || '', published: new Date().toISOString(), names: store.names, tables, cells };
+  const nm = withheld.finance ? Object.fromEntries(Object.entries(store.names).filter(([k]) => !MONEY_NAMES.test(k))) : store.names;
+  return { file: store.file || '', published: new Date().toISOString(), names: nm, tables, cells, withheld };
 }
 
 /** A fingerprint of what a snapshot holds, to tell whether the Hub changed since the last publish. Leaves out the time of
@@ -169,6 +201,9 @@ export async function publish(store, ready) {
     throw e;
   }
   await store.src.setSetting('connected-last', { at: r.stamp || snap.published, parts: r.parts, chars: r.chars, by: g.account || '', hash: snapHash(snap) });
+  // the change log records every publish and what went into it (security review R8, Dec 2026)
+  const left = PUBLISH_PARTS.filter(([k]) => snap.withheld && snap.withheld[k]).map(([, l]) => l);
+  await store.writeLog([{ where: 'Connected level', item: 'Published to SharePoint', field: g.account || '', from: '', to: left.length ? 'Left out: ' + left.join(', ') : 'Everything publishable' }]).catch(() => {});
   if (publishDue(store)) await store.src.setSetting('connected-due', null);
   return r;
 }
@@ -282,9 +317,11 @@ export async function applyStatusUpdates(store, subs) {
       if (sub.error) throw new Error(sub.error);
       applied.push(await takeInStatus(store, sub));
       await g.listUpdate(SUBMISSIONS, sub.id, { Status: 'Taken in ' + stamp });
+      await logSub(store, sub, 'Taken in');
     } catch (e) {
       refused.push(`${sub.title}: ${e.message || e}`);
       await g.listUpdate(SUBMISSIONS, sub.id, { Status: `Declined ${day}: ${String(e.message || e).slice(0, 200)}` }).catch(() => {});
+      await logSub(store, sub, 'Declined: ' + String(e.message || e).slice(0, 200));
     }
   }
   if (applied.length) autoPublish(store, 'status updates from leads');
@@ -342,6 +379,7 @@ export async function takeIn(store, sub) {
   } else throw new Error('a kind of submission this version does not know');
   const g = await graphClient(connectConfig(store));
   await g.listUpdate(SUBMISSIONS, sub.id, { Status: 'Taken in ' + new Date().toISOString().slice(0, 16) + 'Z' });   // to the minute (see applyStatusUpdates)
+  await logSub(store, sub, 'Taken in');
   if (waiting) waiting--;
   if (sub.kind === 'cr' && waitingCr) waitingCr--;
   return { line, added };
@@ -350,4 +388,9 @@ export async function takeIn(store, sub) {
 export async function decline(store, sub) {
   const g = await graphClient(connectConfig(store));
   await g.listUpdate(SUBMISSIONS, sub.id, { Status: 'Declined ' + new Date().toISOString().slice(0, 10) });
+  await logSub(store, sub, 'Declined');
+}
+/** One change log line for a submission taken in or declined (security review R8): what it was, who sent it, when. */
+function logSub(store, sub, what) {
+  return store.writeLog([{ where: 'Connected level', item: String(sub.title || sub.kind || 'Submission').slice(0, 200), field: `sent by ${sub.by || 'a lead'}${sub.on ? ' on ' + String(sub.on).slice(0, 16).replace('T', ' ') : ''}`, from: '', to: what }]).catch(() => {});
 }

@@ -2,9 +2,9 @@
 // people without the Hub (Levels 1 and 2). Read in the browser with xlsxread.js, nothing leaves the computer, then saved into
 // Change Requests as New through the same model as the panel's form (crform.js). Several files can be picked at once.
 // The cells read are the form's Export sheet (workbook/builder/cr_file_part.py): keep the two in step.
-import { h, toast, ed, plural, fmtDate, theTeam } from './util.js?v=0.15.8.20261215222648';
-import { open as openBook } from './xlsxread.js?v=0.15.8.20261215222648';
-import { checkRequest, requestRecord, readDate } from './crform.js?v=0.15.8.20261215222648';
+import { h, toast, ed, plural, fmtDate, theTeam } from './util.js?v=0.16.0.20261216183235';
+import { open as openBook } from './xlsxread.js?v=0.16.0.20261216183235';
+import { checkRequest, requestRecord, readDate } from './crform.js?v=0.16.0.20261216183235';
 
 const MARK = 'TransitionSuite change request';
 
@@ -71,6 +71,7 @@ export function openCRImport(ctx) {
     go.disabled = true;
     try {
       for (const { req, chk } of ready) await store.add('tblChange', requestRecord(store, req, chk));
+      await store.writeLog([{ where: 'Import change requests', item: `${ready.length} request${ready.length === 1 ? '' : 's'}`, field: '', from: '', to: 'Imported' }]).catch(() => {});
       back.remove();
       toast(`${plural(ready.length, 'change request')} added to Change Requests as New. Review each one to send it to its forum.`);
       ctx.go ? ctx.go('changes', { filter: 's:New' }) : ctx.rerender();

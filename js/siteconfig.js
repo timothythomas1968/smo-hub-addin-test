@@ -3,3 +3,7 @@
 // the client opens then starts with them, so a new version of the Hub needs nothing typed. A Hub's own saved settings win.
 // None of them is secret (they are in the leads' web page address too). Empty in the test build and in this source file.
 export const SITE_DEFAULTS = {};
+
+// The level this build is for (security review R11, Dec 2026): 3 includes the Connected level; tools/build.py --level 2 makes a
+// build for Levels 1 and 2 with no sign-in, Graph or Teams files at all, and no Connected level screen.
+export const LEVEL = 3;

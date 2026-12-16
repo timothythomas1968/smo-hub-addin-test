@@ -381,3 +381,30 @@ export function saveBlob(blob, filename) {
 export function openMail(url) {
   try { window.location.href = url; } catch (e) { window.open(url, '_blank'); }
 }
+
+/** Logos (security review R3): PNG or JPG only, told apart by the file's own first bytes, not its name, and under 300 KB.
+ *  Anything else (an SVG, which can carry code, or a renamed file) is refused. Resolves to a data URL, or rejects with a message. */
+export function readLogo(file) {
+  return new Promise((ok, no) => {
+    if (!file) return no(new Error('No file chosen'));
+    if (file.size > 300 * 1024) return no(new Error('Please use a logo under 300 KB'));
+    const rd = new FileReader();
+    rd.onerror = () => no(new Error('That file could not be read'));
+    rd.onload = () => {
+      const b = new Uint8Array(rd.result);
+      const png = b.length > 8 && [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A].every((x, i) => b[i] === x);
+      const jpg = b.length > 3 && b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF;
+      if (!png && !jpg) return no(new Error('Please use a PNG or JPG logo'));
+      let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+      ok(`data:image/${png ? 'png' : 'jpeg'};base64,${btoa(bin)}`);
+    };
+    rd.readAsArrayBuffer(file);
+  });
+}
+
+/** A stored logo, only if it is a PNG or JPG (an older Hub may hold an SVG, which is no longer shown). */
+export function safeLogo(url) { return /^data:image\/(png|jpeg);base64,/.test(String(url || '')) ? url : null; }
+
+/** The classification line on packs, slides and the executive summary (security review R9): set on Set-up › Your letterhead,
+ *  "Confidential" until the client sets their own wording (an empty answer leaves the line out). */
+export function classLine(store) { const v = store && store.src.getSetting('classification'); return v == null ? 'Confidential' : String(v).trim(); }
