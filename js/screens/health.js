@@ -1,11 +1,11 @@
 // Home's one-page health check: ten cards, each a number, a small chart and the few items that need attention.
 // Everything is worked out live from the workbook: alerts from today (asOf), reporting items from the reporting date (RD). Cards for parts of the Hub
 // a programme does not use (the Use_ set-up answers, or a tier without that sheet) are left out.
-import { markupRule } from '../findata.js?v=0.17.0.20261222150925';
-import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.0.20261222150925';
-import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.0.20261222150925';
-import { readinessOf } from '../readiness.js?v=0.17.0.20261222150925';
-import { reportsIn } from '../counts.js?v=0.17.0.20261222150925';
+import { markupRule } from '../findata.js?v=0.17.1.20261222212918';
+import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.1.20261222212918';
+import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.1.20261222212918';
+import { readinessOf } from '../readiness.js?v=0.17.1.20261222212918';
+import { reportsIn, planLate } from '../counts.js?v=0.17.1.20261222212918';
 
 export const HEALTH_TABLES = ['tblREG', 'tblTPC', 'tblOBL', 'tblActions', 'tblSLA', 'tblStatus', 'tblWorkstreams', 'tblDataReq', 'tblWO',
   'tblDay1', 'tblFirst100', 'tblPlan', 'tblChange', 'tblInvoices', 'tblCostLines', 'tblReadiness', 'tblPeople', 'tblTSA'];
@@ -29,12 +29,14 @@ export function healthCheck(ctx) {
   const cards = [];
 
   // A card: title, the headline figure and its tone, a chart, up to four items, and where to go.
-  const card = ({ title, big, bigSub, tone, chart, items = [], more = 0, open, openLabel = 'Open', empty }) => h('section.hc', { class: tone || 'ok' },
+  // on the leads' page, no links to screens that are only in the panel (XF-011)
+  const PANEL_ONLY = new Set(['Governance pack', 'Set-up wizard', 'Reporting date', 'Review new requests']);
+  const card = ({ title, big, bigSub, tone, chart, items = [], more = 0, open: open0, openLabel = 'Open', empty }) => ((open) => h('section.hc', { class: tone || 'ok' },
     h('div.hc-head', h('h3', title), h('span.hc-flag', { class: tone || 'ok' }, tone === 'red' ? 'Act now' : tone === 'amber' ? 'Watch' : 'On track')),
     h('div.hc-body', h('div.hc-fig', h('b', big), h('span', bigSub)), chart || null),
     items.length ? h('ul.hc-list', items.slice(0, 4).map((it) => h('li', h('span.hc-when', { class: it.late ? 'late' : null }, it.when || ''), h('span.hc-what', it.what)))) : h('p.hc-empty', empty || 'Nothing needs attention.'),
     h('div.hc-foot', more > 0 ? h('span.small.muted', `and ${more} more`) : h('span'),
-      open ? h('button.link-btn', { type: 'button', onclick: open }, openLabel + ' ›') : null));
+      open ? h('button.link-btn', { type: 'button', onclick: open }, openLabel + ' ›') : null)))(ctx.connected && PANEL_ONLY.has(openLabel) ? null : open0);
   const when = (d) => (num(d) ? fmtDate(num(d), true) : '');
 
   // 1. Regulatory approvals outstanding and third-party consents due
@@ -162,7 +164,7 @@ export function healthCheck(ctx) {
   if (d1On || f1On || spOn) {
     const d1 = d1On ? store.records('tblDay1').filter((r) => num(r.get('Due date')) && num(r.get('Due date')) < T && !/^(Complete|Not required)$/.test(r.get('Status'))) : [];
     const f1 = f1On ? store.records('tblFirst100').filter((r) => num(r.get('Days late')) > 0) : [];
-    const sp = spOn ? store.records('tblPlan').filter((r) => r.get('Status') === 'Late') : [];
+    const sp = spOn ? store.records('tblPlan').filter((r) => planLate(r, T)) : [];
     const total = d1.length + f1.length + sp.length;
     const items = [...d1.map((r) => ({ when: when(r.get('Due date')), late: true, what: `Day 1: ${r.get('Task')}` })),
       ...f1.map((r) => ({ when: when(r.get('Due date')), late: true, what: `First 100 days: ${r.get('Task')}` })),
@@ -240,7 +242,7 @@ export function healthCheck(ctx) {
       const exp = store.records('tblInvoices').filter((r) => r.get('Status') === 'Expected' && num(r.get('Service month')) && monthStart(num(r.get('Service month'))) < addMonths(M0, -1) + 0).length;
       if (exp) off.push({ when: 'Invoices', what: `${plural(exp, 'invoice')} for earlier months still not received` });
     }
-    if (monthStart(T) > addMonths(M0, 1)) off.push({ when: 'Date', what: `The reporting date (${fmtDate(RD)}) is more than a month behind today` });
+    if (T - RD > 35) off.push({ when: 'Date', what: `The reporting date (${fmtDate(RD)}) is more than a month behind today` });
     cards.push(card({
       title: 'In step with the reporting date', big: String(off.length), bigSub: off.length ? `${off.length === 1 ? 'part' : 'parts'} of the Hub behind ${fmtMonth(RD)}` : `everything is up to ${fmtMonth(RD)}`,
       tone: off.some((o) => o.late) ? 'amber' : 'ok',

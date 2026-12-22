@@ -2,10 +2,10 @@
 // One model for every way in: the panel's Request a change screen, the standalone form file (crimport.js), and later the
 // Teams tab and web page (P8). A request is a plain object; requestRecord() turns it into a Change Requests row with status New.
 // Nothing here knows where the data lives: it works through the Store, whatever its source.
-import { h, ed, fmtDate, asOf, dateBox, isoToSerial, fieldBox, theTeam, parseDate as parseTyped } from './util.js?v=0.17.0.20261222150925';
-import { impactOf } from './datechange.js?v=0.17.0.20261222150925';
-import { closest } from './importer.js?v=0.17.0.20261222150925';
-import { planNodes, knockOn, assess } from './planimpact.js?v=0.17.0.20261222150925';
+import { h, ed, fmtDate, asOf, dateBox, isoToSerial, fieldBox, theTeam, parseDate as parseTyped } from './util.js?v=0.17.1.20261222212918';
+import { impactOf } from './datechange.js?v=0.17.1.20261222212918';
+import { closest } from './importer.js?v=0.17.1.20261222212918';
+import { planNodes, knockOn, assess } from './planimpact.js?v=0.17.1.20261222212918';
 
 /** The knock-on of moving a plan item to finish on `toDate`: the items downstream that move with it, and any service
  *  exits it now threatens (Tim, test 38: the form showed none). Returns text lines. */
@@ -142,7 +142,7 @@ export function requestForm(store, opts = {}) {
   const planAll = store.has('tblPlan') ? store.records('tblPlan').filter((r) => r.get('Activity')) : [];
   const name = h('input', { type: 'text', autocomplete: 'name', value: opts.name || '' });
   const email = h('input', { type: 'email', autocomplete: 'email', value: opts.email || '' });
-  const kind = h('select', h('option', { value: '' }, 'Pick one'), CR_KINDS.filter(([, t]) => t !== 'Plan change' || planAll.length).map(([label]) => h('option', { value: label }, ed(label))));
+  const kind = h('select', h('option', { value: '' }, 'Pick one'), CR_KINDS.filter(([, t]) => t !== 'Plan change' || (planAll.length && store.names.Use_SP !== 'N')).map(([label]) => h('option', { value: label }, ed(label))));
   if (opts.kind) kind.value = opts.kind;
   const service = h('select', h('option', { value: '' }, 'Not about one service'), tsa.map((r) => h('option', { value: r.get('TSA ID') }, `${r.get('TSA ID')} ${r.get('Service name')}`)));
   if (opts.service) service.value = opts.service;
@@ -225,7 +225,7 @@ export function requestLines(rec) {
   return [
     g('Requested by') ? `Asked by ${g('Requested by')}${g('Requester email') ? ` (${g('Requester email')})` : ''}${g('Received through') ? `, through the ${g('Received through').toLowerCase()}` : ''}.` : null,
     g('What should change') ? `What: ${g('What should change')}` : null,
-    g('Change from') || g('Change to') ? `From ${gd('Change from') || '–'} to ${gd('Change to') || '–'}.` : null,
+    g('Change from') || g('Change to') ? g('Change from') && g('Change to') ? `From ${gd('Change from')} to ${gd('Change to')}.` : g('Change to') ? `To ${gd('Change to')}.` : `From ${gd('Change from')}.` : null,
     g('Reason for the change') ? `Why: ${g('Reason for the change')}` : null,
     g("Impact (requester's view)") ? `Impact, as they see it: ${g("Impact (requester's view)")}` : null
   ].filter(Boolean);

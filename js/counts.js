@@ -2,7 +2,8 @@
 // closed, how many close soon, and how many are past their exit date. Home, the TSA register, the governance
 // pack (and later the executive summary, Teams and Finance) all use these, so the numbers always agree.
 // Counts run from today (asOf), not the reporting date. The workbook holds the same rules (Today, TSA Status).
-import { fmtDate, periodStart } from './util.js?v=0.17.0.20261222150925';
+import { fmtDate, periodStart } from './util.js?v=0.17.1.20261222212918';
+import { reportsStale } from './rollreports.js?v=0.17.1.20261222212918';
 
 export const CLOSED = new Set(['Exited', 'Terminated']);
 export const isOpen = (r) => !CLOSED.has(r.get('Status'));
@@ -39,11 +40,15 @@ export const asAtText = (T) => `Counts as at ${fmtDate(T)}.`;
  *  (the same rule as the Workstream report screen and Home on the sheet). Consolidated WS Reporting always has a RAG for every
  *  workstream, suggested from the registers when no report has come in, so it cannot be used to count reports. */
 export function reportsIn(store) {
-  const n = store.names, codes = (n.WRS_WS || []).map(String), sums = n.WRS_Sum || [];
+  const n = store.names, codes = (n.WRS_WS || []).map(String), sums = reportsStale(store) ? [] : n.WRS_Sum || [];   // reports still there from the period before are not this period's (XF-055)
   const inSet = new Set(codes.filter((c, i) => c && String(sums[i] ?? '').trim()));
   const active = store.records('tblWorkstreams').filter((r) => r.get('Active (Y/N)') === 'Y').map((r) => r.get('Code'));
   return { active, in: active.filter((c) => inSet.has(c)), waiting: active.filter((c) => !inSet.has(c)), has: (c) => inSet.has(c) };
 }
+
+/** An exit plan item is late once its planned finish has passed and it isn't complete, measured against today: one rule for Home, the
+ *  exit plan and the reports (P1-075, XF-028). */
+export const planLate = (r, T) => r.get('Status') !== 'Complete' && (Number(r.get('Planned finish')) || 0) > 0 && Number(r.get('Planned finish')) < T;
 
 // Items a workstream lead updated from their report in this period, or proposed to close (brief 4.5): for the programme office to review.
 export const LEAD_UPD = 'Lead updated on', LEAD_CLOSE = 'Close proposed (lead)';

@@ -1,9 +1,11 @@
 // Exit plan: the Plan & Gantt register drawn as a Gantt chart, grouped by service, with an edit panel.
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.17.0.20261222150925';
-import { buildForm } from '../form.js?v=0.17.0.20261222150925';
-import { openPlanChange } from '../daterules.js?v=0.17.0.20261222150925';
-import { openPlanImport } from '../planimport.js?v=0.17.0.20261222150925';
-import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.0.20261222150925';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.17.1.20261222212918';
+import { buildForm } from '../form.js?v=0.17.1.20261222212918';
+import { openPlanChange } from '../daterules.js?v=0.17.1.20261222212918';
+import { openPlanImport } from '../planimport.js?v=0.17.1.20261222212918';
+import { planLate } from '../counts.js?v=0.17.1.20261222212918';
+import { openDateChange } from '../datechange.js?v=0.17.1.20261222212918';
+import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.1.20261222212918';
 
 const T = 'tblPlan';
 const ui = { ws: '', q: '', open: null, sel: null, lateOnly: false, critOnly: false, horizon: 12, exited: false };
@@ -24,7 +26,8 @@ export default {
       const r0 = all.find((r) => r.get('Activity ID') === ctx.arg.id);
       if (r0) { ui.sel = r0.i; ui.ws = ''; ui.q = ''; ui.lateOnly = false; ui.critOnly = false; ui.open = new Set([r0.get('TSA ID') || ed('Programme')]); }
     }
-    const late = (r) => r.get('Status') !== 'Complete' && Number(r.get('Planned finish')) > 0 && Number(r.get('Planned finish')) < RD;
+    if (ctx.arg && !ctx.arg.used && (ctx.arg.late || ctx.arg.ws)) { ctx.arg.used = true; ui.ws = ctx.arg.ws || ''; ui.lateOnly = !!ctx.arg.late; ui.critOnly = false; ui.q = ''; ui.sel = null; ui.open = null; }
+    const late = (r) => planLate(r, RD);
     // Predecessors (finish-to-start): a successor goes red when a predecessor now finishes after it starts (evaluation G)
     const byAct = Object.fromEntries(all.map((r) => [r.get('Activity ID'), r]));
     const predsOf = (r) => ['Predecessor 1', 'Predecessor 2'].map((c) => byAct[r.get(c)]).filter(Boolean);
@@ -90,7 +93,7 @@ export default {
         const isClash = clash(r);
         const col = done ? 'var(--blue)' : isLate || isClash ? 'var(--r-bar)' : 'var(--g-bar)';   // Tim (evaluation G): blue for complete, green for in progress or not started, red for late
         const sel = ui.sel === r.i;
-        rowEls.push(h('div.plan-row', { 'data-type': type, 'data-act': r.get('Activity ID'), 'data-preds': predsOf(r).filter((p) => !(Number(p.get('Planned finish')) > Number(r.get('Planned start')))).map((p) => p.get('Activity ID')).join(' '), 'data-clash': predsOf(r).filter((p) => Number(p.get('Planned finish')) > Number(r.get('Planned start'))).map((p) => p.get('Activity ID')).join(' '), style: { display: 'flex', borderTop: '1px solid var(--line-soft)', background: sel ? 'var(--row-pick)' : '#fff', cursor: 'pointer', boxShadow: sel ? 'inset 3px 0 0 var(--blue)' : null }, onclick: () => go({ sel: r.i }) },
+        rowEls.push(h('div.plan-row', { tabindex: '0', 'data-type': type, 'data-act': r.get('Activity ID'), 'data-preds': predsOf(r).filter((p) => !(Number(p.get('Planned finish')) > Number(r.get('Planned start')))).map((p) => p.get('Activity ID')).join(' '), 'data-clash': predsOf(r).filter((p) => Number(p.get('Planned finish')) > Number(r.get('Planned start'))).map((p) => p.get('Activity ID')).join(' '), style: { display: 'flex', borderTop: '1px solid var(--line-soft)', background: sel ? 'var(--row-pick)' : '#fff', cursor: 'pointer', boxShadow: sel ? 'inset 3px 0 0 var(--blue)' : null }, onclick: () => go({ sel: r.i }) },
           h('div', { style: { width: LW + 'px', flex: `0 0 ${LW}px`, padding: '6px 12px 6px 26px', minWidth: 0 } },
             h('div', { style: { fontSize: '12.5px', fontWeight: type === 'TSA exit' ? 700 : 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, reportedStatus(r) === 'Delayed' ? h('span.chip.Delayed', { title: `Reported delayed${r.get('Reported by') ? ' by ' + r.get('Reported by') : ''}${r.get('Reported on') ? ' on ' + fmtDate(r.get('Reported on')) : ''}`, style: { marginRight: '6px', padding: '1px 7px', fontSize: '10px' } }, 'Delayed') : null, r.get('Activity')),
             h('div.small.muted', { style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, [crit(r) ? 'critical' : null, type, r.get('Owner'), f ? (ms ? fmtDate(f, true) : `${fmtDate(s, true)} – ${fmtDate(f, true)}`) : 'no dates', isClash ? 'starts before its predecessor finishes' : isLate ? 'late' : done ? 'done' : pc ? Math.round(pc * 100) + '%' : ''].filter(Boolean).join(' · '))),
@@ -206,6 +209,7 @@ function leadPanel(ctx, r) {
     if (p != null && !(p >= 0 && p < 1)) { toast('Type a % from 0 to 99, or set the status to Complete', true); return; }
     try {
       const ch = planChanges(r, pick.value, p, asOf(store.names), store.src.who || '');
+      if (!r.get('Reported status') && pick.value === 'Not started' && !(Number(r.get('% complete')) > 0) && !Number(r.get('Actual finish'))) { toast(`Nothing to send: ${r.get('Activity ID')} is already Not started.`); return; }   // C1-114
       Object.keys(ch).forEach((k) => { if (!has(k)) delete ch[k]; });
       if (!(await store.save(T, r.i, ch))) { toast(`Nothing to send: ${r.get('Activity ID')} is already ${pick.value}.`); return; }
       toast(`Sent: ${r.get('Activity ID')} is now ${pick.value}. ${theTeam()}'s Hub takes it in the next time the panel runs.`, false, { label: 'OK', fn: () => {} });
@@ -231,7 +235,8 @@ function leadPanel(ctx, r) {
 
 function editPanel(ctx, r) {
   const { store } = ctx;
-  const form = buildForm(store, T, r, [{ h: 'Activity', full: true, area: true, rows: 2 }, 'Type', 'Owner', 'Party', 'Planned start', 'Planned finish', '% complete', 'Actual start', 'Actual finish', 'Status',
+  const exitRow = r.get('Type') === 'TSA exit';   // its dates belong to the TSA register (P3-168, XF-102)
+  const form = buildForm(store, T, r, [{ h: 'Activity', full: true, area: true, rows: 2 }, 'Type', 'Owner', 'Party', ...(exitRow ? [{ h: 'Planned start', readonly: true }, { h: 'Planned finish', readonly: true, note: 'The service\'s planned exit date: change it with Process a date change' }] : ['Planned start', 'Planned finish']), '% complete', 'Actual start', 'Actual finish', 'Status',
     'Baseline start', 'Baseline finish', 'Slippage (days)', 'Critical path', 'Predecessor 1', 'Predecessor 2', 'Predecessor check', 'Depends on', 'Dependency', 'Comments']);
   // A new planned date goes through the plan change rules (brief 4.8): the impact preview decides whether it needs a
   // change request. Other fields save straight away. TSA exit rows follow the TSA register (Process a date change).
@@ -244,9 +249,11 @@ function editPanel(ctx, r) {
       if (Object.keys(ch).length) { const n = await store.save(T, r.i, ch); toast(`Saved ${n} change${n === 1 ? '' : 's'} to the workbook`); }
       if (Object.keys(dates).length) {
         const f = Number(dates['Planned finish']) || 0, s0 = Number(dates['Planned start']) || 0;
-        const fin = f || (s0 ? s0 + (Number(r.get('Planned finish')) - Number(r.get('Planned start')) || 0) : 0);
+        // only the date typed changes: a new finish makes the task longer or shorter, a new start does too (P3-158, XF-101)
+        const st0 = s0 || Number(r.get('Planned start')) || 0, fin = f || Number(r.get('Planned finish')) || 0;
+        if (st0 && fin && fin < st0) { toast(`The planned finish (${fmtDate(fin)}) is before the planned start (${fmtDate(st0)}). To move the whole task, change both dates.`, true); return; }
         ui.sel = null; await ctx.rerender();
-        openPlanChange(ctx, r.get('Activity ID'), fin, s0 || 0);
+        openPlanChange(ctx, r.get('Activity ID'), fin, st0);
         return;
       }
       ui.sel = null; ctx.rerender();
@@ -260,6 +267,7 @@ function editPanel(ctx, r) {
     h('div.panel-body', pending, form.el),
     h('div.panel-foot',
       h('button.btn.btn-primary', { type: 'button', onclick: save }, 'Save'),
+      exitRow ? h('button.btn', { type: 'button', onclick: () => { const svc = store.records('tblTSA').find((x) => x.get('TSA ID') === r.get('TSA ID')); if (svc) openDateChange(ctx, svc); else toast('That service is not in the TSA register.', true); } }, 'Process a date change') : null,
       h('button.btn', { type: 'button', onclick: () => store.show(T, r.i).catch((e) => toast(e.message, true)) }, 'Show row'),
       h('span.small.muted', { style: { flex: '1 1 100%' } }, 'Status is worked out from the dates and progress as you type. Entering an actual finish date sets the activity to 100% complete. A new planned date shows its knock-on first, and says whether it needs a change request.')));
 }

@@ -130,6 +130,8 @@ export function ed(s, us = US) {
   for (const [a, b] of GLOSS) s = s.split(a).join(b);
   return s.replace(WORDS_RE, (w) => GLOSS_WORDS[w]);
 }
+/** Example dates written into fixed text ("1 Mar 2026"), in the US edition's style. */
+export const usDates = (s) => (US && typeof s === 'string' ? s.replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})\b/g, '$2 $1, $3') : s);
 export function fmtDate(n, short) {
   const d = fromSerial(n);
   if (!d) return '';
@@ -167,7 +169,7 @@ export function parseDate(text) {
   m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/.exec(t);
   if (m) return US ? mk(yr(m[3]), +m[1], +m[2]) : mk(yr(m[3]), +m[2], +m[1]);
   return null;
-  function mk(y, mo, d) { const dt = new Date(Date.UTC(y, mo - 1, d)); return dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? toSerial(dt) : null; }
+  function mk(y, mo, d) { if (y < 1990 || y > 2100) return null; const dt = new Date(Date.UTC(y, mo - 1, d)); return dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? toSerial(dt) : null; }
 }
 
 /** A date box in the workbook's edition (1 Mar 2026 or Mar 1, 2026), not the computer's locale (evaluation E5).
@@ -256,6 +258,80 @@ export function miniCalendar(anchor, iso, done) {
   cal.style.top = (below + hgt > window.innerHeight - 8 && r.top - hgt - 4 > 8 ? r.top - hgt - 4 : below) + 'px';
   setTimeout(() => { document.addEventListener('mousedown', away, true); document.addEventListener('keydown', esc, true); }, 0);
   (cal.querySelector('button.on') || cal.querySelector('.mini-cal-grid button'))?.focus();
+}
+
+/** An unreadable date is never saved as the last good one (C1-104, P1-158, X1-120, XF-050, P3-020): the box says so, and the button
+ *  that would save it is stopped until the date is put right or cleared. */
+export function blockBadDate(scope) {
+  const bad = [...((scope || document).querySelectorAll('.date-box input.bad'))].find((x) => x.offsetParent !== null);
+  if (!bad) return false;
+  toast(`"${bad.value}" is not a date the Hub can read. ${US ? 'Type a date like Mar 1, 2026' : 'Type a date like 1 Mar 2026'}, or clear the box.`, true);
+  bad.focus();
+  return true;
+}
+/** A number outside what its box allows (its min, max and whole-number step) stops the save and says so (XF-052, P2-069). */
+export function blockBadNumber(scope) {
+  const bad = [...((scope || document).querySelectorAll('input[type=number]'))].find((x) => x.offsetParent !== null && x.value !== '' && ((x.min !== '' && Number(x.value) < Number(x.min)) || (x.max !== '' && Number(x.value) > Number(x.max)) || (x.step === '1' && !Number.isInteger(Number(x.value)))));
+  if (!bad) return false;
+  const lab = bad.getAttribute('aria-label') || (bad.closest('.field') && bad.closest('.field').querySelector('.field-label') || {}).textContent || '';
+  const want = bad.min !== '' && bad.max !== '' ? `between ${bad.min} and ${bad.max}` : bad.min !== '' ? `${bad.min} or more` : bad.max !== '' ? `${bad.max} or less` : '';
+  toast(`${lab ? lab.replace(/\s*\*?$/, '') + ': ' : ''}${bad.value} can't be right. Type ${bad.step === '1' ? 'a whole number' : 'a number'}${want ? ' ' + want : ''}, or clear the box.`, true);
+  bad.focus(); return true;
+}
+/** Shared guards, installed once by the panel and the leads' page. */
+export function installGuards() {
+  if (window.__tsGuards) return; window.__tsGuards = true;
+  document.addEventListener('click', (e) => {
+    const t = e.target && e.target.closest ? e.target : null; if (!t) return;
+    const btn = t.closest('button.btn');
+    if (btn && (btn.classList.contains('btn-primary') || /^(Save|Send|Add|Set|Approve|Reject|Apply|Raise)\b/.test(btn.textContent)) && [blockBadDate, blockBadNumber].some((f) => f(btn.closest('.modal, .panel') || document.getElementById('main') || document))) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    // unsaved edits: leaving by another row, a filter, Add or the menu asks first (XF-083, P1-138)
+    const leave = t.closest('.nav-item, tr.pick, .item-main, .fchip, .drawer-x, [data-leaves]') || (btn && /^\+ /.test(btn.textContent) ? btn : null);
+    if (leave && !leave.__go && !document.querySelector('.modal-back')) {
+      const dirty = [...document.querySelectorAll('.panel .field.dirty, [data-unsaved]')].filter((x) => x.isConnected && !(x.contains(leave)));
+      if (dirty.length) { e.preventDefault(); e.stopImmediatePropagation(); askLeave(leave); return; }
+    }
+    if (t.closest('tr.pick, .item-main') || (btn && /^\+ /.test(btn.textContent))) setTimeout(revealPanel, 150);
+  }, true);
+  // keyboard use (X1-113): Enter or space opens a plan row, focus stays with the chosen row, and Tab stays inside an open dialog
+  document.addEventListener('keydown', (e) => {
+    const row = e.target.closest && e.target.closest('tr.pick, .plan-row');
+    if (row && row === e.target && (e.key === 'Enter' || (e.key === ' ' && row.classList.contains('plan-row')))) {
+      const plan = row.classList.contains('plan-row'), key = plan ? row.getAttribute('data-act') : '';
+      if (plan) { e.preventDefault(); row.click(); }
+      setTimeout(() => { const n = plan ? document.querySelector(`.plan-row[data-act="${CSS.escape(key || '')}"]`) : document.querySelector('tr.pick.sel'); if (n && document.activeElement === document.body) n.focus({ preventScroll: true }); }, 250);
+    }
+    if (e.key === 'Tab') {
+      const m = [...document.querySelectorAll('.modal')].pop(); if (!m) return;
+      const f = [...m.querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]')].filter((x) => !x.disabled && x.tabIndex >= 0 && x.offsetParent !== null); if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+    }
+  }, true);
+}
+function askLeave(leave) {
+  const back = h('div.modal-back', h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Unsaved changes' }, h('h2', 'You have unsaved changes'),
+    h('p', 'If you go on, what you typed here is lost. To keep it, choose Keep editing, then Save.'),
+    h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } },
+      h('button.btn', { type: 'button', onclick: () => { back.remove(); document.querySelectorAll('.field.dirty').forEach((x) => x.classList.remove('dirty')); document.querySelectorAll('[data-unsaved]').forEach((x) => x.removeAttribute('data-unsaved')); document.dispatchEvent(new Event('ts-discard')); leave.__go = true; leave.click(); leave.__go = false; } }, 'Leave without saving'),
+      h('button.btn.btn-primary', { type: 'button', onclick: () => back.remove() }, 'Keep editing'))));
+  document.body.appendChild(back); back.querySelector('.btn-primary').focus();
+}
+/** In a narrow panel the details open under the list: bring them into view, with a way back (X1-117, XF-040, XF-118). */
+function revealPanel() {
+  const p = document.querySelector('#main .panel:not(.drawer), .page .panel:not(.drawer)'); if (!p) return;
+  const list = p.previousElementSibling; if (!list) return;
+  const r = p.getBoundingClientRect(), l = list.getBoundingClientRect();
+  if (r.top < l.bottom - 4) return;   // side by side
+  if (!p.querySelector('.to-list')) p.prepend(h('button.link-btn.to-list', { type: 'button', style: { alignSelf: 'flex-start', padding: '10px 16px 0' }, onclick: () => list.scrollIntoView({ block: 'start', behavior: 'smooth' }) }, '↑ Back to the list'));
+  p.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+/** The office's name on invoices and packs: the one typed on Your letterhead, else the team's name from set-up (STB-005). */
+export function officeName(store) {
+  const own = store.src.getSetting('office-name'); if (own) return own;
+  const t = String((store.names && store.names.TeamName) || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  return t || ed('Programme office');
 }
 
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;

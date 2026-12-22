@@ -5,12 +5,12 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.17.0.20261222150925';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.17.0.20261222150925';
-import { isoToSerial, ed } from './util.js?v=0.17.0.20261222150925';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.0.20261222150925';
-import { open as openXlsx } from './xlsxread.js?v=0.17.0.20261222150925';
-import { inWindow, panelToken } from './window.js?v=0.17.0.20261222150925';
+import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.17.1.20261222212918';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.17.1.20261222212918';
+import { isoToSerial, ed } from './util.js?v=0.17.1.20261222212918';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.1.20261222212918';
+import { open as openXlsx } from './xlsxread.js?v=0.17.1.20261222212918';
+import { inWindow, panelToken } from './window.js?v=0.17.1.20261222212918';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -58,6 +58,11 @@ export async function settingsFromHub(file) {
     try { let c = JSON.parse(p.getAttribute('value')); if (typeof c === 'string') c = JSON.parse(c); if (c && (c.tenant || c.client || c.site)) return c; } catch (e) { /* unreadable */ }
   }
   return null;
+}
+/** A SharePoint site's own address from whatever was pasted: https://…/sites/Name or …/teams/Name, without the page after it. '' if it isn't one (XF-002). */
+export function siteAddress(text) {
+  const m = /^(https:\/\/[^/?#\s]+\.sharepoint\.(?:com|us|cn|de))\/(sites|teams)\/([^/?#\s]+)/i.exec(String(text || '').trim());
+  return m ? `${m[1]}/${m[2].toLowerCase()}/${m[3]}` : '';
 }
 export async function saveConnectConfig(store, cfg) { await store.src.setSetting(KEY, cfg); }
 /** The address of the leads' web page for these settings ('' until the Connected level is set up). With a workstream code,
@@ -271,9 +276,17 @@ export async function autoCheck(store, reason) {
     }
   } catch (e) { return { skipped: 'error', error: e }; }
   const snap = await buildSnapshot(store);
-  const last = lastPublished(store);
+  // another panel may have published since this one read the settings: look at the workbook itself (0.17.1)
+  const now = store.freshSetting ? await store.freshSetting('connected-last') : undefined, last = now === undefined ? lastPublished(store) : now;
   if (last && last.hash && last.hash === snapHash(snap)) return { skipped: 'unchanged' };
-  return autoPublish(store, reason, snap);
+  if (store.freshSetting) {
+    const b = await store.freshSetting('connected-busy');
+    if (b && b.by !== ME && Date.now() - new Date(b.at).getTime() < CLAIM_MS) return { skipped: 'another panel is publishing' };
+    await store.src.setSetting('connected-busy', { at: new Date().toISOString(), by: ME });
+    const c = await store.freshSetting('connected-busy');
+    if (c && c.by !== ME) return { skipped: 'another panel is publishing' };
+  }
+  try { return await autoPublish(store, reason, snap); } finally { if (store.freshSetting) await store.src.setSetting('connected-busy', null).catch(() => {}); }
 }
 /** On opening the Hub: publish if anything changed since the last publish (or there never was one). */
 export async function autoPublishOnOpen(store) { return autoCheck(store, 'opened the Hub'); }
@@ -318,10 +331,12 @@ export async function applyStatusUpdates(store, subs) {
   for (const sub of list) {
     try {
       if (sub.error) throw new Error(sub.error);
+      await claim(g, sub);
       applied.push(await takeInStatus(store, sub));
       await g.listUpdate(SUBMISSIONS, sub.id, { Status: 'Taken in ' + stamp });
       await logSub(store, sub, 'Taken in');
     } catch (e) {
+      if (e.elsewhere) continue;   // another panel has it
       refused.push(`${sub.title}: ${e.message || e}`);
       await g.listUpdate(SUBMISSIONS, sub.id, { Status: `Declined ${day}: ${String(e.message || e).slice(0, 200)}` }).catch(() => {});
       await logSub(store, sub, 'Declined: ' + String(e.message || e).slice(0, 200));
@@ -339,10 +354,12 @@ export function autoLine(res) {
 }
 
 /** Submissions not yet taken in, newest first: [{id, title, by, on, kind, body, error}]. */
-export async function inbox(store) {
+/** What leads have sent. quiet: return null rather than open a sign-in window. */
+export async function inbox(store, { quiet } = {}) {
   const g = await graphClient(connectConfig(store));
+  if (quiet && g.trySilent && !(await g.trySilent())) return null;
   const items = await g.listItems(SUBMISSIONS, '', 'Title,Payload,Status');
-  const open = items.filter((f) => !/^Taken in|^Declined/.test(String(f.Status || '')));
+  const open = items.filter((f) => { const st = String(f.Status || ''), c = claimOf(st); return !/^Taken in|^Declined/.test(st) && !(c && c.by !== ME && Date.now() - c.at < CLAIM_MS); });
   const kindOf = (f) => { try { return JSON.parse(f.Payload || '').kind; } catch (e) { return ''; } };
   waiting = open.filter((f) => kindOf(f) !== 'status').length;   // status updates are applied by themselves (applyStatusUpdates)
   waitingCr = open.filter((f) => { try { return JSON.parse(f.Payload || '').kind === 'cr'; } catch (e) { return false; } }).length;
@@ -353,9 +370,30 @@ export async function inbox(store) {
   }).sort((a, b) => String(b.on).localeCompare(String(a.on)));
 }
 
+// ---- one panel at a time (0.17.1): several of the programme office may have the Hub open, each with its own panel
+const ME = Math.random().toString(36).slice(2, 10);
+const CLAIM_MS = 3 * 60000;
+const claimOf = (st) => { const m = /^Being taken in (\S+) (\S+)/.exec(String(st || '')); return m ? { at: new Date(m[1]).getTime(), by: m[2] } : null; };
+/** Mark a submission as being taken in by this panel. Throws if another panel has it, or has already dealt with it. */
+async function claim(g, sub) {
+  const read = async () => { const x = g.listItem ? await g.listItem(SUBMISSIONS, sub.id) : (await g.listItems(SUBMISSIONS, '', 'Title,Payload,Status')).find((f) => String(f._id) === String(sub.id)); return String((x && x.Status) || ''); };
+  const other = (st) => { const c = claimOf(st); return /^Taken in|^Declined/.test(st) || (c && c.by !== ME && Date.now() - c.at < CLAIM_MS); };
+  const gone = () => Object.assign(new Error('someone else has just taken this one in'), { elsewhere: true });
+  if (other(await read())) throw gone();
+  await g.listUpdate(SUBMISSIONS, sub.id, { Status: `Being taken in ${new Date().toISOString()} ${ME}` });
+  const c = claimOf(await read());
+  if (!c || c.by !== ME) throw gone();   // two asked at once: the list kept the other's mark
+}
+const release = (g, sub) => g.listUpdate(SUBMISSIONS, sub.id, { Status: '' }).catch(() => {});
+
 /** Take one submission into the Hub, then mark it taken in on the list. Returns a line for the toast. */
 export async function takeIn(store, sub) {
   if (sub.error || !sub.body) throw new Error(sub.error || 'empty submission');
+  const g = await graphClient(connectConfig(store));
+  await claim(g, sub);
+  try { return await takeInClaimed(store, sub, g); } catch (e) { await release(g, sub); throw e; }
+}
+async function takeInClaimed(store, sub, g) {
   let line;
   let added = null;
   if (sub.kind === 'report') {
@@ -380,7 +418,6 @@ export async function takeIn(store, sub) {
   } else if (sub.kind === 'status') {
     line = 'status update: ' + await takeInStatus(store, sub);
   } else throw new Error('a kind of submission this version does not know');
-  const g = await graphClient(connectConfig(store));
   await g.listUpdate(SUBMISSIONS, sub.id, { Status: 'Taken in ' + new Date().toISOString().slice(0, 16) + 'Z' });   // to the minute (see applyStatusUpdates)
   await logSub(store, sub, 'Taken in');
   if (waiting) waiting--;

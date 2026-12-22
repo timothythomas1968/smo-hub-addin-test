@@ -3,9 +3,9 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox } from './util.js?v=0.17.0.20261222150925';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.0.20261222150925';
-import { ptOn, markupRule } from './findata.js?v=0.17.0.20261222150925';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox } from './util.js?v=0.17.1.20261222212918';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.1.20261222212918';
+import { ptOn, markupRule } from './findata.js?v=0.17.1.20261222212918';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -90,6 +90,14 @@ function modal(title, body, actions) {
   return back;
 }
 
+/** Why a date cannot be a planned exit date, or '' (P3-028). */
+export function exitDateProblem(store, to) {
+  const close = num(store.names.CloseDate), T = asOf(store.names);
+  if (close && to <= close) return `${fmtDate(to)} is on or before closing (${fmtDate(close)}), when the service starts. Pick a later date.`;
+  if (to < T) return `${fmtDate(to)} has already passed. If the service has ended, enter its Actual exit date on the Exit tab instead.`;
+  return '';
+}
+
 /** "Process a date change": raise a Pending change request with its impact. opts.cr: a New request from the change request
  *  form (P1) being reviewed; it becomes the Pending request instead of a new row. */
 export function openDateChange(ctx, rec, proposed, opts = {}) {
@@ -106,6 +114,8 @@ export function openDateChange(ctx, rec, proposed, opts = {}) {
   const imp = h('div.banner.info', { style: { margin: '8px 0 0' } });
   const show = () => {
     const to = isoToSerial(date.value);
+    const bad = to ? exitDateProblem(store, to) : '';
+    if (bad) { imp.replaceChildren(h('div', { style: { color: 'var(--r-fg)', fontWeight: 600 } }, bad)); return; }
     const i = impactOf(store, rec, planned, to);
     imp.replaceChildren(...(i.lines.length ? i.lines.map((l) => h('div', l)) : [h('div', 'Pick the new exit date to see the impact.')]),
       ...(i.warn ? [h('div', { style: { color: 'var(--r-fg)', fontWeight: 600, marginTop: '4px' } }, '⚠ ' + i.warn)] : []));
@@ -115,6 +125,7 @@ export function openDateChange(ctx, rec, proposed, opts = {}) {
   go.addEventListener('click', async () => {
     const to = isoToSerial(date.value);
     if (!to || to === planned) { toast('Pick a new exit date', true); return; }
+    const bad = exitDateProblem(store, to); if (bad) { toast(bad, true); return; }
     if (!reason.value.trim()) { toast('Say why the date needs to change', true); return; }
     const i = impactOf(store, rec, planned, to);
     go.disabled = true;
@@ -267,7 +278,7 @@ export function openExtension(ctx) {
   const go = h('button.btn.btn-primary', { type: 'button' }, 'Apply the extension');
   go.addEventListener('click', async () => {
     const m = Math.round(Number(months.value) || 0);
-    if (!m) { toast('Type the number of months', true); return; }
+    if (!(m >= 1 && m <= 60) || m !== Number(months.value)) { toast('Type a whole number of months, from 1 to 60. An extension can only move exit dates later: for an earlier exit use Process a date change.', true); return; }
     if (!chosen.size) { toast('Pick at least one service', true); return; }
     if (!confirm.checked) { toast('Tick the box to confirm the extension has been agreed', true); return; }
     go.disabled = true;

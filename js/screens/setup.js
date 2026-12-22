@@ -1,7 +1,7 @@
 // Set-up wizard: the Start Here questions, the people in each role, the services marked in the Library,
 // and the letterhead, in five steps. Every answer is written straight to the workbook cell the sheets use.
-import { h, fmtDate, toast, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine } from '../util.js?v=0.17.0.20261222150925';
-import { buildForm, personLabel } from '../form.js?v=0.17.0.20261222150925';
+import { h, fmtDate, toast, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName } from '../util.js?v=0.17.1.20261222212918';
+import { buildForm, personLabel } from '../form.js?v=0.17.1.20261222212918';
 
 const STEPS = [
   ['deal', 'The deal', ['About the programme', 'Key dates', 'Money']],
@@ -11,6 +11,7 @@ const STEPS = [
 ];
 const ui = { step: 0, qs: null, vals: null, edits: {}, libQ: '', libWs: '', libOnly: false, peopleEdit: null };
 
+document.addEventListener('ts-discard', () => { ui.edits = {}; });
 export default {
   tables: ['tblPeople', 'tblLibrary', 'tblWorkstreams', 'tblCurrencies'],
   render(ctx) {
@@ -29,7 +30,8 @@ async function load(ctx, page) {
       ui.qs = !isUS() ? qs : qs.map((g) => ({ ...g, qs: g.qs.map((q) => ({ ...q, q: ed(q.q), help: ed(q.help),
         example: usDate(ed(q.example_us ?? q.example)), dv: Array.isArray(q.dv) ? q.dv.map((x) => ed(x)) : q.dv && q.dv.pick ? { pick: q.dv.pick.map((x) => ed(x)), free: true } : q.dv })) }));
     }
-    if (ui.gen !== store.gen) { ui.gen = store.gen; ui.vals = null; }
+    // answers changed elsewhere (Refresh, or an approved change request) are read again; the wizard's own saves are already here
+    if (ui.gen !== store.gen || ui.rev !== store.namesRev) { ui.gen = store.gen; ui.rev = store.namesRev; ui.vals = null; }
     if (!ui.vals) await store.reloadNames();   // lists typed on the sheets (a currency added on Lists) appear straight away
     if (!ui.vals) ui.vals = await store.readNamesNow(ui.qs.flatMap((g) => g.qs.map((q) => q.name)));
     page.replaceChildren(...build(ctx).childNodes);
@@ -39,6 +41,12 @@ async function load(ctx, page) {
 }
 
 const blank = (v) => v === '' || v == null;
+/** The workstreams switched off in step 4, by code and by name. */
+function offWorkstreams(store) {
+  const n = store.names, a = n.WS_Active || [], c = n.WS_Code || [], w = n.WS_Name || [], codes = new Set(), names = new Set();
+  a.forEach((x, i) => { if (String(x) === 'N' || (String(c[i] || '') && String(x) !== 'Y')) { if (c[i]) codes.add(String(c[i])); if (w[i]) names.add(String(w[i])); } });
+  return { codes, names };
+}
 // The builder writes example dates the UK way ("1 Mar 2026"); the US edition shows "Mar 1, 2026".
 const usDate = (s) => (typeof s === 'string' ? s.replace(/\b(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})\b/g, '$2 $1, $3') : s);
 
@@ -64,10 +72,18 @@ function build(ctx) {
   const reqMissing = ui.qs.flatMap((g) => g.qs).filter((q) => q.required && relevant(q) && blank(V[q.name]));
 
   const nParts = stepQs(2).filter((q) => String(V[q.name] ?? 'Y').toUpperCase() !== 'N').length;
-  const counts = [`${answered(stepQs(0))} of ${stepQs(0).length}`, `${answered(stepQs(1))} of ${stepQs(1).length}`, `${nParts} of ${stepQs(2).length} in use`, `${wsActive} in use`, `${people.length} people`, `${marked} marked`, reqMissing.length ? `${reqMissing.length} to do` : 'ready'];
+  const counts = [`${answered(stepQs(0))} of ${stepQs(0).length}`, `${answered(stepQs(1))} of ${stepQs(1).length}`, `${nParts} of ${stepQs(2).length} in use`, `${wsActive} in use`, `${people.filter((r) => r.get('Name')).length} named`, `${marked} marked`, reqMissing.length ? `${reqMissing.length} to do` : 'ready'];
   const totalQ = stepQs(0).length + stepQs(1).length, doneQ = answered(stepQs(0)) + answered(stepQs(1));
   const pct = Math.round((doneQ + (marked ? 1 : 0) + (unnamed ? 0 : 1)) / (totalQ + 2) * 100);
-  const go = (i) => { ui.step = i; ui.edits = {}; ctx.rerender(); window.scrollTo(0, 0); };
+  // Leaving a step by any route (a step above, Back, Fix, Save and continue) saves what was typed first (P1-138)
+  ctx.store.qText = Object.fromEntries(ui.qs.flatMap((g) => g.qs).map((q) => [q.name, [q.q, q.fmt]]));   // the change log names the question (XF-044, XF-109)
+  const go = async (i) => {
+    if (blockBadDate(document.getElementById('main')) || blockBadNumber(document.getElementById('main'))) return;
+    const emptied = ui.qs.flatMap((g) => g.qs).filter((q) => q.required && q.name in ui.edits && blank(ui.edits[q.name]) && !blank(V[q.name]));
+    if (!(await saveEdits(ctx))) return;
+    if (emptied.length) toast(`Saved, but ${emptied.length === 1 ? 'a required answer is' : 'required answers are'} now empty: ${emptied.map((q) => q.q).join(' · ')}`, true);   // XF-046
+    ui.step = i; ctx.rerender(); window.scrollTo(0, 0);
+  };
 
   const progress = h('div.card', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
     h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' } },
@@ -93,7 +109,7 @@ function build(ctx) {
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px', marginTop: '18px' } }, progress, body,
       h('div', { style: { display: 'flex', gap: '8px' } },
         ui.step > 0 ? h('button.btn', { type: 'button', onclick: () => go(ui.step - 1) }, '‹ Back') : null,
-        ui.step < STEPS.length - 1 ? h('button.btn.btn-primary', { type: 'button', onclick: async () => { if (await saveEdits(ctx)) go(ui.step + 1); } }, 'Save and continue ›')
+        ui.step < STEPS.length - 1 ? h('button.btn.btn-primary', { type: 'button', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Saving…'; await go(ui.step + 1); if (b.isConnected) { b.disabled = false; b.textContent = 'Save and continue ›'; } } }, 'Save and continue ›')
           : h('button.btn.btn-primary', { type: 'button', onclick: () => ctx.go('home') }, 'Finish and go to Home'))));
 }
 
@@ -121,13 +137,17 @@ async function saveEdits(ctx) {
   }
   try {
     await ctx.store.writeNames(pairs);
-    pairs.forEach(([n, v]) => { ui.vals[n] = v; });
-    ui.edits = {};
+    ui.rev = ctx.store.namesRev;
+    // only what was saved is cleared: an answer typed while the save was running is kept for the next one (STB-003)
+    pairs.forEach(([n, v]) => { ui.vals[n] = v; if (String(ui.edits[n]) === String(v)) delete ui.edits[n]; });
+    if (!Object.keys(ui.edits).length) document.querySelectorAll('[data-unsaved]').forEach((x) => x.removeAttribute('data-unsaved'));
     toast(`Saved ${plural(pairs.length, 'answer')} to Start Here`);
     return true;
   } catch (e) { toast('Could not save: ' + (e.message || e), true); return false; }
 }
 
+/** What each number answer may be (XF-052): [least, most]. */
+const NUM_RANGE = { FYStart: [1, 12], InvDay: [1, 31], ExtCount: [0, 4], DefTerm: [1, 120], ExtMaxMonths: [1, 60], ExtMonths1: [1, 60], ExtMonths2: [1, 60], ExtMonths3: [1, 60], ExtMonths4: [1, 60], Shortfall: [1, 24] };
 function questionsStep(ctx, groupNames, groups, relevant) {
   const { store } = ctx;
   const V = ui.vals;
@@ -147,7 +167,8 @@ function questionsStep(ctx, groupNames, groups, relevant) {
   setTimeout(checkTerm);
   const qEl = (q) => {
     const cur = q.name in ui.edits ? ui.edits[q.name] : V[q.name];
-    const set = (v) => { ui.edits[q.name] = v; };
+    const set = (v) => { ui.edits[q.name] = v; if (row) row.setAttribute('data-unsaved', '1'); };
+    let row = null;
     let el;
     if (!(q.name in V) && store.src && store.src.constructor && store.src.constructor.name === 'ExcelSource') {
       // A workbook from before this question existed (e.g. the team's name, new in Hub v0.11)
@@ -161,7 +182,8 @@ function questionsStep(ctx, groupNames, groups, relevant) {
     } else if (opts) {
       el = h('select', { style: inp() }, h('option', { value: '' }, ''), [...new Set([String(cur ?? ''), ...opts].filter(Boolean))].map((o) => h('option', { value: o }, q.dv && q.dv.name === 'L_People' ? personLabel(store, o) : o)));
       el.value = blank(cur) ? '' : String(cur);
-      el.addEventListener('change', () => { set(el.value); if (q.name === 'ExtCount' || q.name === 'Perspective') { ui.vals[q.name] = el.value; saveEdits(ctx).then(() => ctx.rerender()); } });
+      // saved straight away; the page is not redrawn, so nothing typed meanwhile is lost (STB-002, STB-003, P1-016)
+      el.addEventListener('change', () => { set(el.value); if (q.name === 'ExtCount') showExt(el.value); if (q.name === 'ExtCount' || q.name === 'Perspective') saveEdits(ctx).then(() => ctx.updateTop && ctx.updateTop()); });
     } else if (q.fmt === 'date') {
       el = dateBox(cur, { style: inp() });
       el.addEventListener('input', () => { set(isoToSerial(el.value)); checkTerm(); });
@@ -169,22 +191,26 @@ function questionsStep(ctx, groupNames, groups, relevant) {
       el = h('input', { type: 'number', step: '0.5', min: '0', max: '100', value: blank(cur) ? '' : String(Math.round(Number(cur) * 1000) / 10), style: inp() });
       el.addEventListener('input', () => set(el.value === '' ? '' : Number(el.value) / 100));
     } else if (q.fmt === 'int' || q.fmt === 'money') {
-      el = h('input', { type: 'number', step: q.fmt === 'int' ? '1' : 'any', value: blank(cur) ? '' : String(cur), style: inp() });
+      const rg = NUM_RANGE[q.name] || (q.fmt === 'int' ? [0, 730] : [0, null]);
+      el = h('input', { type: 'number', 'aria-label': q.q, step: q.fmt === 'int' ? '1' : 'any', min: String(rg[0]), max: rg[1] == null ? null : String(rg[1]), value: blank(cur) ? '' : String(cur), style: inp() });
       el.addEventListener('input', () => { set(el.value === '' ? '' : Number(el.value)); checkTerm(); });
       // How many extensions: show that many extension questions straight away (evaluation C)
-      if (q.name === 'ExtCount') el.addEventListener('change', () => { ui.vals[q.name] = el.value === '' ? '' : Number(el.value); saveEdits(ctx).then(() => ctx.rerender()); });
+      if (q.name === 'ExtCount') el.addEventListener('change', () => { showExt(el.value); saveEdits(ctx); });
     } else {
       el = h('input', { type: 'text', value: blank(cur) ? '' : String(cur), style: inp() });
       el.addEventListener('input', () => set(el.value.trim()));
     }
     const missing = q.required && blank(cur);
-    return h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(160px, 1fr)', gap: '6px 16px', padding: '10px 0', borderTop: '1px solid var(--line-soft)', alignItems: 'start' } },
+    row = h('div', { 'data-q': q.name, 'data-unsaved': q.name in ui.edits ? '1' : null, style: { display: relevant(q) ? 'grid' : 'none', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(160px, 1fr)', gap: '6px 16px', padding: '10px 0', borderTop: '1px solid var(--line-soft)', alignItems: 'start' } },
       h('div', h('div', { style: { fontWeight: 600, fontSize: '13px', color: missing ? 'var(--ink)' : 'var(--heading)' } }, q.q, q.required ? null : h('span.small.muted', ' (optional)')),
         h('div.small.muted', [q.help, q.example ? `Example: ${q.example}.` : ''].filter(Boolean).join(' '),
           q.ai ? [' Your AI assistant can find this in the deal agreements: ', h('button.link-btn', { type: 'button', onclick: () => store.showRange('AI Prompts', 'A1').catch((e) => toast(e.message, true)) }, 'AI Prompts sheet ›')] : null)),
       h('div', el, q.name === 'DefTerm' || q.name === 'LongStop' ? h('div.small.term-warn', { style: { color: 'var(--r-fg)', marginTop: '4px' } }) : null, q.name === 'RepCcy' ? addCurrency(ctx) : null));
+    return row;
   };
-  return h('div.card', groupNames.map((g) => [h('div.sec', { style: { marginTop: 0, borderTop: 0 } }, ed(g)), (groups[g] || []).filter(relevant).map(qEl)]));
+  // how many extensions: that many extension questions show, without redrawing the page
+  const showExt = (v) => document.querySelectorAll('[data-q]').forEach((x) => { const m = /^Ext(?:Months|Pct)(\d)$/.exec(x.getAttribute('data-q')); if (m) x.style.display = Number(m[1]) > Math.max(1, Number(v) || 0) ? 'none' : 'grid'; });
+  return h('div.card', groupNames.map((g) => [h('div.sec', { style: { marginTop: 0, borderTop: 0 } }, ed(g)), (groups[g] || []).map(qEl)]));
 }
 
 // Add a currency from the wizard (evaluation E4): code and rate, written to the Currencies list on the Lists sheet.
@@ -217,7 +243,15 @@ function workstreamsStep(ctx) {
   const rows = store.records(T);
   const toggle = async (r, on) => {
     // written by name: since v0.11 the answer lives on Start Here (Your workstreams), and Lists shows it
-    try { await store.writeNameItem('WS_Active', r.i, on ? 'Y' : 'N'); await store.need([T]); ctx.rerender(); } catch (e) { toast('Could not save: ' + (e.message || e), true); }
+    // ticks are saved one after another and the page is not redrawn, so quick ticking keeps every one (STB-003)
+    try { await store.writeNameItem('WS_Active', r.i, on ? 'Y' : 'N'); } catch (e) { const cb = document.getElementById('ws-' + r.i); if (cb) cb.checked = !on; toast('Could not save: ' + (e.message || e), true); }
+  };
+  // the guides promise a rename here (P1-128, P1-169): the code stays, so nothing that uses it breaks
+  const rename = (r, btn) => {
+    const box = h('input', { type: 'text', value: r.get('Name'), 'aria-label': `New name for ${r.get('Code')}`, style: { ...inp(), width: '260px' } });
+    const done = async () => { const v = box.value.trim(); if (!v || v === r.get('Name')) { ctx.rerender(); return; } try { await store.save(T, r.i, { Name: v }); toast(`${r.get('Code')} is now called ${v}`); } catch (e) { toast('Could not rename: ' + (e.message || e), true); } ctx.rerender(); };
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(); if (e.key === 'Escape') ctx.rerender(); });
+    btn.replaceWith(h('span', { style: { display: 'flex', gap: '6px', flex: '0 1 auto' } }, box, h('button.btn.btn-sm', { type: 'button', onclick: done }, 'Save'))); box.focus(); box.select();
   };
   const codeIn = h('input', { type: 'text', maxlength: '6', placeholder: 'e.g. LEG', style: { ...inp(), textTransform: 'uppercase' } });
   const nameIn = h('input', { type: 'text', placeholder: 'e.g. Legal entity and governance', style: inp() });
@@ -235,7 +269,8 @@ function workstreamsStep(ctx) {
         const cb = h('input', { type: 'checkbox', id, checked: on, style: { width: '18px', height: '18px', accentColor: 'var(--navy)' } });
         cb.addEventListener('change', () => toggle(r, cb.checked));
         return h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center', padding: '7px 0', borderTop: '1px solid var(--line-soft)' } }, cb,
-          h('label', { for: id, style: { flex: '1 1 auto', cursor: 'pointer' } }, h('b', r.get('Code')), ' · ', r.get('Name'), r.get('Description') ? h('div.small.muted', r.get('Description')) : null));
+          h('label', { for: id, style: { flex: '1 1 auto', cursor: 'pointer' } }, h('b', r.get('Code')), ' · ', h('span', { 'data-wsname': r.i }, r.get('Name')), r.get('Description') ? h('div.small.muted', r.get('Description')) : null),
+          h('button.link-btn', { type: 'button', 'aria-label': `Rename ${r.get('Name')}`, onclick: (e) => rename(r, e.currentTarget) }, 'Rename'));
       })),
     h('aside.panel', h('div.panel-head', h('span.panel-id', 'Not on the list'), h('h2.panel-title', 'Add a workstream')),
       h('div.panel-body', fieldBox('Short code', codeIn), fieldBox('Name', nameIn)),
@@ -246,7 +281,10 @@ function peopleStep(ctx) {
   const { store } = ctx;
   const T = 'tblPeople';
   const t = store.t[T];
-  const roles = t.rows.filter((r) => r.v[t.idx.Role] !== '' || r.v[t.idx.Name] !== '');
+  // roles of workstreams the programme does not use are left out, unless someone is already named (STB-004)
+  const off = offWorkstreams(store), code = (r) => String(t.idx['Workstream code'] != null ? r.v[t.idx['Workstream code']] : '');
+  const listed = t.rows.filter((r) => r.v[t.idx.Role] !== '' || r.v[t.idx.Name] !== '');
+  const roles = listed.filter((r) => r.v[t.idx.Name] !== '' || !(off.codes.has(code(r)) || off.names.has(String(r.v[t.idx['Workstream or function']] ?? ''))));
   const rows = roles.map((r) => {
     const rec = store.wrap(t, r);
     const nameIn = h('input', { type: 'text', value: rec.get('Name'), placeholder: 'Type the name', style: inp() });
@@ -270,12 +308,12 @@ function peopleStep(ctx) {
     const v = form.collect();
     if (roleF.i.value.trim()) v.Role = roleF.i.value.trim();
     if (wsF.i.value.trim()) v['Workstream or function'] = wsF.i.value.trim();
-    if (!v.Name && !v.Role) { toast('Type a name or pick a role', true); return; }
+    if (!v.Role) { toast('Pick or type a role: the Hub only counts people who have one', true); return; }   // STB-007
     try { await store.add(T, v); toast('Added to People'); ctx.rerender(); } catch (e) { toast('Could not add: ' + (e.message || e), true); }
   };
   return h('div.row-wrap',
     h('div.card', { style: { flex: '999 1 560px', minWidth: 0 } },
-      h('p.small.muted', { style: { margin: '0 0 8px' } }, 'The usual roles for every workstream are listed. Type the person\'s name against each role: owners, chairs and forum members are then suggested everywhere else. Names save as you leave each box.'),
+      h('p.small.muted', { style: { margin: '0 0 8px' } }, 'The usual roles for every workstream are listed. Type the person\'s name against each role: owners, chairs and forum members are then suggested everywhere else. Names save as you leave each box.', roles.length < listed.length ? ` Roles for workstreams not in use are left out (${listed.length - roles.length}).` : ''),
       h('div', { style: { overflowX: 'auto' } }, h('table.grid', h('thead', h('tr', ['Role', 'Organisation', 'Workstream', 'Name', 'Email'].map((x) => h('th', ed(x))))), h('tbody', rows)))),
     h('aside.panel', h('div.panel-head', h('span.panel-id', 'Someone else'), h('h2.panel-title', 'Add a person')), h('div.panel-body', form.el, roleF.el, wsF.el),
       h('div.panel-foot', h('button.btn.btn-primary', { type: 'button', onclick: add }, 'Add'))));
@@ -284,11 +322,36 @@ function peopleStep(ctx) {
 function servicesStep(ctx, lib, USE) {
   const { store } = ctx;
   const q = ui.libQ.toLowerCase();
-  const wsList = [...new Set(lib.map((r) => r.get('Workstream')).filter(Boolean))];
-  const rows = lib.filter((r) => (!ui.libWs || r.get('Workstream') === ui.libWs) && (!ui.libOnly || r.get(USE)) && (!q || String(r.get('Service')).toLowerCase().includes(q) || String(r.get('Description')).toLowerCase().includes(q) || String(r.get('Library ID')).toLowerCase().includes(q)));
+  // services of workstreams the programme does not use are left out, unless already marked (STB-004)
+  const off = offWorkstreams(store);
+  const use0 = lib.filter((r) => !off.codes.has(String(r.get('Workstream'))) || r.get(USE));
+  const wsList = [...new Set(use0.map((r) => r.get('Workstream')).filter(Boolean))];
+  if (ui.libWs && !wsList.includes(ui.libWs)) ui.libWs = '';
+  const rows = use0.filter((r) => (!ui.libWs || r.get('Workstream') === ui.libWs) && (!ui.libOnly || r.get(USE)) && (!q || String(r.get('Service')).toLowerCase().includes(q) || String(r.get('Description')).toLowerCase().includes(q) || String(r.get('Library ID')).toLowerCase().includes(q)));
+  const marks = Object.fromEntries(lib.map((r) => [r.i, r.get(USE) || ''])), hiddenMarked = lib.filter((r) => r.get(USE) && !rows.includes(r)).length;
   const setUse = async (r, v) => {
-    const box = document.getElementById('lib-list'); ui.libScroll = box ? box.scrollTop : 0;   // keep the place in the list (evaluation E9)
-    try { await store.save('tblLibrary', r.i, { [USE]: v }, { force: true }); ctx.rerender(); } catch (e) { toast('Could not save: ' + (e.message || e), true); }
+    // taking a mark away from a service that is on the register, with its fees and dates, asks first (P1-131)
+    if (!v && marks[r.i] && !r.__sure) {
+      await store.need(['tblTSA']).catch(() => {});
+      const live = store.has('tblTSA') && store.records('tblTSA').find((x) => String(x.get('Service name')).trim().toLowerCase() === String(r.get('Service')).trim().toLowerCase());
+      if (live) {
+        const back = h('div.modal-back', h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Take this service off?' }, h('h2', `Mark ${r.get('Service')} as not used?`),
+          h('p', `It is on the TSA register as ${live.get('TSA ID')}. Marking it Not used takes it off the register's list, and anything typed against it (fees, dates, owners) no longer belongs to a service. If the service has ended, leave it marked and enter its actual exit date instead.`),
+          h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Keep it'),
+            h('button.btn', { type: 'button', style: { color: 'var(--r-fg)' }, onclick: () => { back.remove(); r.__sure = true; setUse(r, v); } }, 'Mark as not used'))));
+        document.body.appendChild(back); return;
+      }
+    }
+    r.__sure = false;
+    // shown at once and saved one after another, without redrawing the list, so marking quickly keeps every one (STB-003)
+    const paint = (x) => {
+      const line = document.querySelector(`[data-lib="${r.i}"]`); if (!line) return;
+      line.style.background = x ? 'var(--row-pick)' : '#fff';
+      line.querySelectorAll('button[data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === x)));
+      const nEl = document.querySelector('[data-marked]'); if (nEl) nEl.textContent = String(document.querySelectorAll('[data-lib] button[data-v]:not([data-v=""])[aria-pressed="true"]').length + hiddenMarked);
+    };
+    const was = marks[r.i]; marks[r.i] = v; paint(v);
+    try { await store.save('tblLibrary', r.i, { [USE]: v }, { force: true }); } catch (e) { marks[r.i] = was; paint(was); toast('Could not save: ' + (e.message || e), true); }
   };
   setTimeout(() => { const box = document.getElementById('lib-list'); if (box && ui.libScroll) box.scrollTop = ui.libScroll; });
   const search = h('input.search', { id: 'lib-q', type: 'search', placeholder: 'Search the service library', value: ui.libQ });
@@ -297,23 +360,23 @@ function servicesStep(ctx, lib, USE) {
   wsSel.value = ui.libWs; wsSel.addEventListener('change', () => { ui.libWs = wsSel.value; ctx.rerender(); });
   return h('div.card', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
     h('p.small.muted', { style: { margin: 0 } }, 'Mark each service the TSA covers: TSA for services the seller provides to the buyer, rTSA for reverse services. Marked services appear on the TSA register with their details suggested; you then enter their fees there.'),
-    h('div.filters', search, wsSel, h('button.fchip', { type: 'button', 'aria-pressed': String(ui.libOnly), onclick: () => { ui.libOnly = !ui.libOnly; ctx.rerender(); } }, 'Marked only', h('span.n', String(lib.filter((r) => r.get(USE)).length)))),
+    h('div.filters', search, wsSel, h('button.fchip', { type: 'button', 'aria-pressed': String(ui.libOnly), onclick: () => { ui.libOnly = !ui.libOnly; ctx.rerender(); } }, 'Marked only', h('span.n', { 'data-marked': '1' }, String(lib.filter((r) => r.get(USE)).length)))),
     h('p.small.muted', { style: { margin: 0 } }, 'To rename a service or change its description, edit it on the TSA register once it is marked. For a service that is not in the library, use + Add a service on the TSA register.'),
     h('div', { id: 'lib-list', style: { maxHeight: '60vh', overflowY: 'auto', border: '1px solid var(--line)', borderRadius: '8px' } },
       rows.map((r) => {
         const v = r.get(USE);
-        return h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center', padding: '9px 12px', borderBottom: '1px solid var(--line-soft)', background: v ? 'var(--row-pick)' : '#fff' } },
+        return h('div', { 'data-lib': r.i, style: { display: 'flex', gap: '12px', alignItems: 'center', padding: '9px 12px', borderBottom: '1px solid var(--line-soft)', background: v ? 'var(--row-pick)' : '#fff' } },
           h('div', { style: { flex: '1 1 auto', minWidth: 0 } }, h('div', { style: { fontWeight: 600, fontSize: '13px' } }, r.get('Service'), h('span.small.muted', ` · ${r.get('Workstream')} · ${r.get('Library ID')}`)),
             h('div.small.muted', { style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, r.get('Description'))),
           h('div.opts', { role: 'group', 'aria-label': 'Include as', style: { flexWrap: 'nowrap', flex: '0 0 auto' } }, [['TSA', 'TSA'], ['rTSA', 'rTSA'], ['', 'Not used']].map(([val, label]) =>
-            h('button', { type: 'button', 'aria-pressed': String(v === val), onclick: () => setUse(r, val) }, label))));
-      })));
+            h('button', { type: 'button', 'data-v': val, 'aria-pressed': String((v || '') === val), onclick: () => setUse(r, val) }, label))));
+      }), rows.length ? null : h('p.muted', { style: { padding: '14px' } }, 'No service matches. Try fewer words, or All workstreams.')));
 }
 
 function reviewStep(ctx, reqMissing, unnamed, marked, go) {
   const { store } = ctx;
   const n = store.names;
-  const office = store.src.getSetting('office-name') || 'Separation Management Office';
+  const office = officeName(store);
   const logo = safeLogo(store.src.getSetting('logo'));
   const officeIn = h('input', { type: 'text', value: office, style: inp() });
   const clsIn = h('input', { type: 'text', value: classLine(store), placeholder: 'e.g. Confidential', style: inp() });
@@ -334,8 +397,8 @@ function reviewStep(ctx, reqMissing, unnamed, marked, go) {
     h('div.card', { style: { flex: '999 1 480px' } }, h('h2.cap', { style: { marginBottom: '6px' } }, 'Review'),
       item(!!(n.BuyerName && n.SellerName && n.CloseDate), 'The deal', `${n.SellerName || '?'} to ${n.BuyerName || '?'} · closing ${fmtDate(n.CloseDate) || 'not set'} · you are the ${String(n.Perspective || '?').toLowerCase()}`, 0),
       item(!reqMissing.length, 'Required answers', reqMissing.length ? reqMissing.map((q) => q.q).slice(0, 4).join(' · ') + (reqMissing.length > 4 ? ` and ${reqMissing.length - 4} more` : '') : 'All given', reqMissing.length ? (STEPS.findIndex((s) => (s[2] || []).some((g) => ui.qs.find((x) => x.group === g)?.qs.some((q) => q.name === reqMissing[0].name))) || 0) : null),
-      item(!unnamed, 'People', unnamed ? `Name the ${team()} lead (the Hub owner)` : 'The Hub owner is named; other roles are optional', 3),
-      item(marked > 0, 'Services', marked ? [`${plural(marked, 'service')} marked. `, h('button.link-btn', { type: 'button', onclick: () => ctx.go('register') }, 'Enter their monthly fees on the TSA register ›')] : 'No services marked yet', 4)),
+      item(!unnamed, 'People', unnamed ? `Name the ${team()} lead (the Hub owner)` : 'The Hub owner is named; other roles are optional', 4),
+      item(marked > 0, 'Services', marked ? [`${plural(marked, 'service')} marked. `, h('button.link-btn', { type: 'button', onclick: () => ctx.go('register') }, 'Enter their monthly fees on the TSA register ›')] : 'No services marked yet', 5)),
     h('aside.panel', h('div.panel-head', h('span.panel-id', 'Shown on invoices and packs'), h('h2.panel-title', 'Your letterhead')),
       h('div.panel-body', fieldBox('Office name', officeIn), fieldBox('Classification line (packs, slides, executive summary)', clsIn),
         h('div.field', h('span.field-label', 'Logo (PNG or JPG, under 300 KB)'), logo ? h('img', { src: logo, alt: 'Current logo', style: { maxHeight: '56px', maxWidth: '220px', objectFit: 'contain' } }) : h('span.small.muted', 'No logo yet'), logoIn,

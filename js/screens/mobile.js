@@ -3,11 +3,12 @@
 // and Who's who. (Services was dropped for the TSA register, Tim, 14 Dec 2026.) They run on the leads' page only (Teams tab or web page, phone,
 // tablet or computer); the layout follows the screen's width, not the device. Nothing here writes to the Hub: a raised
 // risk or issue is sent as a submission, which the panel brings into RAID as New (Import reports).
-import { h, toast, fmtDate, ed, theTeam, asOf, dateBox, isoToSerial, fieldBox } from '../util.js?v=0.17.0.20261222150925';
-import { reportsIn } from '../counts.js?v=0.17.0.20261222150925';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.0.20261222150925';
-import { events, TYPES } from './dates.js?v=0.17.0.20261222150925';
-import { reportedStatus } from '../leadedits.js?v=0.17.0.20261222150925';
+import { h, toast, fmtDate, ed, theTeam, asOf, dateBox, isoToSerial, fieldBox } from '../util.js?v=0.17.1.20261222212918';
+import { reportsIn } from '../counts.js?v=0.17.1.20261222212918';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.1.20261222212918';
+import { events, TYPES } from './dates.js?v=0.17.1.20261222212918';
+import { reportedStatus } from '../leadedits.js?v=0.17.1.20261222212918';
+import { sentReports } from './myreport.js?v=0.17.1.20261222212918';
 
 const num = (v) => Number(v) || 0;
 const norm = (s) => String(s || '').trim().toLowerCase();
@@ -41,10 +42,10 @@ export const mhome = {
     const mine = myItems(store, who, ws).filter((x) => x.mine);
     const late = mine.filter((x) => x.late).length;
     const decs = office || !ws ? openDecisions(store) : openDecisions(store).filter((r) => String(r.get('Workstream')) === String(ws) || isMine(r.get('Owner'), who));
-    const lead = ws && ri.active.includes(ws);
+    const lead = ws && ri.active.includes(ws), sr = (store.src.reportsSent || {})[ws], sentIt = !!(sr && (!sr.month || Math.abs(sr.month - num(n.RD)) < 25)) || !!sentReports[ws];
     const tiles = [
       office ? ['Reports in', `${ri.in.length} of ${ri.active.length}`, ri.waiting.length ? 'Waiting: ' + ri.waiting.join(', ') : 'All in', () => go('report')]
-        : lead ? ['My report', ri.has(ws) ? 'Sent' : 'Not yet', wsName(store, ws), () => go('report'), ri.has(ws) ? null : 'red'] : null,
+        : lead ? ['My report', ri.has(ws) ? 'In the Hub' : sentIt ? 'Sent' : 'Not yet', sentIt && !ri.has(ws) ? `waiting for ${theTeam()} to take it in` : wsName(store, ws), () => go('report'), ri.has(ws) || sentIt ? null : 'red'] : null,
       ['My items', String(mine.length), late ? `${late} overdue` : 'None overdue', () => go('mine'), late ? 'red' : null],
       ['Next 7 days', String(events(store).filter((e) => e.d >= T && e.d < T + 7).length), 'dates in the calendar', () => go('calendar')],
       ['Decisions needed', String(decs.length), office || !ws ? 'waiting on a forum' : 'for your workstream', () => go('decisions')]
@@ -211,7 +212,7 @@ export const raise = {
     }
     const codes = recs(store, 'tblWorkstreams').filter((r) => r.get('Code') && r.get('Active (Y/N)') !== 'N');
     const txt = (k, label, rows) => fieldBox(label, h(rows ? 'textarea' : 'input', Object.assign({ oninput: (e) => { F[k] = e.target.value; } }, rows ? { rows } : { type: 'text', value: F[k] || '' }), rows ? (F[k] || '') : null));
-    const sel = (k, label, opts) => fieldBox(label, h('select', { onchange: (e) => { F[k] = e.target.value; } }, h('option', { value: '' }, '–'), opts.map(([v, l]) => h('option', { value: v, selected: String(F[k] || '') === String(v) || null }, l))));
+    const sel = (k, label, opts) => fieldBox(label, h('select', { onchange: (e) => { F[k] = e.target.value; if (k === 'ws') { const s = recs(store, 'tblTSA').find((r) => r.get('TSA ID') === F.TSA); if (s && F.ws && String(s.get('Workstream')) !== String(F.ws)) F.TSA = ''; ctx.rerender(); } } }, h('option', { value: '' }, '–'), opts.map(([v, l]) => h('option', { value: v, selected: String(F[k] || '') === String(v) || null }, l))));
     const d = dateBox(num(F.Due) || '', {}); d.addEventListener('change', () => { F.Due = isoToSerial(d.value) || ''; });
     const scale = [1, 2, 3, 4, 5].map((x) => [String(x), String(x)]);
     const risk = uiRaise.kind === 'risk';

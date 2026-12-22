@@ -2,7 +2,7 @@
 // office can see it before sharing a copy. Two places: the visible Panel settings table on the Lists sheet, and Office's hidden
 // document settings (a copy of the same, plus the logo and the switch that opens the panel with the workbook).
 // "Clear before sharing" removes the hidden copies; the visible table and the logo stay unless removed here.
-import { h, toast, plural } from '../util.js?v=0.17.0.20261222150925';
+import { h, toast, plural } from '../util.js?v=0.17.1.20261222212918';
 
 // what each key holds (the list in the security guide, Part B, must match)
 const WHAT = {
@@ -10,7 +10,7 @@ const WHAT = {
   'ri-waive': 'Interviews marked "not needed"', 'ri-others': 'Others present at interviews', 'inv-taxable': 'Which invoice lines are taxed (older Hubs)',
   'pack-sections': 'Sections chosen for each forum\'s pack', 'pack-comm': 'Pack commentary, per forum and month', 'exec-comm': 'Comments on the executive summary',
   'fin-comm': 'Comments on Finance', 'exec-hide': 'Parts left off the executive summary', connected: 'Connected level: tenant, app and site identifiers (not secret)',
-  'connected-last': 'When the Hub was last published, and by whom', 'connected-due': 'A publish waiting for sign-in', 'connected-publish': 'What is published to leads',
+  'connected-last': 'When the Hub was last published, and by whom', 'connected-due': 'A publish waiting for sign-in', 'connected-busy': 'A panel is publishing now', 'connected-publish': 'What is published to leads',
   'tsa-import-map': 'Column matches for importing the TSA schedule', 'model-check-last': 'When the model was last checked', 'tidy-tabs': 'Tab tidying (older Hubs)',
   'Office.AutoShowTaskpaneWithDocument': 'Opens the panel with the workbook'
 };

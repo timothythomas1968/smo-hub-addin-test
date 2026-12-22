@@ -562,7 +562,7 @@
       "N"
      ]
     },
-    "n": "Y if the contract lets this service be extended (Tim, 6 Nov 2026: captured at set-up and on import). N for services the contract says cannot be extended.",
+    "n": "Y if the contract lets this service be extended. N for services the contract says cannot be extended.",
     "sec": "Contract terms"
    },
    {

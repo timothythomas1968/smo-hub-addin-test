@@ -2,14 +2,14 @@
 // change") and it lists the places in the Hub that cover it: how-to steps, panel screens, sheets and sections of the guides,
 // each with a button to go there. The index is src/data/help.json, built by tools/make_help.py. Nothing leaves the
 // computer: the index comes with the add-in's own files and the search runs here.
-import { h, ed, toast } from './util.js?v=0.17.0.20261222150925';
-import { modelCheckBox } from './modelcheck.js?v=0.17.0.20261222150925';
-import { VERSION } from './app.js?v=0.17.0.20261222150925';
+import { h, ed, toast } from './util.js?v=0.17.1.20261222212918';
+import { modelCheckBox } from './modelcheck.js?v=0.17.1.20261222212918';
+import { VERSION } from './app.js?v=0.17.1.20261222212918';
 
 let INDEX = null;
 async function index() {
   if (!INDEX) {
-    const res = await fetch('data/help.json?v=0.17.0.20261222150925');
+    const res = await fetch('data/help.json?v=0.17.1.20261222212918');
     if (!res.ok) throw new Error('the help index is missing from the add-in\'s files');
     INDEX = (await res.json()).items.map((x) => ({ ...x, hay: norm(`${x.title} ${x.kw || ''} ${x.text} ${x.sheet || ''} ${x.screenLabel || ''}`), t: norm(x.title) }));
   }
@@ -18,7 +18,7 @@ async function index() {
 
 const STOP = new Set(['a', 'an', 'the', 'to', 'of', 'in', 'on', 'for', 'and', 'or', 'how', 'do', 'i', 'can', 'my', 'is', 'what', 'where', 'with', 'it', 'me', 'we']);
 const norm = (s) => String(s || '').toLowerCase().replace(/ - /g, ' ').replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const stem = (w) => w.replace(/(ing|ed|es|s)$/, '');
+const stem = (w) => (w.length > 4 ? w.replace(/ies$/, 'y').replace(/(ing|ed)$/, '').replace(/([sxz]|ch|sh)es$/, '$1').replace(/s$/, '').replace(/e$/, '') : w.replace(/s$/, ''));
 const KIND_RANK = { 'How to': 3, Screen: 2, Sheet: 1, Guide: 0 };
 
 /** The entries that match the words typed, best first. */
@@ -40,8 +40,8 @@ export function search(items, q) {
     if (tw === phrase) score += 10;                      // the title, word for word
     else if (tw.includes(phrase)) score += 6;            // the words as typed, in the title
     else if (x.hay.includes(phrase)) score += 3;
-    return score >= words.length * 2 ? { x, score: score + KIND_RANK[x.kind] * 1.5 } : null;
-  }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 12).map((r) => r.x);
+    return { x, score: score + KIND_RANK[x.kind] * 1.5, sure: score >= words.length * 2 };
+  }).filter(Boolean).sort((a, b) => b.score - a.score).filter((r, i, all) => r.sure || (!all.some((y) => y.sure) && i < 4)).slice(0, 12).map((r) => r.x);   // no sure match: the best few, rather than nothing (X1-062)
 }
 
 /** Open Help over the current screen. ctx: { go(screenKey), store, screen (the key shown now), inExcel }. */
@@ -55,6 +55,7 @@ function about(ctx) {
     h('div.small', { style: { display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px' } },
       row('Made by', 'Whisper Consulting LLC'),
       row('Panel', 'Version ' + VERSION),
+      row('Runs from', location.host + location.pathname.replace(/[^/]*$/, '')),   // which copy of the add-in this is: a test copy can carry the same version (STB-008)
       row('Workbook', n.TS_Version ? `Version ${n.TS_Version}${n.TS_Build ? ' · build ' + n.TS_Build : ''}` : 'A Hub from before the build stamp'),
       row(lic.startsWith('Demo') ? 'Copy' : 'Licensed to', lic && lic !== '-' ? lic : ''),
       h('div.muted', { style: { marginTop: '6px' } }, ed('You may add your own columns to the right of a table (under "Your columns") and your own sheets after ▸ YOUR SHEETS, and change dropdown lists, formatting and input cells. Changing TransitionSuite\'s own formulas, headings, columns or rows is not covered by support until it is put back.')),

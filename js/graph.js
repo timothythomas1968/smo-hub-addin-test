@@ -89,8 +89,10 @@
         state.method = 'browser pop-up';
         const w = window.open(authUrl(pick), 'smohub-auth', 'width=480,height=640');
         if (!w) return no(new Error('the pop-up was blocked: allow pop-ups for this site'));
-        const on = (ev) => { if (ev.origin !== location.origin) return; removeEventListener('message', on); w.close(); ok(ev.data); };
+        const on = (ev) => { if (ev.origin !== location.origin) return; clearInterval(watch); removeEventListener('message', on); w.close(); ok(ev.data); };
         addEventListener('message', on);
+        // closed without signing in: say so, rather than wait for ever (XF-001, C1-031)
+        const watch = setInterval(() => { if (!w.closed) return; clearInterval(watch); setTimeout(() => { removeEventListener('message', on); no(new Error('the sign-in window was closed')); }, 500); }, 500);
       });
       const m = JSON.parse(text);
       if (!m.ok) throw new Error(m.error);
@@ -137,6 +139,10 @@
       const id = await listId(name);
       return call(`/sites/${await siteId()}/lists/${id}/items/${itemId}/fields`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields) });
     }
+    async function listItem(name, itemId) {
+      const r = await call(`/sites/${await siteId()}/lists/${await listId(name)}/items/${itemId}?$expand=fields($select=Title,Status)`);
+      return Object.assign({ _id: itemId }, r.fields);
+    }
     async function listDelete(name, itemId) {
       const id = await listId(name);
       return call(`/sites/${await siteId()}/lists/${id}/items/${itemId}`, { method: 'DELETE' });
@@ -155,7 +161,7 @@
       signIn, switchAccount, call, siteId,
       /** Signed in, or able to sign in without a window (for automatic publishing, which must never pop one up). */
       get token() { return tok && Date.now() < tok.until ? { access: tok.access, until: tok.until } : null; },
-      async trySilent() { if (tok && Date.now() < tok.until) return true; return silent(); }, listId, listItems, listAdd, listUpdate, listDelete,
+      async trySilent() { if (tok && Date.now() < tok.until) return true; return silent(); }, listId, listItems, listItem, listAdd, listUpdate, listDelete,
       async json(path) { const sid = await siteId(); const t = await call(`/sites/${sid}/drive/root:/${inFolder(path)}:/content`); return typeof t === 'string' ? JSON.parse(t) : t; },
       async put(path, obj) { const sid = await siteId(); return call(`/sites/${sid}/drive/root:/${inFolder(path)}:/content`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj, null, 2) }); },
       /** The Hub publishes a snapshot as numbered parts of one JSON text. */
@@ -171,10 +177,11 @@
       async readSnapshot(list = 'TransitionSuite published') {
         const items = await listItems(list, 'snapshot ');
         if (!items.length) throw new Error(`nothing published yet in "${list}"`);
-        const latest = items.map((f) => f.Title.split(' ')[1]).sort().pop();
-        const parts = items.filter((f) => f.Title.split(' ')[1] === latest).sort((a, b) => a.Title.localeCompare(b.Title));
-        const total = Number(parts[0].Title.split(' of ')[1]);
-        if (parts.length !== total) throw new Error(`the latest snapshot is incomplete (${parts.length} of ${total} parts)`);
+        // the newest complete one: a panel may be part-way through publishing the next (0.17.1)
+        const stamps = [...new Set(items.map((f) => f.Title.split(' ')[1]))].sort().reverse();
+        const sets = stamps.map((st) => items.filter((f) => f.Title.split(' ')[1] === st).sort((x, y) => x.Title.localeCompare(y.Title)));
+        const parts = sets.find((p) => p.length === Number(p[0].Title.split(' of ')[1]));
+        if (!parts) throw new Error(`the latest snapshot is incomplete (${sets[0].length} of ${Number(sets[0][0].Title.split(' of ')[1])} parts)`);
         return JSON.parse(parts.map((f) => f.Payload).join(''));
       }
     };

@@ -1,9 +1,9 @@
 // Home: the month at a glance, built live from the workbook.
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.17.0.20261222150925';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates } from '../counts.js?v=0.17.0.20261222150925';
-import { readinessOf } from '../readiness.js?v=0.17.0.20261222150925';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.0.20261222150925';
-import * as C from '../connected.js?v=0.17.0.20261222150925';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.17.1.20261222212918';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate } from '../counts.js?v=0.17.1.20261222212918';
+import { readinessOf } from '../readiness.js?v=0.17.1.20261222212918';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.1.20261222212918';
+import * as C from '../connected.js?v=0.17.1.20261222212918';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's
@@ -97,6 +97,7 @@ export default {
       const mail = Object.fromEntries(store.records('tblPeople').map((r) => [r.get('Name'), r.get('Email')]));
       const leads = store.records('tblWorkstreams').filter((r) => r.get('Active (Y/N)') === 'Y').map((r) => r.get(side)).filter(Boolean);
       const to = [...new Set(leads.map((l) => mail[l]).filter(Boolean))];
+      const noWay = store.records('tblWorkstreams').filter((r) => r.get('Active (Y/N)') === 'Y' && r.get('Code') !== 'GOV' && !mail[r.get(side)]).map((r) => r.get('Code'));   // told, not left out in silence (P1-170)
       if (!to.length) { toast('No email addresses for the workstream leads yet: add them on the People sheet or in the set-up wizard', true); return; }
       const subj = `Workstream reports for ${periodLabel(RD)}`;
       // At the Connected level each lead gets their own link, opening on their workstream (Tim, 14 Dec 2026)
@@ -105,6 +106,7 @@ export default {
         ? ed(`Hello all,\n\nPlease send your workstream report for ${periodLabel(RD)} by the usual date. Open the TransitionSuite tab in Teams, or your own link below in your browser, and send your report from My workstream report.\n\n`) + own + ed('\n\nThank you.')
         : ed(`Hello all,\n\nPlease send your workstream report for ${periodLabel(RD)} by the usual date. To do that, `) + C.howToReport(store) + ed('.\n\nThank you.');
       window.open(`mailto:?bcc=${encodeURIComponent(to.join(';'))}&subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`, '_blank');
+      if (noWay.length) toast(`The email leaves out ${noWay.join(', ')}: no lead, or no email address for the lead. Add them on People or the Workstreams list.`, true);
       setTick('start', true).then(() => ctx.rerender());
     };
     // The 15 steps in four phases, the same as the worksheet Home's workflow (evaluation K: the two Homes stay consistent).
@@ -121,7 +123,7 @@ export default {
     const drOn = has('tblDataReq') && use('Use_DR'), woOn = has('tblWO') && use('Use_WO');
     const drLate = (drOn ? store.records('tblDataReq').filter((r) => !/^(Delivered|Cancelled|Canceled|Withdrawn|Closed)/i.test(r.get('Status')) && Number(r.get('Due date')) && Number(r.get('Due date')) < T).length : 0)
       + (woOn ? store.records('tblWO').filter((r) => !/^(Complete|Cancelled|Canceled|Rejected|Closed)/i.test(r.get('Status')) && Number(r.get('Target completion')) && Number(r.get('Target completion')) < T).length : 0);
-    const planLate = store.records('tblPlan').filter((r) => r.get('Status') === 'Late').length;
+    const planLate = store.records('tblPlan').filter((r) => isPlanLate(r, asOf(store.names))).length;
     const sheet = (name) => () => store.showRange(name, 'A1').catch((e) => toast(e.message, true));
     // [key, step, due note, status, done (null: ticked by hand), open, button label]: the sheet's wording, due notes and status words
     const dueIn = (k) => `Due ${fmtDate(RD + k, true)}`;
@@ -268,7 +270,7 @@ export default {
       const inProg = f1.filter((r) => r.get('Status') === 'In progress').length;
       phaseCards.push(h('section.card', { style: { display: 'flex', flexWrap: 'wrap', gap: '18px', alignItems: 'center' } },
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: '2px' } }, h('h2.cap', 'First 100 days'),
-          h('span.small.muted', day < 0 ? 'Starts at closing' : day <= 100 ? `Day ${day} of 100` : `Finished ${fmtDate(close + 100)}`)),
+          h('span.small.muted', !close ? 'No closing date yet' : day < 0 ? 'Starts at closing' : day <= 100 ? `Day ${day} of 100` : `Finished ${fmtDate(close + 100)}`)),
         h('div.bar', h('div', { style: { width: Math.round(fDone / f1.length * 100) + '%' } })),
         h('div.stat', h('b', `${fDone} of ${f1.length}`), h('span', 'tasks complete')),
         h('div.stat', h('b', { style: { color: late ? 'var(--r-fg)' : null } }, String(late)), h('span', 'late')),

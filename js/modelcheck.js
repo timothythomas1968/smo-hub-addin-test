@@ -3,8 +3,8 @@
 // builder: workbook/builder/model_part.py), column by column, and writes what it finds, once, to the model log on the same sheet
 // (TS_MLog: date, who, sheet, what). The log is for support: the client cannot see the About sheet from Excel's menus.
 // norm(), pattern() and fnv() must stay the same as in workbook/builder/fingerprint.py.
-import { put } from './data.js?v=0.17.0.20261222150925';
-import { h, toast } from './util.js?v=0.17.0.20261222150925';
+import { put } from './data.js?v=0.17.1.20261222212918';
+import { h, toast } from './util.js?v=0.17.1.20261222212918';
 
 const STR = /"(?:[^"]|"")*"/g;
 const REF = /(?<![A-Z0-9_.$])(\$?)([A-Z]{1,3})(\$?)([0-9]+)(?![0-9A-Z_(])/g;
@@ -93,14 +93,22 @@ export async function checkModel() {
     const reads = [];
     for (const [name, cols] of Object.entries(fp.sheets)) {
       if (!have.has(name)) { findings.push({ sheet: name, what: 'Sheet renamed or deleted' }); continue; }
-      const u = wb.worksheets.getItem(name).getUsedRangeOrNullObject(true).load('formulas,address');
+      const u = wb.worksheets.getItem(name).getUsedRangeOrNullObject(true).load('rowCount,columnCount,address');
       reads.push([name, cols, u]);
     }
     await ctx.sync();
+    // in parts: Excel on the web refuses an answer over 5 MB (STB-001)
+    for (const [, , u] of reads) {
+      if (u.isNullObject) continue;
+      const all = new Array(u.rowCount), step = Math.max(1, Math.floor(8000 / u.columnCount)), list = [];
+      for (let r = 0; r < u.rowCount; r += step) list.push({ q: { body: u }, r, n: Math.min(step, u.rowCount - r) });
+      await readBlocks(ctx, list, 'formulas', 8000, (b, got) => got.forEach((row, k) => { all[b.r + k] = row; }));
+      u.__formulas = all;
+    }
     for (const [name, cols, u] of reads) {
       const got = u.isNullObject ? {} : (() => {
         const m = u.address.split('!').pop().replace(/\$/g, '').match(/^([A-Z]+)(\d+)/);
-        return summarise(u.formulas, Number(m[2]), colNum(m[1]), cellSet((fp.sugg || {})[name]));
+        return summarise(u.__formulas, Number(m[2]), colNum(m[1]), cellSet((fp.sugg || {})[name]));
       })();
       for (const [col, [n, hh]] of Object.entries(cols)) {
         const g = got[col];

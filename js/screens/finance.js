@@ -1,12 +1,12 @@
 // Finance (Tim, 0.9.5 feedback): the Teams Finance report, inside the Hub. Read only, worked out live from the registers (findata.js):
 // TSA fees forecast for every year the programme runs, against the current plan or the original contract, the reverse services we
 // provide, invoiced actuals, work orders and one-off separation costs. The governance pack's fees section drills into it by year.
-import { h, fmtMoney, fmtMonth, fmtDate, ed, team, classLine, theTeam } from '../util.js?v=0.17.0.20261222150925';
-import { COL, columns, stackColumns, meter } from '../charts.js?v=0.17.0.20261222150925';
-import { financeData, ptOn } from '../findata.js?v=0.17.0.20261222150925';
-import { mshort } from './health.js?v=0.17.0.20261222150925';
-import { publishBar } from '../comments.js?v=0.17.0.20261222150925';
-import { getLayout, drawBlocks, reportBody, reportButtons } from '../reportblocks.js?v=0.17.0.20261222150925';
+import { h, fmtMoney, fmtMonth, fmtDate, ed, team, classLine, theTeam } from '../util.js?v=0.17.1.20261222212918';
+import { COL, columns, stackColumns, meter } from '../charts.js?v=0.17.1.20261222212918';
+import { financeData, ptOn } from '../findata.js?v=0.17.1.20261222212918';
+import { mshort } from './health.js?v=0.17.1.20261222212918';
+import { publishBar } from '../comments.js?v=0.17.1.20261222212918';
+import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.1.20261222212918';
 
 const ui = { cmp: 'plan', year: null };
 
@@ -62,8 +62,8 @@ export default {
           F.cap ? h('span.tile-sub', `fee cap ${s(F.cap)} · ${Math.round(total('fc') / F.cap * 100)}% used`, h('br'), meter(total('fc'), F.cap, { width: 150, height: 6, label: 'Forecast against the fee cap' })) : h('span.tile-sub', 'no fee cap set'))],
         ['tile:Pass-through', F.pt.length ? h('div.tile', { class: F.pt.some((p) => p.after === 'Check') ? 'amber' : null }, h('span.tile-label', 'Pass-through'), h('span.tile-value', s(total('pt'))),
           h('span.tile-sub', `${F.pt.length} charge${F.pt.length === 1 ? '' : 's'} · ${s(F.ptRate)} in ${fmtMonth(F.T)}${F.pt.some((p) => p.after === 'Check') ? ` · ${F.pt.filter((p) => p.after === 'Check').length} run past their exit` : ''}`)) : null],
-        ['tile:Work orders', h('div.tile', h('span.tile-label', 'Work orders'), h('span.tile-value', s(F.wo.reduce((a, w) => a + w.amount, 0))), h('span.tile-sub', `${F.wo.length} approved or quoted`))],
-        ['tile:One-off separation costs', h('div.tile', h('span.tile-label', 'One-off separation costs'), h('span.tile-value', s(F.oneoff.fac)), h('span.tile-sub', `forecast at completion · budget ${s(F.oneoff.budget)} · spent ${s(F.oneoff.actual)}`))]]
+        ['tile:Work orders', n.Use_WO === 'N' ? null : h('div.tile', h('span.tile-label', 'Work orders'), h('span.tile-value', s(F.wo.reduce((a, w) => a + w.amount, 0))), h('span.tile-sub', `${F.wo.length} approved or quoted`))],
+        ['tile:One-off separation costs', h('div.tile', h('span.tile-label', 'One-off separation costs'), h('span.tile-value', s(F.oneoff.fac)), h('span.tile-sub', `whole programme at completion · our share ${s(F.oneoff.share)} · budget ${s(F.oneoff.budget)} · spent ${s(F.oneoff.actual)}`))]]
         .filter(([k, el]) => el && !o.hide.has(k)).map(([, el]) => el)),
       h('p.small.muted', { style: { marginTop: '8px' } }, `${cmpLabel}: ${CMP[ui.cmp][1]}.${ui.cmp === 'plan' && F.baseline && F.baseline.original ? ` Current baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}: ${F.baseline.reason || F.baseline.name}` : ''} Select a year to see its quarters.`));
     const STD = [
@@ -87,10 +87,10 @@ export default {
         h('div', { style: { fontSize: '20px', fontWeight: 700, color: 'var(--navy)', marginTop: '4px' } }, `TSA fees forecast ${s(total('fc'))} over the programme${F.cap ? `, ${Math.round(total('fc') / F.cap * 100)}% of the fee cap` : ''}; ${s(F.runRate)} a month now. Compared with the ${cmpLabel.toLowerCase()}.`)),
       drawBlocks(ctx, 'fin', STD, lay, { comments: 'fin-comm' }),
       h('div.rb-foot', classLine(store) ? h('div.small', { style: { fontWeight: 600, letterSpacing: '0.5px' } }, classLine(store)) : null,
-        h('p.small.muted', ed(`Prepared by ${theTeam()} with TransitionSuite. Fees are monthly fees in the reporting currency for each month a service runs, with the extension mark-ups (or the rate a forum agreed) after the initial term, as on the TSA Cost Tracker.${F.mkSaved > 0 ? ` Mark-ups waived or reduced by forums: ${m(F.mkSaved)}.` : ''}`)))));
+        h('p.small.muted', ed(`Prepared by ${theTeam()} with TransitionSuite · figures as of ${fmtDate(F.T)} · reporting month ${fmtMonth(F.RD)}. Fees are monthly fees in the reporting currency for each month a service runs, with the extension mark-ups (or the rate a forum agreed) after the initial term, as on the TSA Cost Tracker.${F.mkSaved > 0 ? ` Mark-ups waived or reduced by forums: ${m(F.mkSaved)}.` : ''}`)))));
     return h('div.page',
       h('div.page-head',
-        h('div', h('h1', 'Finance'), h('p.lede', `TSA fees, the reverse services we provide, ${PT ? 'pass-through expenses, ' : ''}work orders and one-off separation costs, worked out from the registers. Read only. Today ${fmtDate(F.T)}; reporting month ${fmtMonth(F.RD)}. Layout: ${lay.name}.`)),
+        h('div', h('h1', 'Finance'), h('p.lede', `TSA fees, the reverse services we provide, ${PT ? 'pass-through expenses, ' : ''}work orders and one-off separation costs, worked out from the registers. Read only. Today ${fmtDate(F.T)}; reporting month ${fmtMonth(F.RD)}. Layout: ${layoutName(lay)}.`)),
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-end' } }, h('span.small', { style: { color: '#C9D6E6' } }, 'Compare the forecast with'), seg,
           h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, ...reportButtons(ctx, 'fin')))),
       publishBar(ctx), reportBody(ctx, 'fin', STD, lay, PRESETS, sheet, `Finance report ${fmtMonth(F.RD)}`));

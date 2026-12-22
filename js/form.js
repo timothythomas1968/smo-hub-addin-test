@@ -1,8 +1,8 @@
 // Builds an edit form from the workbook's own column definitions (schema.json, generated from the builder).
 // Inputs (I) and suggested values (D) are editable; calculated columns (C) are shown read-only.
 // Values the workbook works out (scores, statuses, due dates) update as you type: see live.js.
-import { h, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.0.20261222150925';
-import { LIVE } from './live.js?v=0.17.0.20261222150925';
+import { h, usDates, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.1.20261222212918';
+import { LIVE } from './live.js?v=0.17.1.20261222212918';
 
 export function display(store, col, v) {
   if (v === '' || v == null) return '';
@@ -78,7 +78,7 @@ export function buildForm(store, table, rec, fields, opts = {}) {
     const isSugg = rec && col.t === 'D' && rec.sugg(spec.h) && raw !== '';
     const id = 'f' + (++uid);
     // the column's note from the workbook shows on hover (Tim, 9 Dec 2026: fields had no explanation in the panel)
-    const wrap = h('div.field', { class: [isSugg ? 'is-sugg' : null, col.n ? 'has-note' : null].filter(Boolean).join(' ') || null, title: col.n ? ed(col.n) : null });
+    const wrap = h('div.field', { class: [isSugg ? 'is-sugg' : null, col.n ? 'has-note' : null].filter(Boolean).join(' ') || null, title: col.n ? usDates(ed(col.n)) : null });
     const lab = h('label.field-label', { for: id }, label, isSugg ? h('span.hint', 'suggested') : null);
     wrap.appendChild(lab);
     let get = null, set = null, el = null;
@@ -126,13 +126,13 @@ export function buildForm(store, table, rec, fields, opts = {}) {
       } else if (col.f === 'pct') {
         // Shown as a percentage (90), stored as a fraction (0.9).
         const pct = (v) => (v === '' || v == null ? '' : String(Math.round(Number(v) * 1000) / 10));
-        const inp = h('input', { id, type: 'number', step: 'any', min: '0', max: '100', value: pct(shown), inputmode: 'decimal' });
+        const inp = h('input', { id, type: 'number', step: 'any', min: /^Mark-up agreed/.test(spec.h) ? '-100' : '0', max: /% complete|Ready %|share/i.test(spec.h) ? '100' : '1000', value: pct(shown), inputmode: 'decimal' });
         get = () => (inp.value === '' ? '' : Math.round(Number(inp.value) * 10) / 1000);
         set = (v) => { inp.value = pct(v); };
         inp.addEventListener('input', markDirty);
         el = h('span.pct-box', inp, h('span.pct-sign', '%'));
       } else if (['int', 'money', 'num'].includes(col.f)) {
-        el = h('input', { id, type: 'number', step: col.f === 'int' ? '1' : 'any', value: shown === '' ? '' : String(shown), inputmode: 'decimal' });
+        el = h('input', { id, type: 'number', step: col.f === 'int' ? '1' : 'any', min: /^(Monthly fee|Per month|Initial term|Budget|Rate|Likelihood|Impact$|Days |Notice)|\(months\)|\(days\)/.test(spec.h) && !/Days from/.test(spec.h) ? '0' : null, value: shown === '' ? '' : String(shown), inputmode: 'decimal' });
         get = () => (el.value === '' ? '' : Number(el.value)); set = (v) => { el.value = v == null ? '' : String(v); };
       } else {
         el = h('input', { id, type: 'text', value: shown === '' ? '' : String(shown) });

@@ -48,6 +48,7 @@ export function knockOn(nodes, id, start, finish) {
   if (!f && s) f = s + dur;
   if (!s && f) s = f - dur;
   if (s === me.start && f === me.finish) return moves;
+  if (f < s) return moves;
   moves.set(id, { from: { s: me.start, f: me.finish }, to: { s, f } });
   const now = (n) => (moves.has(n.id) ? moves.get(n.id).to : { s: n.start, f: n.finish });
   const queue = [...me.succ];

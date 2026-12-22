@@ -2,11 +2,13 @@
 // page and sent to the programme office as one submission. It is the same report as the standalone report file and the
 // Workstream Reports sheet (wrblock.js), so the programme office takes it in the same way. It starts from what is already in
 // the workstream's section of the published Hub.
-import { h, toast, fmtMonth, ed, theTeam, dateBox, isoToSerial, serialToIso, periodLabel } from '../util.js?v=0.17.0.20261222150925';
-import { toBlock, fromBlock, TEXTS, ROWS, COLS } from '../wrblock.js?v=0.17.0.20261222150925';
+import { h, toast, fmtMonth, ed, theTeam, dateBox, isoToSerial, serialToIso, periodLabel } from '../util.js?v=0.17.1.20261222212918';
+import { toBlock, fromBlock, TEXTS, ROWS, COLS } from '../wrblock.js?v=0.17.1.20261222212918';
 
 const SHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const ui = { ws: null, r: null, sent: {} };
+/** Reports sent from this page since it opened, by workstream code (Home shows them as sent). */
+export const sentReports = {};
 
 function sectionReport(store, k) {
   const cells = (store.src.snap && store.src.snap.cells && store.src.snap.cells[SHEET]) || {};
@@ -60,7 +62,7 @@ export default {
       try {
         const block = toBlock(Object.assign({}, R, { code: w.code, month: RD }));
         await store.src.submit('report', `report ${w.code} ${serialToIso(RD).slice(0, 7)}`, { code: w.code, month: RD, block });
-        ui.sent[w.code] = new Date();
+        ui.sent[w.code] = new Date(); sentReports[w.code] = true;
         toast(`Sent to ${theTeam()}. You can send it again if something changes; the latest one is used.`);
       } catch (e) { toast('Could not send it: ' + (e.message || e), true); }
       btn.disabled = false; ctx.rerender();
@@ -73,6 +75,7 @@ export default {
           h('div.field', h('label.field-label', 'Workstream'), h('select', { 'aria-label': 'Workstream', onchange: (e) => { ui.ws = e.target.value; ui.r = null; ctx.rerender(); } }, list.map((x) => h('option', { value: x.code, selected: x.code === w.code }, `${x.name} (${x.code})`)))),
           h('div.field', h('label.field-label', 'Overall RAG'), sel(['Red', 'Amber', 'Green'], R.rag, (v) => { R.rag = v; }, 'Overall RAG')),
           h('div.field', h('label.field-label', 'Trend'), sel(['Improving', 'Stable', 'Worsening'], R.trend, (v) => { R.trend = v; }, 'Trend'))),
+        R.rag && !ui.sent[w.code] ? h('p.small.muted', { style: { margin: '6px 0 0' } }, 'The RAG starts as the Hub\'s suggestion from the registers. Change it if you disagree.') : null,
         TEXTS.map(([k, label]) => h('div.field', { style: { marginTop: '10px' } }, h('label.field-label', ed(label)), txt(R.texts[k], (v) => { R.texts[k] = v; }, label, k === 'Sum' ? 3 : 2))),
         table('risk', [['Title', 'Risk', 'text'], ['Desc', 'Description', 'long'], ['L', 'Likelihood (1-5)', 'sel', ['1', '2', '3', '4', '5']], ['I', 'Impact (1-5)', 'sel', ['1', '2', '3', '4', '5']], ['Status', 'Status', 'sel', ['Open', 'Closed']], ['Resp', 'Mitigation / response', 'long']], 5, 'Risks (new or updated)'),
         table('iss', [['Title', 'Issue', 'text'], ['Desc', 'Description', 'long'], ['Pri', 'Priority', 'sel', ['High', 'Medium', 'Low']], ['Due', 'Due date', 'date'], ['XP', 'Other party must act', 'sel', ['Y', 'N']], ['Status', 'Status', 'sel', ['Open', 'Closed']]], 5, 'Issues (new or updated)'),

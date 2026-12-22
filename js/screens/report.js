@@ -1,10 +1,12 @@
 // Workstream report: each lead's monthly status, entered into their section of the Workstream Reports sheet
 // (from there it flows into Consolidated WS Reporting and the RAID logs). The programme's team (SMO, IMO, PMO...) sets the reporting date here.
-import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle } from '../util.js?v=0.17.0.20261222150925';
-import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.0.20261222150925';
-import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.0.20261222150925';
-import { openReportImport } from '../wrimport.js?v=0.17.0.20261222150925';
-import { howToReport } from '../connected.js?v=0.17.0.20261222150925';
+import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle } from '../util.js?v=0.17.1.20261222212918';
+import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.1.20261222212918';
+import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.1.20261222212918';
+import { openReportImport } from '../wrimport.js?v=0.17.1.20261222212918';
+import { howToReport } from '../connected.js?v=0.17.1.20261222212918';
+import { reportsStale, startPeriod } from '../rollreports.js?v=0.17.1.20261222212918';
+import { planLate } from '../counts.js?v=0.17.1.20261222212918';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35;
@@ -36,7 +38,8 @@ export default {
       store.readRange(SHEET, `C${SEC0}:C${SEC0 + SECH * 30}`).then((v) => { ui.summ = v.map((r) => r[0]); ui.summLoading = false; ctx.rerender(); })
         .catch(() => { ui.summ = []; ui.summLoading = false; });
     }
-    const done = (w) => !!(ui.summ && String(ui.summ[SECH * (w.k - 1) + 6] || '').trim());
+    const stale = reportsStale(store);   // the sheet still holds the period before: nothing is in yet for this one (XF-055)
+    const done = (w) => !stale && !!(ui.summ && String(ui.summ[SECH * (w.k - 1) + 6] || '').trim());
     if (ctx.arg && ctx.arg.ws && !ctx.arg.used) { ctx.arg.used = true; ui.ws = ctx.arg.ws; }
     if (!list.find((w) => w.code === ui.ws)) ui.ws = (list.find((w) => !done(w)) || list[0] || {}).code;
     const sel = list.find((w) => w.code === ui.ws);
@@ -59,7 +62,7 @@ export default {
           [h('b', fmtDate(RD)), h('button.link-btn', { type: 'button', onclick: () => ctx.changeRD() }, 'Change')]),
           h('button.btn.btn-sm', { type: 'button', title: 'Bring in the report files the leads sent you', onclick: () => openReportImport(ctx, () => { ui.sec = null; ui.summ = null; }) }, 'Import reports')),
       // the sheet still holds an earlier period's reports (Tim, test 77: changing the reporting month seemed to do nothing)
-      sheetP && RD && pk(RD) > pk(sheetP) ? h('div.banner.warn', `The reports on Workstream Reports are for ${periodLabel(sheetP)}, not ${periodLabel(RD)}. They stay there until this ${unit()}'s reports come in: each report brought in or saved replaces its workstream's. Import reports only takes reports for ${periodLabel(RD)}.`) : null,
+      sheetP && RD && pk(RD) > pk(sheetP) ? h('div.banner.warn', `The reports on Workstream Reports are for ${periodLabel(sheetP)}, not ${periodLabel(RD)}. None of them counts for ${periodLabel(RD)}. When you save or import the first report for ${periodLabel(RD)}, they are kept in the history and cleared from the sheet.`) : null,
       h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' } },
         h('span.small', { style: { fontWeight: 700, color: 'var(--navy)' } }, `${nDone} of ${list.length} reports in`),
         h('div.bar', { style: { maxWidth: '240px' } }, h('div', { style: { width: (list.length ? Math.round(nDone / list.length * 100) : 0) + '%' } }))),
@@ -79,7 +82,8 @@ function factsCard(ctx, w, go) {
   const tsa = store.records('tblTSA').filter((r) => r.get('Workstream') === w.code);
   const live = tsa.filter((r) => !['Exited', 'Terminated'].includes(r.get('Status')));
   const ra = live.filter((r) => ['Red', 'Amber'].includes(r.get('Service delivery RAG')) || ['Red', 'Amber'].includes(r.get('Exit readiness RAG')));
-  const late = store.records('tblPlan').filter((r) => r.get('Workstream') === w.code && r.get('Status') !== 'Complete' && Number(r.get('Planned finish')) && Number(r.get('Planned finish')) < RD).length;
+  const NOW = asOf(store.names);
+  const late = store.records('tblPlan').filter((r) => r.get('Workstream') === w.code && planLate(r, NOW)).length;
   const iss = store.records('tblIssues').filter((r) => r.get('Workstream') === w.code && ['Open', 'In progress'].includes(r.get('Status'))).length;
   const red = store.records('tblRisks').filter((r) => r.get('Workstream') === w.code && r.get('Rating') === 'Red' && ['Open', 'In progress'].includes(r.get('Status (adopt or remove)'))).length;
   const next = live.map((r) => Number(r.get('Forecast exit date')) || 0).filter((d) => d >= RD).sort((a, b) => a - b)[0];
@@ -88,25 +92,33 @@ function factsCard(ctx, w, go) {
   return h('aside.panel', { 'aria-label': 'Facts from the registers' },
     h('div.panel-head', h('span.panel-id', 'From the registers'), h('h2.panel-title', w.name)),
     h('div.panel-body', { style: { gap: 0 } },
-      row('Services still running', live.length, () => go('register', { filter: 'all' })),
-      row('Red or amber services', ra.length, () => go('register', { filter: 'ra' }), ra.length ? 'var(--a-fg)' : null),
-      row('Plan items late', late, () => go('plan'), late ? 'var(--r-fg)' : null),
-      row('Open issues', iss, () => go('raid', { ws: w.code, tab: 'ISS' })),
-      row('Red risks', red, () => go('raid', { ws: w.code, tab: 'RSK' }), red ? 'var(--r-fg)' : null),
-      row('Next exit', next ? fmtDate(next) : '–', () => go('dates'))),
+      row('Services still running', live.length, () => go('register', { filter: 'open', ws: w.code })),
+      row('Red or amber services', ra.length, () => go('register', { filter: 'ra', ws: w.code }), ra.length ? 'var(--a-fg)' : null),
+      row('Plan items late', late, () => go('plan', { ws: w.code, late: true }), late ? 'var(--r-fg)' : null),
+      row('Open issues', iss, () => go('raid', { ws: w.code, tab: 'ISS', openOnly: true })),
+      row('Red risks', red, () => go('raid', { ws: w.code, tab: 'RSK', openOnly: true, redOnly: true }), red ? 'var(--r-fg)' : null),
+      row('Next exit', next ? fmtDate(next) : '–', () => { const r = live.find((x) => Number(x.get('Forecast exit date')) === next); go('register', r ? { id: r.get('TSA ID') } : { filter: 'open', ws: w.code }); })),
     h('div.panel-foot', h('span.small.muted', 'Worked out by the Hub; select one to see the items behind it.')));
 }
 
+const box0 = () => document.querySelector('#main [data-unsaved]');
+document.addEventListener('ts-discard', () => { ui.edit = null; ui.typed = false; });
 async function fill(ctx, main, w, wsRow) {
   const { store } = ctx;
   const s = SEC0 + SECH * (w.k - 1);
   try {
     if (ui.secKey !== w.code || !ui.sec) {
       ui.sec = await store.readRange(SHEET, `B${s}:I${s + 32}`);
-      ui.secKey = w.code; ui.edit = null;
+      if (reportsStale(store)) ui.sec = ui.sec.map((row, o) => (o >= 5 && o <= 10 ? [row[0], '', ...row.slice(2, 4), o === 5 ? '' : row[4], ...row.slice(5)] : row));   // an empty form for the new period
+      ui.secKey = w.code; ui.edit = null; ui.typed = false;
     }
     if (ui.ws !== w.code) return;
-    main.replaceChildren(form(ctx, w, wsRow, s));
+    const box = form(ctx, w, wsRow, s);
+    // typing here is lost if another workstream is chosen, so that asks first (XF-056)
+    const mark = () => { ui.typed = true; box.setAttribute('data-unsaved', '1'); };
+    if (ui.typed && ui.edit) box.setAttribute('data-unsaved', '1');
+    box.addEventListener('input', mark); box.addEventListener('change', mark); box.addEventListener('click', (e) => { if (e.target.closest('button[aria-pressed]')) mark(); });
+    main.replaceChildren(box);
   } catch (e) {
     main.replaceChildren(h('div.banner.warn', { style: { margin: '16px' } }, 'Could not read the Workstream Reports sheet: ' + (e.message || e)));
   }
@@ -215,14 +227,16 @@ function form(ctx, w, wsRow, s) {
     const anyOpen = Object.values(E.open).some((o) => Object.keys(o).length);
     if (!changed.length && !anyNew && !anyOpen) { toast('Nothing changed'); return; }
     try {
+      await startPeriod(store);   // the first report of a new period: last period's go to the history and off the sheet
       if (changed.length) await store.writeCells(SHEET, changed);
       // the reports on the sheet now belong to this reporting date (report history, build waves P6)
       if (store.names.WR_Period !== undefined && Number(store.names.WR_Period) !== Number(store.names.RD)) await store.writeNames([['WR_Period', Number(store.names.RD)]]);
       const added = anyNew ? await toRegister() : { risk: 0, iss: 0, dec: 0 };
       const nUpd = anyOpen ? await saveOpen(store, E) : 0;
       const nAdded = added.risk + added.iss + added.dec;
-      ui.sec = null; ui.summ = null; ui.edit = null;
-      toast(`${w.name}: report saved` + (nUpd ? `; ${nUpd} existing item${nUpd > 1 ? 's' : ''} updated` : '') + (nAdded ? `; ${[added.risk && `${added.risk} risk${added.risk > 1 ? 's' : ''}`, added.iss && `${added.iss} issue${added.iss > 1 ? 's' : ''}`, added.dec && `${added.dec} decision${added.dec > 1 ? 's' : ''}`].filter(Boolean).join(', ')} added to RAID as New` : ''));
+      ui.sec = null; ui.summ = null; ui.edit = null; ui.typed = false; box0()?.removeAttribute('data-unsaved');
+      const noSum = !String(E.texts[TEXTS.findIndex(([o]) => o === 6)] || '').trim();
+      toast(`${w.name}: report saved` + (noSum ? '. It counts as in once the summary is written' : '') + (nUpd ? `; ${nUpd} existing item${nUpd > 1 ? 's' : ''} updated` : '') + (nAdded ? `; ${[added.risk && `${added.risk} risk${added.risk > 1 ? 's' : ''}`, added.iss && `${added.iss} issue${added.iss > 1 ? 's' : ''}`, added.dec && `${added.dec} decision${added.dec > 1 ? 's' : ''}`].filter(Boolean).join(', ')} added to RAID as New` : ''));
       ctx.rerender();
     } catch (e) { toast('Could not save: ' + (e.message || e), true); }
   };
@@ -331,7 +345,7 @@ function historyView(ctx, main, w, sheetP) {
   const { store } = ctx;
   const RD = Number(store.names.RD) || 0;
   const mS = (d) => { const x = new Date((Number(d) - 25569) * 864e5); return Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), 1); };
-  const hit = store.records('tblStatus').find((r) => r.get('Workstream') === w.code && (r.get('Scope') || 'Overall') === 'Overall' && mS(r.get('Period')) === mS(RD));
+  const hit = store.records('tblStatus').filter((r) => r.get('Workstream') === w.code && (r.get('Scope') || 'Overall') === 'Overall' && mS(r.get('Period')) === mS(RD)).sort((a, b) => a.sugg('Period') - b.sugg('Period'))[0];
   const field = (label, v) => h('div', { style: { marginTop: '10px' } }, h('div.small', { style: { fontWeight: 700, color: 'var(--muted)' } }, label), h('div', { style: { whiteSpace: 'pre-wrap' } }, String(v || '–')));
   main.replaceChildren(h('div', { style: { padding: '16px 18px' } },
     h('div.banner.info', { style: { margin: '0 0 12px' } }, `You are looking at ${periodLabel(RD)}. The reports on the Workstream Reports sheet are for ${periodLabel(sheetP)}, so this is ${w.name}'s report for ${periodLabel(RD)} from the stored history, read-only. Set the reporting date back to ${fmtDate(sheetP)} to work on the current reports.`),
@@ -339,6 +353,6 @@ function historyView(ctx, main, w, sheetP) {
       h('div', h('span.chip', { class: hit.get('RAG') }, `Status: ${hit.get('RAG') || 'not reported'}`)),
       field('Summary', hit.get('Summary') || hit.get('Shared summary')), field('Achievements', hit.get('Achievements')), field('Next steps', hit.get('Next steps')),
       field('Path to green', hit.get('Path to green')), field('Escalations and help needed', hit.get('Escalations')))
-      : h('p.muted', `No report from ${w.name} is stored for ${periodLabel(RD)}. Past periods are stored when ${theTeam()} saves the consolidated report to history.`),
+      : h('p.muted', `No report from ${w.name} is stored for ${periodLabel(RD)}. A month is stored when the reporting date moves on in the panel, or with Save this month to history on Consolidated reporting.`),
     h('div', { style: { marginTop: '14px' } }, h('button.btn', { type: 'button', onclick: () => ctx.changeRD() }, 'Change the reporting date'))));
 }

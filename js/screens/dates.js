@@ -2,8 +2,8 @@
 // Restyled after the worksheet (Tim, 17 Nov 2026; brief 4.3): the same pastel event colours and the grey band behind the day names.
 // A day opens in a pop-up; items move by dragging them to another day, or with "Move to another date" in the pop-up,
 // by the Hub's date change rules (brief 4.4, daterules.js).
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, asOf, ed, dateBox, isoToSerial, fortnightly } from '../util.js?v=0.17.0.20261222150925';
-import { ruleFor, ruleText, moveItem, meetingMoves, calendarMoves, RULES } from '../daterules.js?v=0.17.0.20261222150925';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, asOf, ed, dateBox, isoToSerial, fortnightly } from '../util.js?v=0.17.1.20261222212918';
+import { ruleFor, ruleText, moveItem, meetingMoves, calendarMoves, RULES } from '../daterules.js?v=0.17.1.20261222212918';
 
 // [label, background, text]: keep in step with KD_COLOURS in workbook/builder/hub3_d.py (the worksheet Calendar)
 export const TYPES = {
@@ -38,8 +38,10 @@ export function events(store) {
     if (mv) { more = { ...more, calMove: mv }; sub = [sub, `moved on the Calendar sheet from ${fmtDate(d)}: not yet changed on its own sheet`].filter(Boolean).join(' · '); d = mv.to; }
     if (d > 0) ev.push({ type, key: more.key || type, d, title, sub, open, ...more });
   };
-  const recs = (t) => (store.has(t) ? store.records(t) : []);
   const n = store.names;
+  // a part of the Hub switched off in set-up leaves its dates out (P1-125, XF-026)
+  const PART = { tblOBL: 'Use_OBL', tblDataReq: 'Use_DR', tblWO: 'Use_WO', tblREG: 'Use_REG', tblTPC: 'Use_TPC', tblPlan: 'Use_SP', tblDay1: 'Use_D1', tblFirst100: 'Use_F100' };
+  const recs = (t) => (store.has(t) && n[PART[t]] !== 'N' ? store.records(t) : []);
   add('deal', n.CloseDate, 'Closing (Day 1)', n.ProgName || '', null, { key: 'deal' });
   add('deal', n.LongStop, 'Long-stop date', 'Every TSA service must have ended', null, { key: 'deal' });
   recs('tblTSA').forEach((r) => {
@@ -252,16 +254,31 @@ function exportBox(store, shown, RD, rerender) {
       h('li', 'Open the downloaded .ics file. Outlook asks which calendar to add the dates to.')),
     h('span.small.muted', 'Tip: add them to a calendar of their own (for example one called TransitionSuite), so they can be removed in one go.'),
     h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } }, sel,
-      h('button.btn.btn-sm.btn-primary', { type: 'button', onclick: () => { const u = until(); exportIcs(shown.filter((e) => e.type !== 'forum' && e.d >= RD && e.d <= u), ui.off.has('forum') ? [] : store.records('tblForums'), RD, u); } }, 'Download (.ics)'),
+      h('button.btn.btn-sm.btn-primary', { type: 'button', onclick: () => { const u = until(); exportIcs(shown.filter((e) => e.type !== 'forum' && e.d >= RD && e.d <= u), ui.off.has('forum') ? [] : store.records('tblForums'), RD, u, meetingMoves(store)); } }, 'Download (.ics)'),
       h('button.link-btn', { type: 'button', onclick: () => { ui.exp = false; rerender(); } }, 'Close')));
 }
 
-function exportIcs(evs, forums, from, until) {
+/** The computer's own time zone as calendar programs need it: its name, and its clock changes over the period (P1-112, XF-039). */
+function timeZone(from, until) {
+  const id = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ''; } })();
+  if (!id) return null;
+  const off = (d) => -new Date(d).getTimezoneOffset(), p = (x) => String(x).padStart(2, '0'), o = (m) => `${m < 0 ? '-' : '+'}${p(Math.floor(Math.abs(m) / 60))}${p(Math.abs(m) % 60)}`;
+  const a = fromSerial(from - 400).getTime(), z = fromSerial(until + 400).getTime(), std = Math.min(off(Date.UTC(fromSerial(from).getUTCFullYear(), 0, 1)), off(Date.UTC(fromSerial(from).getUTCFullYear(), 6, 1)));
+  const out = ['BEGIN:VTIMEZONE', `TZID:${id}`], add = (t, was, now) => { const l = new Date(t + was * 6e4); out.push(`BEGIN:${now > std ? 'DAYLIGHT' : 'STANDARD'}`, `DTSTART:${l.getUTCFullYear()}${p(l.getUTCMonth() + 1)}${p(l.getUTCDate())}T${p(l.getUTCHours())}${p(l.getUTCMinutes())}00`, `TZOFFSETFROM:${o(was)}`, `TZOFFSETTO:${o(now)}`, `END:${now > std ? 'DAYLIGHT' : 'STANDARD'}`); };
+  add(a, off(a), off(a));
+  for (let t = a; t < z; t += 864e5) if (off(t) !== off(t + 864e5)) { let lo = t, hi = t + 864e5; while (hi - lo > 6e4) { const m = Math.floor((lo + hi) / 2); if (off(m) === off(lo)) lo = m; else hi = m; } add(Math.ceil(hi / 6e4) * 6e4, off(t), off(t + 864e5)); }
+  out.push('END:VTIMEZONE');
+  return { id, lines: out };
+}
+
+function exportIcs(evs, forums, from, until, moves = []) {
   // From the reporting date on only; each forum is one repeating meeting rather than hundreds of single entries.
   const pad = (n) => String(n).padStart(2, '0');
   const dt = (s) => { const d = fromSerial(s); return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`; };
   const esc = (s) => String(s || '').replace(/[\\,;]/g, (c) => '\\' + c).replace(/\n/g, ' ');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Whisper Consulting//TransitionSuite//EN', 'X-WR-CALNAME:TransitionSuite key dates'];
+  const tz = timeZone(from, until); if (tz) lines.push(...tz.lines);
+  const at = (day, tm) => (tm ? `${tz ? `;TZID=${tz.id}` : ''}:${dt(day)}T${pad(tm[1])}${tm[2]}00` : `;VALUE=DATE:${dt(day)}`);
   const stamp = 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   evs.forEach((e, i) => lines.push('BEGIN:VEVENT', `UID:smohub-${e.type}-${e.d}-${i}`, stamp, `DTSTART;VALUE=DATE:${dt(e.d)}`, `SUMMARY:${esc(e.title)}`, `DESCRIPTION:${esc(e.sub)}`, 'TRANSP:TRANSPARENT', 'CATEGORIES:TransitionSuite', 'END:VEVENT'));
   const rule = { Weekly: 'FREQ=WEEKLY', Fortnightly: 'FREQ=WEEKLY;INTERVAL=2', Monthly: 'FREQ=MONTHLY', Quarterly: 'FREQ=MONTHLY;INTERVAL=3' };
@@ -277,9 +294,12 @@ function exportIcs(evs, forums, from, until) {
     }
     if (f > until) return;
     const tm = /^(\d{1,2}):(\d\d)/.exec(String(r.get('Time') || ''));
-    const start = tm ? `DTSTART:${dt(f)}T${pad(tm[1])}${tm[2]}00` : `DTSTART;VALUE=DATE:${dt(f)}`;
+    const start = `DTSTART${at(f, tm)}`;
     lines.push('BEGIN:VEVENT', `UID:smohub-forum-${i}`, stamp, start, tm ? 'DURATION:PT1H' : '', `RRULE:${rr};UNTIL=${dt(until)}T235959Z`,
       `SUMMARY:${esc(r.get('Forum'))}`, 'CATEGORIES:TransitionSuite', `DESCRIPTION:${esc([r.get('Joint or internal'), r.get('Chair') && 'Chair ' + r.get('Chair')].filter(Boolean).join(' · '))}`, 'END:VEVENT');
+    // a meeting moved on the Calendar is an exception to its series: same meeting, new day
+    moves.filter((m) => m.forum === r.get('Forum') && m.from >= f && m.from <= until && m.to !== m.from).forEach((m) => lines.push('BEGIN:VEVENT', `UID:smohub-forum-${i}`, stamp, `RECURRENCE-ID${at(m.from, tm)}`, `DTSTART${at(m.to, tm)}`, tm ? 'DURATION:PT1H' : '',
+      `SUMMARY:${esc(r.get('Forum'))}`, `DESCRIPTION:${esc(`Moved from ${fmtDate(m.from)}`)}`, 'CATEGORIES:TransitionSuite', 'END:VEVENT'));
   });
   lines.push('END:VCALENDAR');
   try {

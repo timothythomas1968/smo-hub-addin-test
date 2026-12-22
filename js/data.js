@@ -5,8 +5,8 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle } from './util.js?v=0.17.0.20261222150925';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.0.20261222150925';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth } from './util.js?v=0.17.1.20261222212918';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.1.20261222212918';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -32,6 +32,31 @@ export function put(rng, v) { if (looksLikeFormula(v)) rng.numberFormat = [['@']
 
 export function colNum(L) { let n = 0; for (const ch of L) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
 export function colName(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+
+// Excel on the web refuses an answer over 5 MB. Values run to a few characters a cell; formulas to 200 or more.
+const VALUE_CELLS = 40000, FORMULA_CELLS = 8000;
+const tooBig = (e) => /payload|ResponsePayloadSizeLimitExceeded|exceeded the limit/i.test(`${(e && e.code) || ''} ${(e && e.message) || e}`);
+/** Read blocks of table rows ({q: {body}, r, n}) in as few trips as fit, about `budget` cells a trip. A trip Excel still finds too
+ *  big is cut in half and tried again. */
+export async function readBlocks(ctx, list, prop, budget, take) {
+  const trip = async (some) => {
+    const got = some.map((b) => b.q.body.getCell(b.r, 0).getResizedRange(b.n - 1, b.q.body.columnCount - 1).load(prop));
+    try { await ctx.sync(); } catch (e) {
+      if (!tooBig(e) || (some.length === 1 && some[0].n === 1)) throw e;
+      if (some.length > 1) { const m = some.length >> 1; await trip(some.slice(0, m)); await trip(some.slice(m)); return; }
+      const b = some[0], m = b.n >> 1;
+      await trip([{ q: b.q, r: b.r, n: m }]); await trip([{ q: b.q, r: b.r + m, n: b.n - m }]); return;
+    }
+    some.forEach((b, i) => take(b, got[i][prop]));
+  };
+  let batch = [], cells = 0;
+  for (const b of list) {
+    const c = b.n * b.q.body.columnCount;
+    if (batch.length && cells + c > budget) { await trip(batch); batch = []; cells = 0; }
+    batch.push(b); cells += c;
+  }
+  if (batch.length) await trip(batch);
+}
 
 export class ExcelSource {
   constructor() { this.kind = 'excel'; }
@@ -59,22 +84,35 @@ export class ExcelSource {
     });
   }
 
+  /** Tables are read in parts. Excel on the web refuses an answer over 5 MB (test finding STB-001: a set-up Hub's Home asked for about
+   *  11 MB of formulas in one go), so the values come first, a block of rows at a time, and the formulas only for rows that show
+   *  something: they are needed just to tell a suggestion from a typed value, and an empty register row has neither. */
   async readTables(names) {
     return Excel.run(async (ctx) => {
       const coll = ctx.workbook.tables.load('items/name');
       await ctx.sync();
       const have = new Set(coll.items.map((t) => t.name));
       const reqs = names.filter((n) => have.has(n)).map((n) => {
-        const t = ctx.workbook.tables.getItem(n);
-        return { n, hr: t.getHeaderRowRange().load('values'), body: t.getDataBodyRange().load('values,formulas'), ws: t.worksheet.load('name') };
+        const t = ctx.workbook.tables.getItem(n), body = t.getDataBodyRange();
+        return { n, hr: t.getHeaderRowRange().load('values'), body: body.load('rowCount,columnCount'), ws: t.worksheet.load('name') };
       });
       await ctx.sync();
+      const blocks = (q, from, to, size) => { const out = [], step = Math.max(1, Math.floor(size / q.body.columnCount)); for (let r = from; r < to; r += step) out.push({ q, r, n: Math.min(step, to - r) }); return out; };
+      reqs.forEach((q) => { q.vals = new Array(q.body.rowCount); q.f = new Array(q.body.rowCount); });
+      await readBlocks(ctx, reqs.flatMap((q) => blocks(q, 0, q.body.rowCount, VALUE_CELLS)), 'values', VALUE_CELLS, (b, got) => got.forEach((row, k) => { b.q.vals[b.r + k] = row; }));
+      const wanted = [];
+      for (const q of reqs) {
+        let from = -1;
+        for (let r = 0; r <= q.body.rowCount; r++) {
+          const shows = r < q.body.rowCount && q.vals[r].some((x) => x !== '');
+          if (shows && from < 0) from = r;
+          if (!shows && from >= 0) { wanted.push(...blocks(q, from, r, FORMULA_CELLS)); from = -1; }
+        }
+      }
+      await readBlocks(ctx, wanted, 'formulas', FORMULA_CELLS, (b, got) => got.forEach((row, k) => { b.q.f[b.r + k] = row.map((x) => typeof x === 'string' && /^\{?=/.test(x)); }));   // "{=…}": an array formula (Excel for Mac)
       const out = {};
-      for (const { n, hr, body, ws } of reqs) {
-        out[n] = {
-          sheet: ws.name, headers: hr.values[0].map(String),
-          rows: body.values.map((v, i) => ({ i, v, f: body.formulas[i].map((x) => typeof x === 'string' && /^\{?=/.test(x)) }))   // "{=…}": an array formula (Excel for Mac)
-        };
+      for (const { n, hr, body, ws, vals, f } of reqs) {
+        out[n] = { sheet: ws.name, headers: hr.values[0].map(String), rows: vals.map((v, i) => ({ i, v, f: f[i] || new Array(body.columnCount).fill(false) })) };
       }
       return out;
     });
@@ -93,6 +131,14 @@ export class ExcelSource {
   }
 
   /** Several rows of one table in one trip to the workbook: [{row, writes}]. (One trip each made a 200-row log take minutes.) */
+  async readColumn(name, col) {
+    return Excel.run(async (ctx) => {
+      const r = ctx.workbook.tables.getItem(name).getDataBodyRange().getColumn(col).load('values');
+      await ctx.sync();
+      return r.values.map((x) => x[0]);
+    });
+  }
+
   async writeRows(name, rows, unhide) {
     if (!rows.length) return;
     return Excel.run(async (ctx) => {
@@ -132,6 +178,16 @@ export class ExcelSource {
     return Excel.run(async (ctx) => {
       const ws = ctx.workbook.worksheets.getItem(sheet);
       for (const c of cells) put(ws.getRange(c.addr), c.value);
+      await ctx.sync();
+    });
+  }
+
+  /** Empty the finished period's reports (rollreports.js): the paste areas are cleared and each report cell gets back the formula it
+   *  was built with, written as a formula on purpose (never text from outside). */
+  async clearReports(sheet, secs) {
+    return Excel.run(async (ctx) => {
+      const ws = ctx.workbook.worksheets.getItem(sheet);
+      for (const x of secs) { ws.getRange(x.paste).clear(Excel.ClearApplyTo.contents); for (const c of x.cells) ws.getRange(c.addr).formulas = [[c.f]]; }
       await ctx.sync();
     });
   }
@@ -319,11 +375,31 @@ export class PreviewSource {
     const named = { 'Consolidated WS Reporting!B5': 'RD', 'Home!L1': 'RD' };
     list.forEach((c) => { const n = named[sheet + '!' + c.addr]; if (n) this.snap.names[n] = c.value; });
   }
+  async clearReports(sheet, secs) {
+    const cells = this.snap.cells && this.snap.cells[sheet]; if (!cells) return;
+    secs.forEach((x) => { x.cells.forEach((c) => { cells[c.addr] = ''; });
+      const [a, b] = x.paste.split(':').map((v) => Number(v.slice(1))); for (let r = a; r <= b; r++) for (const L of 'LMNOPQRS') delete cells[L + r]; });
+    if (Array.isArray(this.snap.names.WRS_Sum)) this.snap.names.WRS_Sum = this.snap.names.WRS_Sum.map(() => '');
+  }
   async showRange() { throw new Error('Preview only: open the add-in in Excel to jump to the worksheet.'); }
   getSetting(k) { try { return JSON.parse(localStorage.getItem('smohub.' + k)); } catch (e) { return null; } }
   async setSetting(k, v) { try { localStorage.setItem('smohub.' + k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
   async removeSetting(k) { try { localStorage.removeItem('smohub.' + k); } catch (e) { /* ignore */ } }
   async show() { throw new Error('Preview only: open the add-in in Excel to jump to the worksheet.'); }
+}
+
+/** Two people's changes to one shared setting: keep what the other person changed, part by part, and lay this person's own changes on
+ *  top (0.17.1: a setting used to be saved whole from this panel's copy, so one save could undo another). base: as this panel last
+ *  read it; theirs: in the workbook now; mine: what this panel wants to save. */
+export function mergeSetting(base, theirs, mine) {
+  const plain = (x) => x && typeof x === 'object' && !Array.isArray(x), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  if (!plain(theirs) || !plain(mine) || same(base, theirs)) return mine;
+  const b = plain(base) ? base : {}, out = { ...theirs };
+  for (const k of new Set([...Object.keys(b), ...Object.keys(mine)])) {
+    if (same(b[k], mine[k])) continue;
+    if (mine[k] === undefined) delete out[k]; else out[k] = plain(mine[k]) && plain(theirs[k]) ? mergeSetting(b[k], theirs[k], mine[k]) : mine[k];
+  }
+  return out;
 }
 
 /** The Connected level (build waves P8): the same screens on the snapshot the Hub publishes to the programme's SharePoint site
@@ -339,6 +415,9 @@ export class GraphSource extends PreviewSource {
     if (!this.client.listItems) return this.pending;
     let items = [];
     try { items = await this.client.listItems('TransitionSuite submissions', '', 'Title,Payload,Status'); } catch (e) { return this.pending; }
+    // reports this person has sent that the Hub has not taken in yet (C1-099)
+    this.reportsSent = {};
+    items.forEach((f) => { if (/^(Taken in|Declined)/.test(String(f.Status || ''))) return; try { const b = JSON.parse(f.Payload || ''); if (b.kind === 'report' && (b.by || '') === (this.who || '')) this.reportsSent[b.code] = { at: b.at || f._on || '', month: Number(b.month) || 0 }; } catch (e) { /* not readable */ } });
     const byKey = new Map();
     items.map((f) => pendingEntry(f, this.who, this.snap.published)).filter(Boolean)
       .sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach((p) => byKey.set(p.table + '|' + p.id, p));   // the latest per item
@@ -402,6 +481,9 @@ export class GraphSource extends PreviewSource {
   async writeNameItem() { throw new Error('Read-only here: changes are made in the Hub.'); }
 }
 
+/** Where a change was made, for the change log: the sheet's name rather than the table's code. */
+export function logPlace(schema, table) { const s = (schema || {})[table] || (schema || {})['tbl' + table]; return s && s.sheet ? ed(s.sheet) : String(table).replace(/^tbl/, ''); }
+
 export class Store {
   constructor(source, schema) {
     this.src = source; this.schema = schema; this.t = {}; this.stale = new Set(); this.names = {};
@@ -431,8 +513,20 @@ export class Store {
       if (r) { const v = r.v[t.idx.Value]; if (v !== '' && v != null) { try { return JSON.parse(v); } catch (e) { return v; } } }
       return get0(k);
     };
+    // the value in the workbook now, which another person's panel may have changed since this one read it; undefined where it can't be read
+    store.freshSetting = async (k) => {
+      const t = store.t.tblSettings; if (!t || !inCells(k)) return undefined;
+      const K = await store.fresh('tblSettings', t.idx.Setting); if (!K) return undefined;
+      const i = K.findIndex((x) => String(x ?? '') === k); if (i < 0) return undefined;
+      const V = await store.fresh('tblSettings', t.idx.Value); if (!V) return undefined;
+      const text = String(V[i] ?? ''), r = t.rows[i];
+      if (r) { r.v[t.idx.Setting] = k; r.v[t.idx.Value] = text; }
+      if (!text) return null;
+      try { return JSON.parse(text); } catch (e) { return text; }
+    };
     src.setSetting = async (k, v) => {
       const t = store.t.tblSettings;
+      if (t && inCells(k) && !String(k).startsWith('report-pic-')) { const base = src.getSetting(k), now = await store.freshSetting(k); if (now !== undefined) v = mergeSetting(base, now, v); }
       // a picture on a customised report (reportblocks.js) is kept in parts in the table only, so the document settings don't fill
       // up; where the table has no room (an older Hub) it goes to the document settings instead (it then shows in Excel only)
       if (t && String(k).startsWith('report-pic-')) {
@@ -516,9 +610,27 @@ export class Store {
     return null;
   }
 
+  /** Saves run one after another: two at once could pick the same empty row, or save against a row read before the other (STB-007). */
+  queue(fn) { const run = (this._q || Promise.resolve()).then(fn, fn); this._q = run.catch(() => {}); return run; }
+  /** One column straight from the workbook, so a row is not taken, or written over, that someone else has just changed. null where the
+   *  source has no such read (the preview, the leads' page). */
+  async fresh(name, col) { try { return this.src.readColumn ? await this.src.readColumn(name, col) : null; } catch (e) { return null; } }
+  save(name, rowIndex, changes, opts = {}) { return this.queue(() => this._save(name, rowIndex, changes, opts)); }
+  add(name, values) { return this.queue(() => this._add(name, values)); }
+  saveMany(name, list) { return this.queue(() => this._saveMany(name, list)); }
+  clearRow(name, rowIndex) { return this.queue(() => this._clearRow(name, rowIndex)); }
+  writeNameItem(name, i, value, opts) { return this.queue(() => this._writeNameItem(name, i, value, opts)); }
+  writeNames(pairs) { return this.queue(() => this._writeNames(pairs)); }
+  writeCells(sheet, cells) { return this.queue(() => this._writeCells(sheet, cells)); }
+
   /** changes: {header: value}. Only cells whose value differs are written (a suggestion is overwritten only if you change it). */
-  async save(name, rowIndex, changes, opts = {}) {
+  async _save(name, rowIndex, changes, opts = {}) {
+    await this.need([name]);
     const t = this.t[name];
+    if (!opts.unhide && t.live != null && name !== 'tblSettings') {   // the row must still hold the item that was opened
+      const was = t.rows[rowIndex].v[t.live], now = await this.fresh(name, t.live);
+      if (now && was !== '' && String(now[rowIndex]) !== String(was)) throw new Error('someone else has changed or moved this item since the panel read it. Choose Refresh from the workbook, then make your change again');
+    }
     const writes = [];
     for (const [hd, val] of Object.entries(changes)) {
       const col = t.idx[hd];
@@ -543,23 +655,30 @@ export class Store {
   }
 
   /** Add a record in the first empty row of the table. Returns the row index. */
-  async add(name, values) {
+  async _add(name, values) {
+    await this.need([name]);
     const t = this.t[name];
     const key = t.live != null ? t.live : 0;   // lists without a register definition (Workstreams, Currencies): the first column
-    const empty = t.rows.find((r) => r.v[key] === '' || r.v[key] == null);
+    const now = await this.fresh(name, key);   // a row someone else has just filled is passed over
+    const empty = t.rows.find((r) => (r.v[key] === '' || r.v[key] == null) && (!now || now[r.i] === '' || now[r.i] == null));
     if (!empty) throw new Error('This register is full. Ask the Hub owner to extend it.');
     const vals = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '' && v != null));
-    await this.save(name, empty.i, vals, { unhide: true, force: true });
+    // without the column that makes a row count, the item would be saved, never listed, and written over by the next one (STB-007)
+    const must = t.live != null ? t.headers[t.live] : null, md = must && t.cols[must];
+    if (must && !(must in vals) && !(md && (md.t === 'C' || md.t === 'D'))) throw new Error(`${ed(must)} is missing, so this could not be added`);
+    await this._save(name, empty.i, vals, { unhide: true, force: true });
     return empty.i;
   }
 
   /** Several rows at once (People: Paste from Excel). list: [{i, changes}], i null for a new record in the next empty row.
    *  Writes every row, then re-reads once. Returns {added, updated}. */
-  async saveMany(name, list) {
+  async _saveMany(name, list) {
+    await this.need([name]);
     const t = this.t[name];
     const key = t.live != null ? t.live : 0;
     const taken = new Set(list.map((x) => x.i).filter((x) => x != null));
-    const free = t.rows.filter((r) => (r.v[key] === '' || r.v[key] == null) && !taken.has(r.i)).map((r) => r.i);
+    const now = list.some((x) => x.i == null) ? await this.fresh(name, key) : null;
+    const free = t.rows.filter((r) => (r.v[key] === '' || r.v[key] == null) && !taken.has(r.i) && (!now || now[r.i] === '' || now[r.i] == null)).map((r) => r.i);
     let added = 0, updated = 0;
     this.lastWrite = Date.now();
     for (const { i, changes } of list) {
@@ -587,7 +706,7 @@ export class Store {
 
   /** Take a record off its register: clear every value typed on the row (calculated and suggestion formulas stay),
    *  so the row is empty again and the next Add can reuse it. */
-  async clearRow(name, rowIndex) {
+  async _clearRow(name, rowIndex) {
     const t = this.t[name], r = t.rows[rowIndex];
     const writes = [];
     t.headers.forEach((hd, col) => {
@@ -629,8 +748,12 @@ export class Store {
     const t = this.t[name]; if (!t) return [];
     const r = t.rows[rowIndex]; if (!r) return [];
     const live = t.live != null ? t.live : 0, short = (v) => { const x = v == null ? '' : String(v); return x.length > 500 ? x.slice(0, 497) + '…' : x; };
-    const item = String(r.v[live] ?? '') || writes.map((w) => (w.col === live ? w.value : null)).find((v) => v != null && v !== '') || `row ${rowIndex + 1}`;
-    return writes.map((w) => ({ where: name.replace(/^tbl/, ''), item: short(item), field: t.headers[w.col], from: short(r.v[w.col]), to: short(w.value) }))
+    const name0 = String(r.v[live] ?? '') || writes.map((w) => (w.col === live ? w.value : null)).find((v) => v != null && v !== '') || `row ${rowIndex + 1}`;
+    // the ID first, then what it is, the sheet's own name, and dates as dates (P3-123, XF-024, XF-081)
+    const idc = t.headers.findIndex((hd) => /(^|\s)ID$/.test(hd)), id = idc >= 0 && idc !== live ? String(r.v[idc] ?? '') : '';
+    const item = id && id !== name0 ? `${id}: ${name0}` : name0;
+    const say = (hd, v) => { const c = t.cols[hd]; return c && (c.f === 'date' || (c.dv && c.dv.date)) && Number(v) > 20000 ? fmtDate(Number(v)) : c && c.f === 'month' && Number(v) > 20000 ? fmtMonth(Number(v)) : c && c.f === 'pct' && v !== '' && v != null && !isNaN(Number(v)) ? `${Math.round(Number(v) * 1000) / 10}%` : short(v); };
+    return writes.map((w) => ({ where: logPlace(this.schema, name), item: short(item), field: t.headers[w.col], from: say(t.headers[w.col], r.v[w.col]), to: say(t.headers[w.col], w.value) }))
       .filter((e) => e.from !== e.to);
   }
   /** Add log rows to the Change Log (the first empty rows). A Hub before 0.12.5 has no log: nothing is written. */
@@ -641,6 +764,8 @@ export class Store {
       if (!this.t.tblChangeLog) await this.need(['tblChangeLog']).catch(() => {});
       this.stale.delete('tblChangeLog');
       const t = this.t.tblChangeLog; if (!t) return;
+      const now = await this.fresh('tblChangeLog', 0);   // lines another panel has added since are passed over, not written over
+      if (now) now.forEach((v, i) => { const x = t.rows[i]; if (x && v !== '' && v != null && (x.v[0] === '' || x.v[0] == null)) x.v = [v, ...x.v.slice(1)]; });
       const who = this.logAs || await this.who(), when = Math.round((Date.now() / 864e5 + 25569) * 1e5) / 1e5;   // Excel serial date and time, in UTC; logAs: a lead's change taken in from the leads' page
       const batch = [];
       for (const e of entries) {
@@ -657,11 +782,12 @@ export class Store {
   }
 
   /** Write item i of a one-column named range (WS_Active: which workstreams are in use, on Start Here since v0.11). */
-  async writeNameItem(name, i, value) {
+  async _writeNameItem(name, i, value, opts = {}) {
     this.lastWrite = Date.now();
     const was = Array.isArray(this.names[name]) ? this.names[name][i] : '';
     await this.src.writeNameItem(name, i, value);
-    if (String(was ?? '') !== String(value ?? '')) await this.writeLog([{ where: 'Set-up answers', item: `${name} ${i + 1}`, field: name, from: String(was ?? ''), to: String(value ?? '') }]);
+    const ws = name === 'WS_Active' ? (this.names.WS_Name || [])[i] || (this.names.WS_Code || [])[i] : '';
+    if (!opts.quiet && String(was ?? '') !== String(value ?? '')) await this.writeLog([{ where: 'Set-up answers', item: ws ? `Workstream: ${ws}` : `${name} ${i + 1}`, field: ws ? 'In use' : name, from: String(was ?? ''), to: String(value ?? '') }]);
     this.lastWrite = Date.now();
     Object.keys(this.t).forEach((n) => this.stale.add(n));
     await this.reloadNames();
@@ -671,20 +797,23 @@ export class Store {
 
   readRange(sheet, addr) { return this.src.readRange(sheet, addr); }
   readNamesNow(list) { return this.src.readNames(list); }
-  async writeNames(pairs) {
+  async _writeNames(pairs) {
     this.lastWrite = Date.now();
     const before = pairs.map(([n]) => this.names[n]);
     await this.src.writeNames(pairs);
     this.lastWrite = Date.now();
-    await this.writeLog(pairs.map(([n, v], k) => ({ where: 'Set-up answers', item: n, field: n, from: String(before[k] ?? ''), to: String(v ?? '') })).filter((e) => e.from !== e.to));
+    const say = (n, v) => { const f = (this.qText || {})[n] || []; return v !== '' && v != null && (f[1] === 'date' || /^(RD|WR_Period)$/.test(n)) && Number(v) > 20000 ? fmtDate(Number(v)) : v !== '' && v != null && f[1] === 'pct' ? `${Math.round(Number(v) * 1000) / 10}%` : String(v ?? ''); };
+    const NAMED = { RD: 'Reporting date', WR_Period: 'Workstream reports are for' };
+    await this.writeLog(pairs.map(([n, v], k) => { const label = NAMED[n] || (((this.qText || {})[n] || [])[0]) || n; return { where: 'Set-up answers', item: label.slice(0, 200), field: 'Answer', from: say(n, before[k]), to: say(n, v) }; }).filter((e) => e.from !== e.to));
     pairs.forEach(([n, v]) => { this.names[n] = v; });
     Object.keys(this.t).forEach((t) => this.stale.add(t));
-    if (pairs.some(([n]) => n === 'TeamName')) {   // the short form is worked out in the workbook from the answer
-      if (this.src instanceof ExcelSource) await this.reloadNames();
-      else { this.names.TeamShort = ''; setTeam(this.names); }
-    }
+    this.namesRev = (this.namesRev || 0) + 1;
+    // everything the workbook works out from an answer (the team's short name, the set-up count, the parts in use) is read again, so
+    // the menu, Home and the wizard follow it without Refresh (P1-124, P1-125, G2-001)
+    if (this.src.kind === 'excel') await this.reloadNames();
+    else { if (pairs.some(([n]) => n === 'TeamName')) this.names.TeamShort = ''; setTeam(this.names); setCycle(this.names); }
   }
-  async writeCells(sheet, cells) {
+  async _writeCells(sheet, cells) {
     this.lastWrite = Date.now();
     await this.src.writeCells(sheet, cells);
     // a block of cells (a report taken in) is one line in the log, not one per cell
@@ -697,4 +826,14 @@ export class Store {
     await this.reloadNames();
   }
   showRange(sheet, addr) { return this.src.showRange(sheet, addr); }
+  clearReports(sheet, secs) {
+    return this.queue(async () => {
+      this.lastWrite = Date.now();
+      await this.src.clearReports(sheet, secs);
+      await this.writeLog([{ where: sheet, item: 'All sections', field: 'Reports', from: "last period's reports", to: 'cleared for the new period (kept in the history)' }]);
+      this.lastWrite = Date.now();
+      Object.keys(this.t).forEach((n) => this.stale.add(n));
+      await this.reloadNames();
+    });
+  }
 }

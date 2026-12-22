@@ -1,8 +1,8 @@
 // RAID and actions: risks, issues, decisions, assumptions and dependencies, and the action log, in one list.
-import { h, fmtDate, toast, toSerial, ed, asOf, theTeam } from '../util.js?v=0.17.0.20261222150925';
-import { leadUpdated, LEAD_CLOSE } from '../counts.js?v=0.17.0.20261222150925';
-import { buildForm } from '../form.js?v=0.17.0.20261222150925';
-import { LIVE } from '../live.js?v=0.17.0.20261222150925';
+import { h, fmtDate, toast, toSerial, ed, asOf, theTeam } from '../util.js?v=0.17.1.20261222212918';
+import { leadUpdated, LEAD_CLOSE } from '../counts.js?v=0.17.1.20261222212918';
+import { buildForm } from '../form.js?v=0.17.1.20261222212918';
+import { LIVE } from '../live.js?v=0.17.1.20261222212918';
 
 const TYPES = {
   RSK: { t: 'tblRisks', one: 'Risk', many: 'Risks', id: 'Risk ID', title: 'Risk', st: 'Status (adopt or remove)', raised: 'Date raised' },
@@ -23,7 +23,7 @@ export default {
     if (lead && !ui.wsSet) { ui.wsSet = true; ui.ws = ctx.myWs || null; }
     if (arg && !arg.used) {
       arg.used = true;
-      ui.ws = arg.ws || null; ui.suggestedOnly = !!arg.suggested; ui.newOnly = !!arg.newOnly; ui.leadOnly = !!arg.leadOnly; ui.showClosed = false;
+      ui.ws = arg.ws || null; ui.suggestedOnly = !!arg.suggested; ui.newOnly = !!arg.newOnly; ui.leadOnly = !!arg.leadOnly; ui.openOnly = !!arg.openOnly; ui.redOnly = !!arg.redOnly; ui.showClosed = false;
       ui.tab = arg.tab || 'ALL';
       if (arg.id) ui.selId = arg.tab + ':' + arg.id;
       if (arg.add) { ui.adding = 'RSK'; ui.sel = null; }
@@ -36,13 +36,14 @@ export default {
       for (const r of store.records(cfg.t)) if (!lead || r.get(cfg.st) !== 'Suggested') items.push({ k, cfg, r, key: k + ':' + r.i, idKey: k + ':' + r.get(cfg.id), st: r.get(cfg.st) || '' });   // keyed by row: an ID is only known after the workbook recalculates
     }
     const wsOk = (x) => !ui.ws || x.r.get('Workstream') === ui.ws || (ui.ws === ed('Programme') && !x.r.get('Workstream'));
-    const vis = (x) => (ui.showClosed || !DONE.has(x.st)) && wsOk(x) && (!ui.suggestedOnly || x.st === 'Suggested') && (!ui.newOnly || x.st === 'New') && (!ui.leadOnly || leadUpdated(x.r, store));
+    const vis = (x) => (ui.showClosed || !DONE.has(x.st)) && wsOk(x) && (!ui.suggestedOnly || x.st === 'Suggested') && (!ui.newOnly || x.st === 'New') && (!ui.leadOnly || leadUpdated(x.r, store)) && (!ui.openOnly || ['Open', 'In progress'].includes(x.st)) && (!ui.redOnly || x.r.get('Rating') === 'Red');
     const inTab = (x, t) => t === 'ALL' || x.k === t;
     const list = items.filter((x) => inTab(x, ui.tab) && vis(x))
       .sort((a, b) => (b.st === 'New') - (a.st === 'New') || (a.st === 'Suggested') - (b.st === 'Suggested') || rank(b) - rank(a));   // New from reports first, starter-library suggestions last
     const hidden = items.filter((x) => inTab(x, ui.tab) && wsOk(x) && DONE.has(x.st)).length;
     if (ui.selId) { const f = items.find((x) => x.idKey === ui.selId); if (f) ui.sel = f.key; ui.selId = null; }
     let sel = ui.adding ? null : items.find((x) => x.key === ui.sel) || null;
+    if (sel && list.length && !list.includes(sel)) sel = null;   // hidden by the filter: show the first one listed (XF-059)
     if (!sel && !ui.adding && list.length) { sel = list[0]; ui.sel = sel.key; }
 
     const open = (k) => items.filter((x) => x.k === k && !DONE.has(x.st) && x.st !== 'Suggested');
@@ -67,10 +68,11 @@ export default {
         fresh ? tile('New from reports', fresh, 'amber', () => go({ tab: 'ALL', newOnly: true, suggestedOnly: false })) : null,
         byLeads && !lead ? tile('Updated by leads', byLeads, 'info', () => go({ tab: 'ALL', leadOnly: true, newOnly: false, suggestedOnly: false })) : null,
         lead ? null : tile('Waiting for review', waiting, waiting ? 'info' : null, () => go({ tab: 'ALL', suggestedOnly: true, newOnly: false }))),
-      (ui.ws || ui.suggestedOnly || ui.newOnly || ui.leadOnly || (lead && ctx.myWs)) ? h('div.filters',
+      (ui.ws || ui.suggestedOnly || ui.newOnly || ui.leadOnly || ui.openOnly || ui.redOnly || (lead && ctx.myWs)) ? h('div.filters',
         lead && ctx.myWs && !ui.ws ? h('button.fchip', { type: 'button', onclick: () => go({ ws: ctx.myWs }) }, `My workstream: ${wsName[ctx.myWs] || ctx.myWs}`) : null,
         ui.leadOnly ? h('button.fchip', { type: 'button', 'aria-pressed': 'true', onclick: () => go({ leadOnly: false }) }, 'Updated by leads only  ✕') : null,
         ui.newOnly ? h('button.fchip', { type: 'button', 'aria-pressed': 'true', onclick: () => go({ newOnly: false }) }, 'New from reports only  ✕') : null,
+        ui.openOnly || ui.redOnly ? h('button.fchip', { type: 'button', 'aria-pressed': 'true', onclick: () => go({ openOnly: false, redOnly: false }) }, `${ui.redOnly ? 'Open and red only' : 'Open and in progress only'}  ✕`) : null,
         ui.ws ? h('button.fchip', { type: 'button', 'aria-pressed': 'true', onclick: () => go({ ws: null }) }, `Workstream: ${wsName[ui.ws] || ui.ws}  ✕`) : null,
         ui.suggestedOnly ? h('button.fchip', { type: 'button', 'aria-pressed': 'true', onclick: () => go({ suggestedOnly: false }) }, 'Suggested only  ✕') : null) : null,
       h('div.tabs', { role: 'tablist', 'aria-label': 'Type' },

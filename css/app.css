@@ -237,8 +237,8 @@ td.nowrap { white-space: nowrap; }
 }
 
 /* dialogs (reporting date) */
-.modal-back { position: fixed; inset: 0; background: rgba(11, 31, 51, .35); display: flex; align-items: flex-start; justify-content: center; padding: 60px 16px; z-index: 50; }
-.modal { background: #fff; border-radius: var(--radius); box-shadow: 0 12px 40px rgba(0, 0, 0, .25); padding: 20px; width: min(440px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.modal-back { position: fixed; inset: 0; background: rgba(11, 31, 51, .35); display: flex; align-items: flex-start; justify-content: center; padding: min(60px, 6vh) 16px 16px; z-index: 50; overflow-y: auto; }
+.modal { max-height: calc(100vh - min(60px, 6vh) - 16px); overflow-y: auto; flex: 0 1 auto; background: #fff; border-radius: var(--radius); box-shadow: 0 12px 40px rgba(0, 0, 0, .25); padding: 20px; width: min(440px, 100%); display: flex; flex-direction: column; gap: 12px; }
 .modal h2 { margin: 0; font-size: 17px; color: var(--navy); }
 .modal p { margin: 0; }
 button.top-date { color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -510,3 +510,22 @@ button.m-cal-what { cursor: pointer; }
 #print-root .rb-break { display: none; }
 .rb-paper .card { box-shadow: none; }
 .rb-paper .invoice-page { border: 0 !important; padding: 0 !important; box-shadow: none !important; }
+
+/* the leads' page on a phone: messages sit above the bar at the foot, where they can be tapped (C1-157) */
+@media (max-width: 640px) { body:has(.m-tabbar) .toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 80; } }
+
+/* the governance pack's running head: the logo, printed again on every page (0.17.1) */
+.pack-frame { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.pack-frame > thead > tr > td, .pack-frame > tbody > tr > td { padding: 0; border: 0; text-align: left; vertical-align: top; }
+.pack-run { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 8px; margin-bottom: 8px; font-size: 11px; color: var(--muted, #5A6573); }
+.pack-run img { max-height: 40px; max-width: 180px; object-fit: contain; }
+
+/* touch screens of any width: below 16px an iPhone or iPad zooms in on every box (X1-098) */
+@media (pointer: coarse) { .app-connected input, .app-connected select, .app-connected textarea { font-size: 16px; } }
+/* a message shown over a dialog goes to the top, clear of the dialog's buttons (XF-097) */
+.modal-back ~ .toast { top: 14px; bottom: auto; z-index: 90; }
+/* Customise at panel width: the list scrolls in the top half, so the report shows below it (XF-076) */
+@media (max-width: 900px) { .rb-panel { max-width: none !important; max-height: 48vh; overflow-y: auto; position: sticky; top: 0; z-index: 5; box-shadow: 0 6px 14px rgba(0,0,0,.12); } }
+.plan-row:focus-visible, tr.pick:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+
+.card.sel { box-shadow: 0 0 0 2px var(--navy); }

@@ -3,8 +3,8 @@
 // reporting date and section. In Excel it is a box under the section; in Teams and on the leads' web page (ctx.connected) it
 // is read-only text, as last published. With the Connected level set up, the screen also has a Publish button, and when
 // automatic publishing is on, a typed comment publishes by itself a short while after the typing stops.
-import { h, toast, ed, team } from './util.js?v=0.17.0.20261222150925';
-import * as C from './connected.js?v=0.17.0.20261222150925';
+import { h, toast, ed, team } from './util.js?v=0.17.1.20261222212918';
+import * as C from './connected.js?v=0.17.1.20261222212918';
 
 export const PUBLISH_DELAY = 20000;   // ms after the last keystroke
 let pubTimer = null;
@@ -20,19 +20,19 @@ export function commentBox(ctx, key, section, opts = {}) {
     return text ? h('p.small.sec-comm', { style: { marginTop: '8px', borderLeft: '3px solid var(--navy)', paddingLeft: '8px', whiteSpace: 'pre-wrap' } },
       h('b', `${team()} comment: `), text) : null;
   }
-  const box = h(`textarea.${opts.cls || 'sec-comm'}`, { rows: 2, 'aria-label': `${team()} comment: ${section}`,
+  const box = h(`textarea.${opts.cls || 'sec-comm'}`, { rows: 2, 'aria-label': `${team()} comment: ${opts.label || section}`,
     placeholder: ed(opts.placeholder || `${team()} comment: the "so what" for this section (optional)`), style: { width: '100%', marginTop: '8px', fontSize: '12px' } });
   box.value = text;
   let t = null;
-  box.addEventListener('input', () => {
-    clearTimeout(t);
-    t = setTimeout(async () => {
+  const keep = async () => {
       const all = store.src.getSetting(key) || {};
       all[rd] = { ...(all[rd] || {}), [section]: box.value };
       await store.src.setSetting(key, all);
       commentTyped(store);
-    }, 500);
-  });
+  };
+  // saved half a second after typing stops, or at once on leaving the box, so Preview PDF always has it (P2-168)
+  box.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { t = null; keep(); }, 500); });
+  box.addEventListener('blur', () => { if (t) { clearTimeout(t); t = null; keep(); } });
   return box;
 }
 

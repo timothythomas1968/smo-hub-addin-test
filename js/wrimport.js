@@ -4,9 +4,10 @@
 // new risks, issues and decisions appear as they would after a paste. Several files can be picked at once.
 // The cells read are the report file's Export block A3:H30 (workbook/builder/wr_file_part.py); the paste area is L:S of each
 // section, from row s+5 (wr_part.py PASTE_OFF = 10). Keep the three in step.
-import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.17.0.20261222150925';
-import { fromBlock } from './wrblock.js?v=0.17.0.20261222150925';
-import { open as openBook } from './xlsxread.js?v=0.17.0.20261222150925';
+import { startPeriod } from './rollreports.js?v=0.17.1.20261222212918';
+import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.17.1.20261222212918';
+import { fromBlock } from './wrblock.js?v=0.17.1.20261222212918';
+import { open as openBook } from './xlsxread.js?v=0.17.1.20261222212918';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35, ROWS = 28, COLS = 'ABCDEFGH';
@@ -36,6 +37,8 @@ export async function writeBlock(store, code, block) {
   const codes = (store.names.WS_Code || []).map(String);
   const k = codes.indexOf(String(code)) + 1;
   if (!k) throw new Error(`workstream ${code} is not one of the Hub's workstreams`);
+  if ((store.names.WS_Active || [])[k - 1] === 'N') throw new Error(`workstream ${code} is switched off in this Hub, so its report would not be seen anywhere. Switch it on first (Set-up wizard, Workstreams)`);
+  await startPeriod(store);   // the first report of a new period: last period's go to the history and off the sheet
   const s = SEC0 + SECH * (k - 1), cells = [];
   block.forEach((row, i) => row.forEach((v, j) => cells.push({ addr: `${'LMNOPQRS'[j]}${s + 5 + i}`, value: v == null ? '' : v })));
   await store.writeCells(SHEET, cells);
@@ -134,6 +137,7 @@ export function openReportImport(ctx, onDone, opts = {}) {
       if (r.error) { out.push(h('div.banner.warn', { style: { margin: 0 } }, h('b', f.name + ': '), r.error + '.')); continue; }
       const k = codes.indexOf(r.code) + 1;
       if (!k) { out.push(h('div.banner.warn', { style: { margin: 0 } }, h('b', f.name + ': '), `it is for workstream ${r.code}, which is not one of the Hub's workstreams. Add it on Start Here (Your workstreams) first.`)); continue; }
+      if ((n.WS_Active || [])[k - 1] === 'N') { out.push(h('div.banner.warn', { style: { margin: 0 } }, h('b', `${r.code} · ${f.name}: `), `workstream ${r.code} is switched off in this Hub, so its report is not brought in: it would not be seen anywhere. Switch the workstream on first (Set-up wizard, Workstreams).`)); continue; }
       const om = otherMonth(store, r.month);
       if (om) {
         out.push(h('div.banner.warn', { style: { margin: 0 } }, h('b', `${r.code} · ${f.name}: `), `it is for ${om}, but the Hub's reporting month is ${fmtMonth(RD)}, so it is not brought in. Workstream Reports holds one month at a time. To take in ${om} reports, first change the reporting month (the date in the title bar) to ${om}, then import it again.`));
@@ -165,7 +169,7 @@ export function openReportImport(ctx, onDone, opts = {}) {
   }
 
   async function loadSubs() {
-    C = await import('./connected.js?v=0.17.0.20261222150925');
+    C = await import('./connected.js?v=0.17.1.20261222212918');
     if (!C.isSetUp(C.connectConfig(store))) { subList.replaceChildren(); subSec.hidden = true; return; }
     subSec.hidden = false;
     subList.replaceChildren(h('div.loading', h('div.spinner'), 'Checking what leads have sent…'));

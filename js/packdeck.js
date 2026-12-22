@@ -3,9 +3,9 @@
 // Built from the same figures as the pack on screen (pack.js records them as it draws), in direction B: a navy band, big numbers,
 // white space. Every content slide leads with its message, a sentence worked out from the figures, like a consultant's action title;
 // the evidence (cards, tables, a chart) sits below it. Everything stays native and editable: text, shapes, tables, charts.
-import { Deck, W, H } from './pptx.js?v=0.17.0.20261222150925';
-import { team, ed, unit } from './util.js?v=0.17.0.20261222150925';
-import { mshort } from './screens/health.js?v=0.17.0.20261222150925';
+import { Deck, W, H } from './pptx.js?v=0.17.1.20261222212918';
+import { team, ed, unit } from './util.js?v=0.17.1.20261222212918';
+import { mshort } from './screens/health.js?v=0.17.1.20261222212918';
 
 const NAVY = '003A70', NAVY2 = '0B4A87', INK = '212529', MUTED = '5A6573', HEAD = '3A4250', ONNAVY = 'C4D3E6', EYEBROW = '8FB8E6';
 const LINE = 'D5DCE5', SOFT = 'ECEFF3', BAND = 'F7F9FC', SEL = 'E6EEF7', BLUE = '007BFF';
@@ -18,7 +18,7 @@ const PT = 0.03528;                              // cm per point
 export async function packDeck(model) {
   const d = new Deck({ title: `${model.forum} pack ${model.period}`, author: model.office });
   const logoSize = await imageSize(model.logo);
-  const conf = model.shared ? [model.cls, `Shared with ${model.theirs || 'the other party'}`].filter(Boolean).join(' · ') : (model.cls || 'Internal');
+  const conf = model.shared ? [model.cls, `Shared with ${model.theirs || 'the other party'}`].filter(Boolean).join(' · ') : [...new Set(['Internal', model.cls].filter(Boolean))].join(' · ');
   const slides = [];   // [slide, title] for the contents page
   let page = 0;
 
@@ -186,6 +186,9 @@ export async function packDeck(model) {
   function tableSlides(sec) {
     const msg = message(sec);
     const notes = sec.items.filter((it) => it.text).map((it) => it.text).filter((t) => ed(t) !== msg);
+    // a note that sits just above a table is its heading, not a footnote (XF-064)
+    sec.items.forEach((it, i) => { if (it.heads && i && sec.items[i - 1].text && /^(Approved, not yet implemented|No forum named yet)/.test(sec.items[i - 1].text)) it.over = sec.items[i - 1].text; });
+    const over = new Set(sec.items.map((it) => it.over).filter(Boolean));
     const tables = sec.items.filter((it) => it.heads);
     const pages = [];
     let cur = { blocks: [], y: TOP };
@@ -200,6 +203,7 @@ export async function packDeck(model) {
         let room = BOTTOM - cur.y - 0.85 - 0.9, j = i, used = 0;
         while (j < t.rows.length && used + heights[j] <= room) { used += heights[j]; j++; }
         if (j === i) { if (cur.blocks.length) { fresh(); continue; } j = i + 1; used = heights[i]; }   // one very tall row: give it a slide
+        if (t.over && i === 0) { cur.blocks.push({ title: t.over }); cur.y += 0.7; }
         cur.blocks.push({ heads: t.heads, rows: t.rows.slice(i, j), widths, hs: heights.slice(i, j) });
         cur.y += 0.85 + used + 0.5;
         i = j;
@@ -216,6 +220,7 @@ export async function packDeck(model) {
         return;
       }
       pg.blocks.forEach((b) => {
+        if (b.title) { s.text(L, y, CW, 0.6, b.title, { size: 12, bold: true, color: NAVY }); y += 0.7; return; }
         if (b.empty) { s.text(L, y, CW, 0.9, b.empty, { size: 14, color: MUTED }); y += 1; return; }
         const body = b.rows.map((r, ri) => r.map((x, ci) => {
           const band = ri % 2 ? BAND : null;
@@ -226,7 +231,7 @@ export async function packDeck(model) {
         y += 0.85 + b.hs.reduce((a, c) => a + c, 0) + 0.5;
       });
       if (k === pages.length - 1 && notes.length && y < BOTTOM - 0.6)
-        s.text(L, y, CW, BOTTOM - y, notes.map((t) => [[t, { size: 10, color: MUTED }]]), { size: 10 });
+        s.text(L, y, CW, BOTTOM - y, notes.filter((t) => !over.has(t)).map((t) => [[t, { size: 10, color: MUTED }]]), { size: 10 });
     });
   }
 

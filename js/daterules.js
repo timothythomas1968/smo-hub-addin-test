@@ -6,8 +6,8 @@
 //   Rules            the exit plan change rules: the impact preview, then a logged forecast change or a change request
 //   CR               a Pending change request; the date moves only when the request is approved
 // Keep RULES in step with DATE_RULES in workbook/builder/lib3.py (the defaults, for workbooks that predate the table).
-import { h, toast, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.17.0.20261222150925';
-import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.17.0.20261222150925';
+import { h, toast, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.17.1.20261222212918';
+import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.17.1.20261222212918';
 
 export const RULES = {   // key: [calendar item, where the date comes from, default rule, note]
   deal: ['Closing and long-stop dates', 'Deal set-up (Start Here)', 'Fixed', 'A deal amendment, outside the Hub.'],
@@ -23,11 +23,11 @@ export const RULES = {   // key: [calendar item, where the date comes from, defa
   action: ['Action due date', 'Actions', 'Owner', 'The owner and the programme office can move it.'],
   issue: ['Issue due date', 'Issues', 'Owner', 'The owner and the programme office can move it.'],
   decision: ['Decision needed by', 'Decisions', 'Programme office', ''],
-  obl: ['Contractual obligation due', 'Obligations', 'Programme office', 'Agree the new date with the other party first. No change request (Tim, 9 Dec 2026).'],
+  obl: ['Contractual obligation due', 'Obligations', 'Programme office', 'Agree the new date with the other party first. No change request.'],
   reg: ['Regulatory filing or approval date', 'Regulatory', 'Programme office', 'A change request if it delays closing or an exit.'],
   tpc: ['Third-party consent date', 'Third parties', 'Programme office', 'A change request if it delays an exit.'],
   dr: ['Data request due date', 'Data requests', 'Programme office', ''],
-  wo: ['Work order date', 'Work orders', 'Programme office', 'Check any cost change with the provider. No change request (Tim, 9 Dec 2026).'],
+  wo: ['Work order date', 'Work orders', 'Programme office', 'Check any cost change with the provider. No change request.'],
   invoice: ['Invoice date', 'The billing terms (set-up: the invoice day)', 'Fixed', 'Change the invoice day in set-up.']
 };
 const WORDS = ['Fixed', 'Owner', 'Programme office', 'Rules', 'CR'];
@@ -117,9 +117,12 @@ async function setMeetingMove(store, forum, from, to) {
   const back = to === from;
   const i = e ? e.i : (store.names.MV_Forum || []).findIndex((x) => !x);
   if (i < 0) { if (back) return; throw new Error('Meeting moves is full (40 rows). Clear some old ones on the Lists sheet.'); }
-  if (back) { await store.writeNameItem('MV_To', i, ''); await store.writeNameItem('MV_From', i, ''); await store.writeNameItem('MV_Forum', i, ''); return; }
-  if (!e) { await store.writeNameItem('MV_Forum', i, forum); await store.writeNameItem('MV_From', i, from); }
-  await store.writeNameItem('MV_To', i, to);
+  // one readable line in the change log, not three with internal names (XF-036, P1-103)
+  const quiet = { quiet: true }, was = e ? e.to : from;
+  const log = () => store.writeLog([{ where: 'Calendar', item: `${forum}, meeting of ${fmtDate(from)}`, field: 'Moved to', from: fmtDate(was), to: fmtDate(to) }]).catch(() => {});
+  if (back) { await store.writeNameItem('MV_To', i, '', quiet); await store.writeNameItem('MV_From', i, '', quiet); await store.writeNameItem('MV_Forum', i, '', quiet); await log(); return; }
+  if (!e) { await store.writeNameItem('MV_Forum', i, forum, quiet); await store.writeNameItem('MV_From', i, from, quiet); }
+  await store.writeNameItem('MV_To', i, to, quiet); await log();
 }
 
 /** A move that the rule allows directly can still need a change request: Day 1 past closing, a regulatory date past closing
@@ -260,7 +263,7 @@ export function openPlanChange(ctx, id, finish, start, opts = {}) {
   });
   const back = modal(`Move ${id}: ${me.name}`,
     h('div', { style: { display: 'flex', flexDirection: 'column' } },
-      h('p.small.muted', { style: { margin: 0 } }, `Finish from ${fmtDate(me.finish)} to ${fmtDate(moves.get(id).to.f)}. ${moves.size > 1 ? `${plural(moves.size - 1, 'item')} downstream move${moves.size === 2 ? 's' : ''} with it.` : 'Nothing downstream moves.'}`),
+      h('p.small.muted', { style: { margin: 0 } }, `${moves.get(id).to.s !== me.start ? `Start from ${fmtDate(me.start)} to ${fmtDate(moves.get(id).to.s)}. ` : me.start ? `Start stays ${fmtDate(me.start)}. ` : ''}${moves.get(id).to.f !== me.finish ? `Finish from ${fmtDate(me.finish)} to ${fmtDate(moves.get(id).to.f)}. ` : `Finish stays ${fmtDate(me.finish)}. `}${moves.size > 1 ? `${plural(moves.size - 1, 'item')} downstream move${moves.size === 2 ? 's' : ''} with it.` : 'Nothing downstream moves.'}`),
       groups, tsaList, a.critEnd ? h('div.small', { style: { marginTop: '6px' } }, `The critical path now ends ${fmtDate(a.critEnd.to)} (was ${fmtDate(a.critEnd.from)}).`) : null,
       cr ? h('p.small', { style: { margin: '8px 0 0' } }, `Reviewing ${cr.get('CR ID') || 'a new request'}${cr.get('Requested by') ? ` from ${cr.get('Requested by')}` : ''}.`) : null,
       verdict, warn,

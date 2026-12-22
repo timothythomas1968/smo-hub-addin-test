@@ -70,7 +70,7 @@
 "screen": "register",
 "screenLabel": "TSA register",
 "sheet": "TSA Register",
-"kw": "schedule import seller upload load services"
+"kw": "schedule import seller sent a new schedule upload load services"
 },
 {
 "title": "Add a service",
@@ -83,7 +83,7 @@
 },
 {
 "title": "Move to the new reporting month",
-"text": "Click the reporting month in the title bar (or This month on Home) and pick the month end. Every report and pack follows it.",
+"text": "Click the reporting month in the title bar (or Change on step 1 of Home's workflow) and pick the month end. Every report and pack follows it.",
 "kind": "How to",
 "screen": "home",
 "screenLabel": "Home",
@@ -101,7 +101,7 @@
 },
 {
 "title": "Ask the leads for their reports",
-"text": "Home, Start this month's reporting: opens one email to every workstream lead, for you to attach the report file and send. At the Connected level, leads use the Teams tab instead.",
+"text": "Home, step 3, Email the leads: opens one email to every workstream lead, for you to attach the report file and send. At the Connected level, leads use the Teams tab instead.",
 "kind": "How to",
 "screen": "home",
 "screenLabel": "Home",
@@ -227,7 +227,7 @@
 },
 {
 "title": "Delayed on the exit plan",
-"text": "Plan & Gantt, Reported status (Lead updates): Delayed means the lead expects to miss the planned finish. It shows as an amber Delayed tag on the exit plan; the dates and the change rules are unchanged. Day 1 and First 100 days have Delayed as a status of their own.",
+"text": "Exit plan (and Reported status on the Plan & Gantt sheet): Delayed means the lead expects to miss the planned finish. It shows as an amber Delayed tag on the exit plan; the dates and the change rules are unchanged. Day 1 and First 100 days have Delayed as a status of their own.",
 "kind": "How to",
 "screen": "plan",
 "screenLabel": "Exit plan",
@@ -340,11 +340,11 @@
 "screen": "pack",
 "screenLabel": "Governance pack",
 "sheet": null,
-"kw": "pack steering committee forum board PDF PowerPoint slides"
+"kw": "pack steering committee forum board PDF PowerPoint slides make slides deck presentation"
 },
 {
 "title": "Executive summary",
-"text": "Executive summary: one page for the steering committee. Customise this report chooses what it shows; each section takes a comment, printed with it.",
+"text": "Executive summary: a short report for the steering committee (pick the Board (one page) layout for a single page). Customise this report chooses what it shows; each section takes a comment, printed with it.",
 "kind": "How to",
 "screen": "exec",
 "screenLabel": "Executive summary",
@@ -443,7 +443,7 @@
 },
 {
 "title": "A plan date is red",
-"text": "Plan & Gantt: a planned or baseline date turns red when the activity needs a change request (it now finishes after its service's exit or the long-stop date, or a critical-path item is later than its baseline) and no change request names it. Raise one with the activity's ID in Item ID, or move it back.",
+"text": "On the Plan & Gantt sheet, a planned or baseline date turns red when the activity needs a change request (it now finishes after its service's exit or the long-stop date, or a critical-path item is later than its baseline) and no change request names it. Raise one with the activity's ID in Item ID, or move it back.",
 "kind": "How to",
 "screen": "plan",
 "screenLabel": "Exit plan",
@@ -614,12 +614,12 @@
 },
 {
 "title": "See what the Hub stores, and clear it before sharing",
-"text": "Set-up › Settings stored: everything the panel keeps in the workbook (the Panel settings table and the hidden add-in settings). Clear before sharing removes the hidden copies.",
+"text": "Set-up › Settings stored: everything the panel keeps in the workbook (the Panel settings table and the hidden add-in settings). To share a copy: save a copy of the Hub, open it, choose Clear before sharing, which removes the hidden copies; then clear the Panel settings table on the Lists sheet (Show it on the sheet) and remove the logo in the set-up wizard. Share the copy, never the Hub itself.",
 "kind": "How to",
 "screen": "settings",
 "screenLabel": "Settings stored",
 "sheet": "Lists",
-"kw": "settings hidden stored share privacy clear before sharing"
+"kw": "share a copy send a copy settings hidden stored share privacy clear before sharing"
 },
 {
 "title": "Choose what leads and executives can see",
@@ -665,6 +665,60 @@
 "screenLabel": "Contents (every sheet)",
 "sheet": "Contents",
 "kw": "hidden tabs sheets unhide show tidy missing colour color navy blue grey gray"
+},
+{
+"title": "Add your logo and office name",
+"text": "Set-up wizard, step 7, Letterhead and review: choose a PNG or JPG logo under 300 KB and type the office name. Both appear on invoices, packs and slides.",
+"kind": "How to",
+"screen": "setup",
+"screenLabel": "Set-up wizard",
+"sheet": null,
+"kw": "logo letterhead brand branding office name"
+},
+{
+"title": "Add or change a currency",
+"text": "Set-up wizard, step 1, beside the reporting currency: Add a currency, with its code and rate. Rates are kept in the Currencies list on the Lists sheet.",
+"kind": "How to",
+"screen": "setup",
+"screenLabel": "Set-up wizard",
+"sheet": "Lists",
+"kw": "currency currencies exchange rate euro dollar pound"
+},
+{
+"title": "Someone joins or leaves the programme",
+"text": "People: type a new person in the empty row at the foot, with a role. To take someone out, choose the x on their row; the panel says what they still own, so you can give it to someone else first.",
+"kind": "How to",
+"screen": "people",
+"screenLabel": "People",
+"sheet": "People",
+"kw": "add a new person joiner leaver someone has left new starter replace remove person"
+},
+{
+"title": "How much is left under the fee cap",
+"text": "Executive summary, Cost against the cap and the budget, or Finance, All TSA fees, forecast: the forecast against the fee cap, and the headroom.",
+"kind": "How to",
+"screen": "exec",
+"screenLabel": "Executive summary",
+"sheet": "TSA Cost Tracker",
+"kw": "money left under the cap headroom fee cap budget remaining"
+},
+{
+"title": "Rename a workstream",
+"text": "Set-up wizard, step 4, Workstreams: choose Rename beside it. The short code stays the same, so everything that uses it carries on working.",
+"kind": "How to",
+"screen": "setup",
+"screenLabel": "Set-up wizard",
+"sheet": "Lists",
+"kw": "rename workstream change name"
+},
+{
+"title": "When is a readiness interview overdue?",
+"text": "Readiness interviews: an interview counts as overdue seven days after it was due, if it has not been held or marked not needed.",
+"kind": "How to",
+"screen": "interview",
+"screenLabel": "Readiness interviews",
+"sheet": "Exit Readiness",
+"kw": "interview overdue late grace days"
 },
 {
 "title": "Open the panel in a large window",
@@ -1124,7 +1178,7 @@
 },
 {
 "title": "Move to the new reporting month",
-"text": "Choose the reporting month in the panel's title bar (or This month on Home) and pick the last day of the new month. Every sheet, report and pack follows it. If you move back a month, the panel warns you first, then shows that month's reports from the stored history.",
+"text": "Choose the reporting month in the panel's title bar (or Change on step 1 of Home's workflow) and pick the last day of the new month. Every sheet, report and pack follows it. If you move back a month, the panel warns you first, then shows that month's reports from the stored history.",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
@@ -1136,13 +1190,13 @@
 },
 {
 "title": "Ask the workstream leads for their reports",
-"text": "On Home, choose Start this month's reporting. It writes one email to every lead, ready to send from your own mail. - Leads with the report file (Levels 1 and 2) fill in the file and email it back. - Leads on Teams or the web page (the Connected level) fill in My workstream report there.",
+"text": "On Home, step 3, choose Email the leads. It writes one email to every lead, ready to send from your own mail. - Leads with the report file (Levels 1 and 2) fill in the file and email it back. - Leads on Teams or the web page (the Connected level) fill in My workstream report there.",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
 {
 "title": "Bring the reports in and check them",
-"text": "Every month › Workstream report. - Report files: choose Import reports and pick the files the leads sent. Several at once is fine. Each one goes into its workstream's section. - Teams or web page: choose Reports › Connected level › Check for submissions, then Take in. - Without either: type the report on this screen with the lead. Check each workstream's RAG, summary and path to green. Home shows …",
+"text": "Every month › Workstream report. - Report files: choose Import reports and pick the files the leads sent. Several at once is fine. Each one goes into its workstream's section. - Teams or web page: choose Reports › Connected level › Check for new submissions, tick what to bring in, then Bring in. Status updates on plans and consents go in by themselves. - Without either: type the report on this scr…",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
@@ -1202,13 +1256,13 @@
 },
 {
 "title": "Review the consolidated report and save the month",
-"text": "Every month › Consolidated reporting. This is built from the workstream reports. Check each workstream's card and add the programme commentary. Earlier months are kept as history and stay read-only.",
+"text": "Every month › Consolidated reporting. This is built from the workstream reports. Check each workstream's card; choose Edit on one to change its wording, and add the programme commentary. Save this month to history keeps the month as it reads now; moving the reporting date on in the panel does this by itself. Earlier months are read-only.",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
 {
 "title": "Prepare the governance packs",
-"text": "Every month › Governance pack. Pick the forum, choose its sections and write your commentary. - Print or save as PDF for a paper pack. - PowerPoint for slides you can edit before sending. Select an ID or a workstream in the pack to see the detail behind it. For leadership, Reports › Executive summary is one page. Customise the executive summary and Finance. On either report, Customise this report …",
+"text": "Every month › Governance pack. Pick the forum, choose its sections and write your commentary. - Print or save as PDF for a paper pack. - PowerPoint for slides you can edit before sending. Select an ID or a workstream in the pack to see the detail behind it. For leadership, Reports › Executive summary is a short report; choose the Board (one page) layout for a single page. Customise the executive s…",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
@@ -1250,7 +1304,7 @@
 },
 {
 "title": "The set-up wizard (programme office)",
-"text": "The panel's wizard writes the same answers as the Start Here sheet, so do it once, in one of the two. Each step has Save and continue, and you can come back to any step. | Wizard step | What it asks | Rough time | |---|---|---| | The deal | About the programme (6 questions), key dates (2), money (5) | 15 min | | Contract terms | The TSA's terms (11), extension fee mark-ups (8), invoices and paymen…",
+"text": "The panel's wizard writes the same answers as the Start Here sheet, so do it once, in one of the two. Steps 1 to 6 have Save and continue and the last has Finish and go to Home. You can stop and come back to any step. | Wizard step | What it asks | Rough time | |---|---|---| | The deal | About the programme (6 questions), key dates (2), money (5) | 15 min | | Contract terms | The TSA's terms (11),…",
 "kind": "Guide",
 "guide": "Getting started"
 },

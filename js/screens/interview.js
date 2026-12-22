@@ -1,10 +1,10 @@
 // Readiness interviews: up to four interviews per service, recorded on the Readiness Interview sheet
 // (one 17-row block per service, in TSA register order). Exit Readiness picks up the latest automatically.
-import { h, fmtDate, toast, plural, isoToSerial, serialToIso, theTeam, asOf, fieldBox, dateBox } from '../util.js?v=0.17.0.20261222150925';
-import { personLabel } from '../form.js?v=0.17.0.20261222150925';
-import { colName } from '../data.js?v=0.17.0.20261222150925';
-import { todaySerial } from './checklist.js?v=0.17.0.20261222150925';
-import { readinessOf } from '../readiness.js?v=0.17.0.20261222150925';
+import { h, fmtDate, toast, plural, isoToSerial, serialToIso, theTeam, asOf, fieldBox, dateBox } from '../util.js?v=0.17.1.20261222212918';
+import { personLabel } from '../form.js?v=0.17.1.20261222212918';
+import { colName } from '../data.js?v=0.17.1.20261222212918';
+import { todaySerial } from './checklist.js?v=0.17.1.20261222212918';
+import { readinessOf } from '../readiness.js?v=0.17.1.20261222212918';
 
 const SHEET = 'Readiness Interview';
 const B0 = 22, BH = 17;
@@ -57,7 +57,7 @@ export default {
 
     return h('div.page',
       h('div.page-head',
-        h('div', h('h1', 'Readiness interviews'), h('p.lede', `Before a service exits, ${theTeam()} lead meets the workstream lead to check nine areas are ready. Up to four interviews per service, timed back from the exit date.`)),
+        h('div', h('h1', 'Readiness interviews'), h('p.lede', `Before a service exits, ${theTeam()} lead meets the workstream lead to check nine areas are ready. Up to four interviews per service, timed back from the exit date. An interview counts as overdue seven days after it was due.`)),
         h('button.btn', { type: 'button', onclick: () => store.show('tblReadiness').catch((e) => toast(e.message, true)) }, 'Exit Readiness sheet')),
       h('div.tiles',
         h('button.tile', { type: 'button', class: nOver ? 'red' : 'green', onclick: () => go({ filter: 'due' }) }, h('span.tile-label', 'Overdue'), h('span.tile-value', String(nOver)), h('span.tile-sub', 'services with a missed interview')),
@@ -71,7 +71,7 @@ export default {
             style: { padding: '10px 12px', textAlign: 'left', cursor: 'pointer', gap: '10px', flexWrap: 'nowrap' } },
             h('span.item-text', h('span', { style: { fontSize: '12px', fontWeight: 700, color: 'var(--link)' } }, s.id), h('span.item-title', { style: { fontSize: '13px' } }, s.r.get('Service name')),
               h('span.item-meta', { style: s.overdue && !s.waived ? { color: 'var(--r-fg)', fontWeight: 600 } : null },
-                s.waived ? 'Interviews not needed' : s.overdue ? 'Interview overdue' : s.next ? `Next interview ${fmtDate(s.next)}` : `Exit ${fmtDate(s.r.get('Forecast exit date'))}`)),
+                s.waived ? 'Interviews not needed' : s.overdue ? 'Interview overdue' : s.next ? (s.next < asOf(store.names) ? `Interview was due ${fmtDate(s.next)}; overdue after ${fmtDate(s.next + 7)}` : `Next interview ${fmtDate(s.next)}`) : `Exit ${fmtDate(s.r.get('Forecast exit date'))}`)),
             s.rag ? h('span.chip', { class: s.rag }, s.rag) : h('span.chip', 'None yet'))))
             : h('p.muted.small', 'No services here.')),
         main));

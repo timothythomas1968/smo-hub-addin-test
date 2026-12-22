@@ -1,14 +1,15 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.17.0.20261222150925';
-import { h, fmtDate, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.0.20261222150925';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.17.0.20261222150925';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.0.20261222150925';
-import { buildForm } from '../form.js?v=0.17.0.20261222150925';
+import { openTsaImport } from '../tsaimport.js?v=0.17.1.20261222212918';
+import { h, fmtDate, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.1.20261222212918';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.17.1.20261222212918';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.1.20261222212918';
+import { buildForm } from '../form.js?v=0.17.1.20261222212918';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);
 const ui = { filter: 'all', ws: '', q: '', sel: null, tab: 'Overview', adding: false, pending: {}, pendingRow: null };
 
+document.addEventListener('ts-discard', () => { ui.pending = {}; });
 const TABS = {
   Overview: ['TSA ID', { h: 'Service name', full: true }, 'Service description', 'Provider service owner', 'Recipient service owner', 'Status',
     'Service delivery RAG', 'Exit readiness RAG', { h: 'Path to green', full: true }, 'Workstream', 'Direction', 'Critical', 'Data checks'],
@@ -64,6 +65,7 @@ export default {
     const inWs = (r) => !ui.ws || wsOf(r) === ui.ws;
     const rows = all.filter(tests[ui.filter][1]).filter(inWs).filter(match);
     let sel = all.find((r) => r.get('TSA ID') === ui.sel) || null;
+    if (sel && rows.length && !rows.includes(sel)) sel = null;   // hidden by the filter: show the first one listed (XF-059, P2-004)
     if (!sel && !ui.adding && rows.length) { sel = rows[0]; ui.sel = sel.get('TSA ID'); }
 
     const page = h('div.page');
@@ -134,11 +136,18 @@ function detailPanel(ctx, rec) {
   const save = async () => {
     const ch = { ...ui.pending, ...form.collect() };
     if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
+    if ('Service name' in ch && !String(ch['Service name']).trim()) { toast('A service needs a name. Type one, or choose another tab to leave it as it was.', true); return; }
+    if ('TSA ID' in ch) {   // an empty or repeated ID would take the service off the register, or mix two services up (P3-014)
+      const id = String(ch['TSA ID']).trim();
+      if (!id) { toast('A service needs a TSA ID: without one it drops off the register. To end a service, set its status to Exited or Terminated.', true); return; }
+      if (store.records(T).some((r) => r.i !== rec.i && String(r.get('TSA ID')).trim().toLowerCase() === id.toLowerCase())) { toast(`${id} is already used by another service.`, true); return; }
+      ch['TSA ID'] = id;
+    }
     if (ch['Service name'] && dupName(store, ch['Service name'], rec.i)) { toast(`Another service is already called "${ch['Service name']}". Give this one a different name.`, true); return; }
-    ui.pending = {};
     const oldF = Number(rec.get('Forecast exit date')) || 0;
     try {
       const n = await store.save(T, rec.i, ch);
+      ui.pending = {};
       if ('Forecast exit date' in ch && Number(ch['Forecast exit date']) !== oldF) {
         await logForecast(store, rec, oldF, Number(ch['Forecast exit date']) || 0);
         ui.logged = true;
@@ -181,7 +190,7 @@ function detailPanel(ctx, rec) {
     h('div.panel-foot',
       h('button.btn.btn-primary', { type: 'button', onclick: save }, 'Save'),
       h('button.btn', { type: 'button', onclick: () => store.show(T, rec.i).catch((e) => toast(e.message, true)) }, 'Show row'),
-      nPending ? h('span.small', { style: { color: 'var(--link)', fontWeight: 600 } }, `${nPending} unsaved change${nPending === 1 ? '' : 's'} on other tabs`) : null,
+      nPending ? h('span.small', { 'data-unsaved': '1', style: { color: 'var(--link)', fontWeight: 600 } }, `${nPending} unsaved change${nPending === 1 ? '' : 's'} on other tabs`) : null,
       h('span.small.muted', { style: { flex: '1 1 100%' } }, ed('Grey italic values are suggested by the Hub: type over them to set your own. Bold values are calculated.'))));
 }
 
@@ -209,7 +218,7 @@ function addPanel(ctx) {
     const v = form.collect();
     if (!v['TSA ID'] || !v['Service name']) { toast('Type at least the TSA ID and the service name', true); return; }
     if (dupName(store, v['Service name'], null)) { toast(`A service called "${v['Service name']}" is already in the register. Give this one a different name.`, true); return; }
-    if (store.records(T).some((r) => r.get('TSA ID') === v['TSA ID'])) { toast(`${v['TSA ID']} is already in the register.`, true); return; }
+    if (store.records(T).some((r) => String(r.get('TSA ID')).trim().toLowerCase() === String(v['TSA ID']).trim().toLowerCase())) { toast(`${v['TSA ID']} is already in the register.`, true); return; }
     try {
       await store.add(T, v);
       ui.adding = false; ui.sel = v['TSA ID']; ui.filter = 'all';

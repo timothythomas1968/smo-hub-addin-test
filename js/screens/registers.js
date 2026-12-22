@@ -1,18 +1,18 @@
 // The other registers (0.10 item 2): one screen design, set up per table. A searchable list with status filters,
 // and the same edit panel as the TSA register, built from the workbook's column definitions (schema.json).
 // Each has a worksheet behind it, so the workbook still works without the add-in.
-import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.0.20261222150925';
-import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.0.20261222150925';
-import { buildForm, personLabel } from '../form.js?v=0.17.0.20261222150925';
-import { LIVE } from '../live.js?v=0.17.0.20261222150925';
-import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.0.20261222150925';
-import { openReview, isNew } from '../crreview.js?v=0.17.0.20261222150925';
-import { makeServicesForm } from '../crformfile.js?v=0.17.0.20261222150925';
-import { openCRImport } from '../crimport.js?v=0.17.0.20261222150925';
-import { openReportImport } from '../wrimport.js?v=0.17.0.20261222150925';
-import * as CN from '../connected.js?v=0.17.0.20261222150925';
-import { requestLines } from '../crform.js?v=0.17.0.20261222150925';
-import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.0.20261222150925';
+import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.1.20261222212918';
+import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.1.20261222212918';
+import { buildForm, personLabel } from '../form.js?v=0.17.1.20261222212918';
+import { LIVE } from '../live.js?v=0.17.1.20261222212918';
+import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.1.20261222212918';
+import { openReview, isNew } from '../crreview.js?v=0.17.1.20261222212918';
+import { makeServicesForm } from '../crformfile.js?v=0.17.1.20261222212918';
+import { openCRImport } from '../crimport.js?v=0.17.1.20261222212918';
+import { openReportImport } from '../wrimport.js?v=0.17.1.20261222212918';
+import * as CN from '../connected.js?v=0.17.1.20261222212918';
+import { requestLines } from '../crform.js?v=0.17.1.20261222212918';
+import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.1.20261222212918';
 
 /** cfg: t (table), title, lede, id (ID column), name (title column), cols [[header, label, kind]], status (column),
  *  search [headers], use (set-up answer that switches the module on), late(r, T) for the "Overdue" filter. */
@@ -40,7 +40,7 @@ export function registerScreen(cfg) {
       statuses.forEach((s) => { tests['s:' + s] = [s, (r) => st(r) === s]; });
       if (!tests[ui.f]) ui.f = 'all';
       const q = ui.q.toLowerCase();
-      const match = (r) => !q || (cfg.search || [cfg.id, cfg.name]).some((c) => String(r.get(c)).toLowerCase().includes(q));
+      const match = (r) => !q || (cfg.search || [cfg.id, cfg.name]).some((c) => String(r.get(c)).toLowerCase().includes(q)) || cfg.cols.some(([hd, , kind]) => kind === 'month' && fmtMonth(r.get(hd)).toLowerCase().includes(q));
       const rows = all.filter(tests[ui.f][1]).filter(match);
       if (ui.selId != null) { const f = all.find((r) => String(r.get(cfg.id)) === String(ui.selId)); if (f) ui.sel = f.i; ui.selId = null; }
       let sel = all.find((r) => r.i === ui.sel) || null;   // selected by row: an ID is only known after the workbook recalculates
@@ -59,7 +59,7 @@ export function registerScreen(cfg) {
         const v = r.get(hd);
         if (kind === 'date') return fmtDate(v);
         if (kind === 'month') return fmtMonth(v);
-        if (kind === 'money') return fmtMoney(v, sym) || '–';
+        if (kind === 'money') { const own = /invoice currency/i.test(hd) ? String(r.get('Currency') || '') : ''; return (own && own !== String(n.RepCcy || '') ? v === '' || v == null ? '' : `${fmtMoney(v, '')} ${own}` : fmtMoney(v, sym)) || '–'; }
         if (kind === 'chip') return v ? h('span.chip', { class: String(v).split(' ')[0] }, v) : '–';
         if (kind === 'person') return v ? personLabel(store, v) : '';
         return v === '' || v == null ? '' : String(v);
@@ -95,7 +95,7 @@ export function registerScreen(cfg) {
 }
 
 function fieldsFor(store, cfg) {
-  return store.schema[cfg.t].cols.filter((c) => !(c.h === cfg.id && c.t === 'C') && !(cfg.hide || []).includes(c.h)).map((c) => (c.h === cfg.name ? { h: c.h, full: true } : c.f === 'long' ? { h: c.h, full: true } : c.h));
+  return store.schema[cfg.t].cols.filter((c) => !(c.h === cfg.id && c.t === 'C') && !(cfg.hide || []).includes(c.h)).map((c) => (c.h === cfg.name ? { h: c.h, full: true } : c.f === 'long' ? { h: c.h, full: true } : c.h)).map((f) => { const hd = f.h || f, ro = (cfg.locked || {})[hd]; return ro ? { ...(f.h ? f : { h: f }), readonly: true, note: ro } : f; });
 }
 
 export function editPanel(ctx, cfg, ui, rec) {
@@ -106,6 +106,7 @@ export function editPanel(ctx, cfg, ui, rec) {
   const save = async () => {
     const ch = form.collect();
     if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
+    const bad = cfg.check ? cfg.check(store, (hd) => (hd in ch ? ch[hd] : rec.get(hd)), rec, ch) : ''; if (bad) { toast(bad, true); return; }
     try { const n = await store.save(cfg.t, rec.i, ch); toast(`Saved ${n} change${n === 1 ? '' : 's'} to the workbook`); ctx.rerender(); }
     catch (e) { toast('Could not save: ' + (e.message || e), true); }
   };
@@ -174,7 +175,10 @@ function addPanel(ctx, cfg, ui) {
   const form = buildForm(store, cfg.t, null, fields, { defaults: cfg.defaults ? cfg.defaults(store) : {} });
   const add = async () => {
     const v = form.collect();
-    if (!v[cfg.name] && !v[cfg.live || cfg.name]) { toast(`Type the ${ed(cfg.name).toLowerCase()} first`, true); return; }
+    const bad = cfg.check ? cfg.check(store, (hd) => v[hd] ?? '', null, v) : ''; if (bad) { toast(bad, true); return; }
+    const what = ed(cfg.name).toLowerCase();
+    if (!v[cfg.name] && !v[cfg.live || cfg.name]) { toast(`Type ${/^(their|our) /.test(what) ? '' : 'the '}${what} first`, true); return; }
+    if (cfg.t === 'tblPeople' && !v.Role) { toast('Pick a role first: the Hub only counts people who have one', true); return; }   // STB-007
     try {
       const i = await store.add(cfg.t, v);
       const rec = store.records(cfg.t).find((r) => r.i === i);
@@ -217,7 +221,7 @@ export const changes = registerScreen({
   hide: ['Requested by', 'Requester email', 'What should change', 'Change from', 'Change to', 'Reason for the change', "Impact (requester's view)", 'Received through'],
   intro: (rec) => {
     const fee = Number(rec.get('Fee impact (calculated, reporting currency)')) || 0, other = Number(rec.get('Other cost impact')) || 0, term = Number(rec.get('Termination fees quoted')) || 0;
-    const l = [...requestLines(rec), fee || other || term ? null : 'Cost impact: none (no change to fees, and no other costs entered).'].filter(Boolean);
+    const l = [...requestLines(rec), fee || other || term ? null : isNew(rec) || /^(Fee change|Scope change)$/.test(String(rec.get('Request type'))) ? 'Cost impact: not worked out yet.' : 'Cost impact: none (no change to fees, and no other costs entered).'].filter(Boolean);
     return l.length ? h('div.card', { style: { padding: '10px 12px', background: 'var(--page)', marginBottom: '12px' } }, h('div.small', { style: { fontWeight: 700, marginBottom: '4px' } }, 'The request'), l.map((x) => h('div.small', x))) : null;
   },
   noAdd: true,   // one way in: Request a change does the checks and works out the impact as you type (Tim, test 35)
@@ -233,7 +237,18 @@ export const invoices = registerScreen({
   lede: 'Invoices received and issued, checked against the expected TSA fees. A variance outside the threshold shows Check.',
   placeholder: 'Search by invoice, number or month', search: ['Invoice ID', 'Their invoice number', 'Issued by'],
   cols: [['Invoice ID'], ['Their invoice number', 'Invoice number'], ['Issued by'], ['Service month', 'Month', 'month'], ['Total billed (invoice currency)', 'Billed', 'money'], ['Check'], ['Status']],
-  late: (r, T) => !['Paid'].includes(r.get('Status')) && num(r.get('Payment due')) && num(r.get('Payment due')) < T
+  late: (r, T) => !['Paid'].includes(r.get('Status')) && num(r.get('Payment due')) && num(r.get('Payment due')) < T,
+  // P3-098: an invoice with no month was never listed, and repeats and negative totals were taken
+  check: (store, v, rec, ch) => {
+    if (!v('Their invoice number') && (!rec || 'Their invoice number' in ch)) return 'Type their invoice number first.';
+    if (!num(v('Service month'))) return 'Pick the service month: without it the invoice is not listed or checked.';
+    const who = String(v('Issued by') || ''), no = String(v('Their invoice number') || '').trim().toLowerCase();
+    const twin = no && (!rec || 'Their invoice number' in ch || 'Issued by' in ch) ? store.records('tblInvoices').find((r) => (!rec || r.i !== rec.i) && String(r.get('Their invoice number')).trim().toLowerCase() === no && (!who || String(r.get('Issued by') || '') === who)) : null;
+    if (twin) return `Invoice ${v('Their invoice number')}${who ? ` from ${who}` : ''} is already in the log (${twin.get('Invoice ID')}).`;
+    const neg = Object.entries(ch).find(([hd, x]) => /billed|amount|total|fees/i.test(hd) && typeof x === 'number' && x < 0);
+    if (neg && !/credit/i.test(String(v('Their invoice number') || ''))) return `${neg[0]} is below zero. For a credit note, start its number with "Credit note"; otherwise type the amount as it is on the invoice.`;
+    return '';
+  }
 });
 export const obligations = registerScreen({
   t: 'tblOBL', title: 'Obligations', one: 'an obligation', id: 'OBL ID', name: 'Description', status: 'Status (adopt or remove)', use: 'Use_OBL',
@@ -272,6 +287,7 @@ export const passthrough = registerScreen({
   banner: (ctx, all) => { const k = all.filter((r) => r.get('Runs after exit') === 'Check'); return k.length ? h('div.banner.warn', h('b', `${k.length} charge${k.length === 1 ? ' runs' : 's run'} past ${k.length === 1 ? 'its' : 'their'} service's forecast exit: `), k.map((r) => r.get('PT ID')).join(', '), '. Move the To date to the exit, or agree with the provider why it continues.') : null; }
 });
 export const baselines = registerScreen({
+  noAdd: true, locked: { Status: 'It becomes Current only with Make current, once its decision is Made' },   // P3-119, XF-098
   t: 'tblBaselines', title: 'Baselines', one: 'a baseline', id: 'Baseline ID', name: 'Name', status: 'Status', also: ['tblDecisions', 'tblBaseHist', 'tblTSA', 'tblPlan'],
   lede: 'The agreed plans the reports measure against. B0 is the contract as signed. A re-baseline needs a decision that is Made; nothing is overwritten.',
   placeholder: 'Search by baseline, decision or reason', search: ['Baseline ID', 'Name', 'Approving decision', 'Reason (shown on reports)'],

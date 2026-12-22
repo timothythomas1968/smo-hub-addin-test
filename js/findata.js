@@ -5,7 +5,7 @@
 // Fees are the monthly fee in the reporting currency, with the extension mark-ups from Start Here after a service's initial
 // term, as on the TSA Cost Tracker (Tim, 9 Dec 2026; before 0.13.6 the panel left them out). Months inside an approved
 // extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests) use that rate instead.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.17.0.20261222150925';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.17.1.20261222212918';
 
 const num = (v) => Number(v) || 0;
 const mdiff = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (x.getUTCFullYear() - y.getUTCFullYear()) * 12 + x.getUTCMonth() - y.getUTCMonth(); };
@@ -95,10 +95,10 @@ export function financeData(store) {
     p.total = t;
   });
   // one-off separation costs: actual by month (M01 = the closing month) to the reporting month, then the rest of the forecast spread evenly
-  const oc = {}; let ocBudget = 0, ocFac = 0, ocActual = 0;
+  const oc = {}; let ocBudget = 0, ocFac = 0, ocShare = 0, ocActual = 0;
   if (store.has('tblCostLines')) store.records('tblCostLines').forEach((r) => {
     const rate = num(r.get('Rate')) || 1, fac = num(r.get('Forecast at completion (reporting currency)'));
-    ocBudget += num(r.get('Budget (reporting currency)')); ocFac += fac; ocActual += num(r.get('Actual to date (reporting currency)'));
+    ocBudget += num(r.get('Budget (reporting currency)')); ocFac += fac; ocShare += num(r.get('Our share of forecast (reporting currency)')); ocActual += num(r.get('Actual to date (reporting currency)'));
     let spent = 0;
     for (let i = 0; i < 60; i++) {
       const m = addM(mStart(close || m0), i);
@@ -138,7 +138,7 @@ export function financeData(store) {
   const nowM = mStart(T), nowRow = burn.find((b) => b.m === nowM) || burn[burn.length - 1] || { fwd: { fc: 0 }, n: { fc: 0 }, rev: 0 };
   return {
     T, RD, months, burn, years: roll(yearOf), quarters: roll(qOf), rec, wo: woList, pt: ptList, ptRate: pt[nowM] || 0, baseline: currentBaseline(store),
-    oneoff: { budget: ocBudget, fac: ocFac, actual: ocActual },
+    oneoff: { budget: ocBudget, fac: ocFac, share: ocShare, actual: ocActual },
     runRate: nowRow.fwd.fc, liveNow: nowRow.n.fc, revRate: nowRow.rev,
     exits: {
       total: fwd.length,

@@ -1,9 +1,9 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine } from '../util.js?v=0.17.0.20261222150925';
-import { packDeck } from '../packdeck.js?v=0.17.0.20261222150925';
-import { financeData } from '../findata.js?v=0.17.0.20261222150925';
-import { countTests, serviceCounts, COUNT_RULES } from '../counts.js?v=0.17.0.20261222150925';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.1.20261222212918';
+import { packDeck } from '../packdeck.js?v=0.17.1.20261222212918';
+import { financeData } from '../findata.js?v=0.17.1.20261222212918';
+import { countTests, serviceCounts, COUNT_RULES } from '../counts.js?v=0.17.1.20261222212918';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -108,7 +108,7 @@ function buildPack(store, f, on, commentary, go) {
   const decAll = store.records('tblDecisions').filter((r) => r.get('Status') === 'Open' && ok(r));
   const decisions = decAll.filter((r) => r.get('Decided by') === f.name);   // each forum's pack shows only its own decisions (Tim, 6 Nov 2026)
   const decNoForum = shared ? [] : decAll.filter((r) => !r.get('Decided by'));
-  const office = store.src.getSetting('office-name') || 'Separation Management Office';
+  const office = officeName(store);
   const logo = safeLogo(store.src.getSetting('logo'));
   const ours = n.Perspective === 'Seller' ? n.SellerName : n.BuyerName, theirs = n.Perspective === 'Seller' ? n.BuyerName : n.SellerName;
 
@@ -138,7 +138,7 @@ function buildPack(store, f, on, commentary, go) {
     h('div', h('div.small', { style: { fontWeight: 700, letterSpacing: '1px', color: shared ? 'var(--link)' : 'var(--r-fg)' } }, shared ? `SHARED WITH ${String(theirs || '').toUpperCase()}` : 'INTERNAL · CONFIDENTIAL'),
       h('div', { style: { fontSize: '22px', fontWeight: 700, color: 'var(--navy)' } }, f.name),
       h('div.muted', `${n.ProgName || ''} · ${fmtMonth(RD)} pack · as at ${fmtDate(RD)}`)),
-    h('div', { style: { textAlign: 'right' } }, logo ? h('img', { src: logo, alt: '', style: { maxHeight: '48px', maxWidth: '200px', objectFit: 'contain', display: 'block', marginLeft: 'auto', marginBottom: '4px' } }) : null,
+    h('div', { style: { textAlign: 'right' } },
       h('div', { style: { fontWeight: 700 } }, ours), h('div.small.muted', office))));
   parts.push(h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '10px', marginTop: '14px' } },
     tiles.map(([l, v, col]) => h('div', { style: { border: '1px solid var(--line)', borderRadius: '6px', padding: '8px 10px' } }, h('div.small', { style: { fontWeight: 700, color: 'var(--muted)', letterSpacing: '.6px', fontSize: '10.5px' } }, l.toUpperCase()), h('div', { style: { fontSize: '18px', fontWeight: 700, color: col || 'var(--ink)' } }, v)))));
@@ -182,7 +182,7 @@ function buildPack(store, f, on, commentary, go) {
     const forumNames = new Set(all.map((r) => r.get('Approval forum')).filter(Boolean));
     const mine = forumNames.has(f.name) ? open.filter((r) => r.get('Approval forum') === f.name) : open;   // this forum's own requests, when it has any
     const approved = all.filter((r) => r.get('Status') === 'Approved');
-    const crRow = (r) => [drill(r.get('CR ID'), 'changes', { id: r.get('CR ID') }), [r.get('Title'), r.get('Impact summary') ? h('div.small.muted', r.get('Impact summary')) : null], fmtMoney(r.get('Fee impact (calculated, reporting currency)'), sym) || '–', fmtDate(r.get('Decision due')), r.get('Status')];
+    const crRow = (r) => [drill(r.get('CR ID'), 'changes', { id: r.get('CR ID') }), [r.get('Title'), r.get('Impact summary') ? h('div.small.muted', r.get('Impact summary')) : null], h('span', { style: { whiteSpace: 'nowrap' } }, fmtMoney(r.get('Fee impact (calculated, reporting currency)'), sym) || '–'), fmtDate(r.get('Decision due')), r.get('Status')];
     parts.push(cap('Change requests and extensions', forumNames.has(f.name) ? `Change Requests: outstanding for ${f.name}` : 'Change Requests, open requests'));
     parts.push(table(['CR', 'Change', 'Fee impact ', 'Decision due', 'Status'], mine.map(crRow), 'No change requests waiting for a decision.'));
     if (approved.length) { parts.push(h('div.small', { style: { margin: '10px 0 4px', fontWeight: 700 } }, 'Approved, not yet implemented')); note('Approved, not yet implemented'); parts.push(table(['CR', 'Change', 'Fee impact ', 'Decision due', 'Status'], approved.map(crRow), '')); }
@@ -232,9 +232,13 @@ function buildPack(store, f, on, commentary, go) {
     const d1txt = `Day 1 plan: ${pc(d1)}. First 100 days: ${pc(f1)}, ${f1.filter((r) => Number(r.get('Days late')) > 0 && r.get('Status') !== 'Complete').length} late.`;
     parts.push(h('p', { style: { margin: 0 } }, d1txt)); note(d1txt);
   }
-  parts.push(h('div.small.muted', { style: { marginTop: '22px', borderTop: '1px solid var(--line)', paddingTop: '6px' } }, `${office} · ${n.ProgName || ''} · produced ${fmtDate(Math.round(Date.now() / 86400000 + 25569))}`));
-  const root = h('div', { id: 'pack' }, h('div.pack-page.invoice-page', { style: { background: '#fff', border: '1px solid var(--line)', borderRadius: '4px', padding: '30px 34px', fontSize: '13px' } }, parts,
-    h('div', { style: { marginTop: '24px', paddingTop: '8px', borderTop: '1px solid var(--line3, #ECEFF3)', fontSize: '10px', color: 'var(--muted, #5A6573)' } }, [classLine(store), 'Prepared with TransitionSuite'].filter(Boolean).join(' · '))));
+  parts.push(h('div.small.muted', { style: { marginTop: '22px', borderTop: '1px solid var(--line)', paddingTop: '6px' } }, `${office} · ${n.ProgName || ''} · produced ${fmtDate(realToday())}`));
+  const foot = h('div', { style: { marginTop: '24px', paddingTop: '8px', borderTop: '1px solid var(--line3, #ECEFF3)', fontSize: '10px', color: 'var(--muted, #5A6573)' } }, [classLine(store), 'Prepared with TransitionSuite'].filter(Boolean).join(' · '));
+  // the logo sits in a table head, which browsers print again at the top of every page (X1-035: "your logo on every page")
+  const page = logo ? h('table.pack-frame', { role: 'presentation' },
+    h('thead', h('tr', h('td', h('div.pack-run', h('span', `${f.name} · ${fmtMonth(RD)}`), h('img', { src: logo, alt: '' }))))),
+    h('tbody', h('tr', h('td', parts, foot)))) : [parts, foot];
+  const root = h('div', { id: 'pack' }, h('div.pack-page.invoice-page', { style: { background: '#fff', border: '1px solid var(--line)', borderRadius: '4px', padding: '30px 34px', fontSize: '13px' } }, page));
   root.model = model;
   return root;
 }
@@ -268,7 +272,7 @@ function costSection(store, tsa, cap, rec, drill = (t) => t) {
   });
   const fm = (v) => fmtMoney(v, sym);
   const yt = h('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' } },
-    h('thead', h('tr', ['Year', 'Forward fees (we pay)', 'Reverse fees (we receive)'].map((x, i) => h('th', { style: { textAlign: i ? 'right' : 'left', color: 'var(--muted)', fontSize: '11px', padding: '4px 6px', borderBottom: '1px solid var(--line)' } }, x)))),
+    h('thead', h('tr', ['Year', 'Forward fees we pay (invoiced, then forecast)', 'Reverse fees we receive'].map((x, i) => h('th', { style: { textAlign: i ? 'right' : 'left', color: 'var(--muted)', fontSize: '11px', padding: '4px 6px', borderBottom: '1px solid var(--line)' } }, x)))),
     h('tbody', Object.entries(years).map(([y, v]) => h('tr', [drill(y, 'finance', { year: Number(y) }), fm(v.f), fm(v.r)].map((c, i) => h('td', { style: { textAlign: i ? 'right' : 'left', padding: '6px', borderBottom: '1px solid var(--line-soft)' } }, c))))));
   // bar chart
   // by quarter while that fits (three years); a longer programme is charted by year (Tim, 20 Nov 2026: up to five years)
@@ -292,7 +296,7 @@ function costSection(store, tsa, cap, rec, drill = (t) => t) {
     el('text', { x: x + bw * 0.35, y: y - 4, 'text-anchor': 'middle', 'font-size': 9.5, fill: '#212529' }, `${(v.v / unit).toFixed(1)}${uL}`);
     el('text', { x: x + bw * 0.35, y: H - 8, 'text-anchor': 'middle', 'font-size': 10, fill: '#5A6573' }, q);
   });
-  const capNode = cap('TSA fees', 'TSA register: monthly fees x months running, with extension mark-ups');
+  const capNode = cap('TSA fees', 'Months already invoiced at the invoiced amount, later months at the forecast. Finance\'s Forecast column is the forecast for every month, so the two can differ a little');
   if (rec) rec({ sym, years: Object.entries(years).map(([y, v]) => [y, v.f, v.r]), quarters: qs.map(([q, v]) => [q, v.past ? v.v : 0, v.past ? 0 : v.v]) });
   const more = h('div.small', { style: { marginTop: '6px' } }, drill('Open the full financial analysis (Finance) ›', 'finance', {}));
   // pass-through expenses and the baseline the figures measure against (P7)
@@ -301,7 +305,7 @@ function costSection(store, tsa, cap, rec, drill = (t) => t) {
     const byY = F.years.filter((y) => y.pt);
     extra.push(h('div.small', { style: { marginTop: '8px' } }, h('b', 'Pass-through on top of the fees: '),
       byY.map((y) => `${y.key} ${fmtMoney(Math.round(y.pt), sym)}`).join(' · '), ` · ${plural(F.pt.length, 'charge')}`,
-      F.pt.some((p) => p.after === 'Check') ? ` · ${F.pt.filter((p) => p.after === 'Check').map((p) => p.id).join(', ')} run past the exit` : ''));
+      F.pt.some((p) => p.after === 'Check') ? ` · ${F.pt.filter((p) => p.after === 'Check').map((p) => p.id).join(', ')} ${F.pt.filter((p) => p.after === 'Check').length === 1 ? 'runs' : 'run'} past the exit` : ''));
     if (rec) rec({ sym, years: Object.entries(years).map(([y, v]) => [y, v.f, v.r]), quarters: qs.map(([q, v]) => [q, v.past ? v.v : 0, v.past ? 0 : v.v]), pt: byY.map((y) => [String(y.key), Math.round(y.pt)]) });
   }
   if (F.baseline && F.baseline.original) extra.push(h('div.small.muted', { style: { marginTop: '4px' } }, `Against baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}: ${F.baseline.reason || F.baseline.name}`));

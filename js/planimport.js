@@ -1,8 +1,8 @@
 // Import a plan (Tim, 17 Nov 2026; brief 4.7): the exit plan, the Day 1 plan or the First 100 days, from the programme
 // office's own Excel or .csv file. One import, three targets, through the general import wizard (importer.js).
-import { fmtDate, ed, plural, isUS } from './util.js?v=0.17.0.20261222150925';
-import { importWizard, parseDate, closest } from './importer.js?v=0.17.0.20261222150925';
-import { planNodes, loops } from './planimpact.js?v=0.17.0.20261222150925';
+import { fmtDate, ed, plural, isUS } from './util.js?v=0.17.1.20261222212918';
+import { importWizard, parseDate, closest } from './importer.js?v=0.17.1.20261222212918';
+import { planNodes, loops } from './planimpact.js?v=0.17.1.20261222212918';
 
 const F = (key, label, syn, extra = {}) => ({ key, label, syn, ...extra });
 const FIELDS = [
@@ -58,7 +58,7 @@ export function openPlanImport(ctx, target) {
         it[k] = parseDate(raw);
         if (raw !== '' && raw != null && it[k] == null) errors.push(`${line} (${name}): the ${k} date "${raw}" can't be read. Use a date such as ${ed('1 Mar 2026')} or 2026-03-01.`);
       }
-      if (!it.finish && it.start) it.finish = it.start;
+      if (!it.finish && it.start) { it.finish = it.start; warnings.push(`${line} (${name}): no finish date, so it comes in as a one-day item on ${fmtDate(it.start)}.`); }
       if (!it.finish) errors.push(`${line} (${name}): no finish date.`);
       if (it.start && it.finish && it.finish < it.start) errors.push(`${line} (${name}): it finishes before it starts.`);
       if (!it.start) it.start = it.finish;
@@ -165,7 +165,7 @@ export function openPlanImport(ctx, target) {
     const news = list.filter((_, k) => plan[k].isNew), upds = list.filter((_, k) => !plan[k].isNew);
     if (upds.length) await store.saveMany(T.t, upds);
     for (const r of news) await store.save(T.t, r.i, r.changes, { unhide: true, force: true });
-    return `Imported ${plural(items.length, T.noun, T.many)}${mode === 'replace' ? ', in place of the template' : ''}. ${upds.length ? `${upds.length} updated, ` : ''}${news.length} added.`;
+    return `Imported ${plural(items.length, T.noun, T.many)}${mode === 'replace' ? ', in place of the template' : ''}. ${upds.length ? `${upds.length} updated, ` : ''}${news.length} added.${target === 'plan' && upds.length ? ' The updated rows took their dates straight from your file: the plan change rules and knock-on checks were not run. Check the exit plan for clashes, and raise a change request for any date that needs one.' : ''}`;
   };
 
   importWizard(ctx, {
@@ -179,7 +179,7 @@ export function openPlanImport(ctx, target) {
     modes: [
       ['replace', target === 'plan' ? 'Replace the template plan' : 'Replace the open tasks', target === 'plan' ? 'The suggested steps the Hub made for each service are cleared (TSA exit rows and anything started stay), then your plan goes in.' : 'Open tasks are cleared (finished ones stay), then your plan goes in.'],
       ['add', 'Add to it', `Your ${T.many} go in below what is there now.`],
-      ['update', 'Update the ones whose IDs match', `Rows whose ID matches an ${T.noun} in the Hub (for example ${target === 'plan' ? 'SP-FIN-0012' : 'a re-import of a file exported from the Hub'}) are updated; the rest are added.`]
+      ['update', 'Update the ones whose IDs match', `Rows whose ID matches an ${T.noun} in the Hub (for example ${target === 'plan' ? 'SP-FIN-0012' : 'a re-import of a file exported from the Hub'}) are updated; the rest are added.${target === 'plan' ? ' Their dates come straight from your file, with no impact check and no change request.' : ''}`]
     ],
     analyse, summary, write
   });

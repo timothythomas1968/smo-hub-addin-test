@@ -1,7 +1,8 @@
 // Change the reporting date: one dialog, opened from the title bar, Home or the workstream report.
 // The date lives in the name RD: typed in Home's title band since workbook v0.11 (before that, 'Consolidated WS Reporting'!B5).
 // It is written by name, so both work; every screen reports to its month.
-import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates } from './util.js?v=0.17.0.20261222150925';
+import { saveHistory } from './rollreports.js?v=0.17.1.20261222212918';
+import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates } from './util.js?v=0.17.1.20261222212918';
 
 const monthNo = (n) => { const d = fromSerial(n); return d ? d.getUTCFullYear() * 12 + d.getUTCMonth() : 0; };
 
@@ -15,14 +16,17 @@ export function openRDDialog(store, after) {
   const close = () => back.remove();
   const check = () => {
     const v = isoToSerial(input.value);
-    const backwards = v && RD && monthNo(v) < monthNo(RD);
-    warn.style.display = backwards ? '' : 'none';
+    const P = Number(store.names.WR_Period) || RD;   // the period the reports on the sheet belong to (XF-029)
+    const backwards = v && RD && monthNo(v) < monthNo(P) && monthNo(v) < monthNo(RD);
+    const far = v && ((Number(store.names.SpanEnd) && v > Number(store.names.SpanEnd) + 31) || (Number(store.names.CloseDate) && v < Number(store.names.CloseDate) - 366));
+    warn.style.display = backwards || far ? '' : 'none';
     warn.textContent = backwards
-      ? `You are moving back from ${fmtMonth(RD)} to ${fmtMonth(v)}. Screens and packs will report on ${fmtMonth(v)}; the workstream report shows ${fmtMonth(v)}'s reports from the stored history, read-only. The reports on the Workstream Reports sheet stay as they are, for ${fmtMonth(RD)}.`
-      : '';
+      ? `You are moving back from ${fmtMonth(RD)} to ${fmtMonth(v)}. Screens and packs will report on ${fmtMonth(v)}; the workstream report shows ${fmtMonth(v)}'s reports from the stored history, read-only. The reports on the Workstream Reports sheet stay as they are, for ${fmtMonth(P)}.`
+      : far ? `${fmtDate(v)} is outside the programme's own dates (closing ${fmtDate(store.names.CloseDate) || 'not set'}${Number(store.names.SpanEnd) ? `, ending ${fmtMonth(store.names.SpanEnd)}` : ''}). Check the year.` : '';
     setBtn.textContent = backwards ? 'Move back anyway' : 'Set the date';
   };
   input.addEventListener('input', check);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); setBtn.click(); } });
   // the reporting dates of the programme's cycle (set-up: How often do the workstreams report?)
   const list = reportingDates(RD || Math.floor(Date.now() / 86400000) + 25569, 8);
   const pick = h('select', { 'aria-label': `Pick a ${unit()}` }, h('option', { value: '' }, `Pick a ${monthly() ? 'month-end' : 'reporting date'}…`),
@@ -34,13 +38,16 @@ export function openRDDialog(store, after) {
     if (!v) { toast('Pick a date', true); return; }
     setBtn.disabled = true;
     try {
+      // a finished month is kept before the date moves on: its live rows still read as they did (P2-190, XF-055)
+      let kept = 0;
+      if (RD && monthNo(v) > monthNo(RD)) { setBtn.textContent = `Saving ${fmtMonth(RD)} to history…`; try { kept = await saveHistory(store); } catch (e) { throw new Error(`${fmtMonth(RD)} could not be saved to history first (${e.message || e}), so the date was not changed`); } }
       await store.writeNames([['RD', v]]);
       await store.refresh();
       close();
-      toast(`Reporting date set to ${fmtDate(v)}. Every screen now reports to ${periodLabel(v)}.`);
+      toast(`Reporting date set to ${fmtDate(v)}. Every screen now reports to ${periodLabel(v)}.${kept ? ` ${fmtMonth(RD)} is saved in the history.` : ''}`);
       if (after) await after();
       // Connected level: leads and executives see the new period straight away (Tim, 4 Dec 2026)
-      import('./connected.js?v=0.17.0.20261222150925').then(async (C) => { if (!C.autoOn(C.connectConfig(store))) return; const line = C.autoLine(await C.autoPublish(store, 'new reporting date')); if (line) toast(line); }).catch(() => {});
+      import('./connected.js?v=0.17.1.20261222212918').then(async (C) => { if (!C.autoOn(C.connectConfig(store))) return; const line = C.autoLine(await C.autoPublish(store, 'new reporting date')); if (line) toast(line); }).catch(() => {});
     } catch (e) { setBtn.disabled = false; toast('Could not set the date: ' + (e.message || e), true); }
   });
   const back = h('div.modal-back', { onclick: (e) => { if (e.target === back) close(); } },

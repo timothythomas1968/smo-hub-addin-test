@@ -1,7 +1,7 @@
 // Our invoice: the invoice we send the other party for the services we provide, built by the Our Invoice sheet.
 // Settings (month, currency, number, date, tax, payment details) and the other-charges log are edited here;
 // the invoice itself is shown as a printable page with the client's logo.
-import { h, fmtDate, fmtMonth, toast, printNode, isoToSerial, serialToIso, fromSerial, toSerial, fieldBox, dateBox, ed, readLogo, safeLogo } from '../util.js?v=0.17.0.20261222150925';
+import { h, fmtDate, fmtMonth, toast, printNode, isoToSerial, serialToIso, fromSerial, toSerial, fieldBox, dateBox, ed, readLogo, safeLogo, officeName } from '../util.js?v=0.17.1.20261222212918';
 
 const SHEET = 'Our Invoice';
 const OC0 = 20, OC1 = 119;
@@ -65,7 +65,7 @@ function build(ctx) {
   const othTot = lines.filter((l) => !isService(l)).reduce((a, l) => a + l.amt, 0);
   const taxTot = lines.reduce((a, l) => a + taxOf(l), 0);
   const ccy = c('H9') || c('K6') || n.RepCcy;
-  const office = store.src.getSetting('office-name') || 'Separation Management Office';
+  const office = officeName(store);
   const logo = safeLogo(store.src.getSetting('logo'));
   const ours = buyer ? n.BuyerName : n.SellerName, theirs = buyer ? n.SellerName : n.BuyerName;
 
@@ -79,7 +79,7 @@ function build(ctx) {
   ccySel.value = String(c('K6') || n.RepCcy);
   const noIn = h('input', { type: 'text', value: String(c('K7') || ''), style: inp() });
   const dateIn = dateBox(c('K8'), { style: inp() });
-  const taxIn = h('input', { type: 'number', step: '0.5', min: '0', value: String(Math.round(taxRate * 1000) / 10), style: inp() });
+  const taxIn = h('input', { type: 'number', step: 'any', min: '0', max: '100', 'aria-label': 'Tax rate (%)', value: String(Math.round(taxRate * 1000) / 10), style: inp() });
   const payIn = h('textarea', { rows: 3, style: inp() }); payIn.value = String(c('K10') || '');
   const officeIn = h('input', { type: 'text', value: office, style: inp() });
   const saveSettings = async () => {
@@ -103,7 +103,7 @@ function build(ctx) {
   const settings = h('aside.panel', { 'aria-label': 'Invoice settings' },
     h('div.panel-head', h('span.panel-id', 'Not printed'), h('h2.panel-title', 'Invoice settings')),
     h('div.panel-body',
-      fld('Service month', mSel), h('div.grid2', fld('Invoice currency', ccySel), fld('Tax rate (%)', taxIn)),
+      fld('Service month', mSel), h('span.small.muted', 'Save settings to show the invoice for the month you pick.'), h('div.grid2', fld('Invoice currency', ccySel), fld('Tax rate (%)', taxIn)),
       h('span.small.muted', taxRate ? 'Choose which services and other charges are taxed under "Which lines are taxed".' : 'Enter a tax rate, save, and a list appears to choose which services and other charges are taxed.'),
       h('div.grid2', fld('Invoice number', noIn), fld('Invoice date', dateIn)),
       fld('Payment details', payIn),
@@ -165,7 +165,7 @@ function build(ctx) {
   const lr = h('input', { type: 'text', placeholder: 'e.g. WO-003 or OOP-004', style: inp() });
   const ld = h('input', { type: 'text', placeholder: 'What the charge is for', style: inp() });
   const la = h('input', { type: 'number', step: '0.01', style: inp() });
-  const lc = h('input', { type: 'text', placeholder: n.RepCcy, style: inp() });
+  const lc = h('select', { style: inp() }, h('option', { value: '' }, n.RepCcy), [...new Set(store.options({ h: 'c', t: 'I', dv: { name: 'CcyCode' } }) || [])].filter((x) => x && x !== n.RepCcy).map((x) => h('option', { value: x }, x)));
   const addCharge = async () => {
     if (!ld.value.trim() || !la.value) { toast('Type a description and an amount', true); return; }
     if (!nextRow) { toast('The charges log is full', true); return; }
