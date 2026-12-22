@@ -344,12 +344,48 @@
 },
 {
 "title": "Executive summary",
-"text": "Executive summary: one page for the steering committee. Choose sections hides tiles and sections; each section takes a comment, printed with it.",
+"text": "Executive summary: one page for the steering committee. Customise this report chooses what it shows; each section takes a comment, printed with it.",
 "kind": "How to",
 "screen": "exec",
 "screenLabel": "Executive summary",
 "sheet": null,
 "kw": "summary one page steering executives"
+},
+{
+"title": "Customise a report",
+"text": "Executive summary or Finance, Customise this report: tick the blocks to show, move them up or down, and open Options to rename a block, choose how many rows it lists or which tiles it shows. The layout is kept in the Hub and used every reporting period until you change it, and Teams shows it too.",
+"kind": "How to",
+"screen": "exec",
+"screenLabel": "Executive summary",
+"sheet": null,
+"kw": "customise customize configure layout sections blocks tiles choose sections hide show order rename"
+},
+{
+"title": "Add your own block to a report",
+"text": "Customise this report, Add your own block: a text box, a table from any register (choose what it shows and its columns, your own columns included) or a picture or chart (a PNG or JPG file, or paste a chart copied from Excel or PowerPoint).",
+"kind": "How to",
+"screen": "exec",
+"screenLabel": "Executive summary",
+"sheet": null,
+"kw": "add block table register filter columns text picture chart image paste own columns"
+},
+{
+"title": "Save or reuse a report layout",
+"text": "Customise this report: Save as… names the layout and keeps it in the Hub; pick it again from Layout. Copy from another Hub… reads the layouts saved in an earlier Hub file. Each report has its own layouts, and some come ready made (Steering committee, Board, Finance committee, CFO).",
+"kind": "How to",
+"screen": "exec",
+"screenLabel": "Executive summary",
+"sheet": null,
+"kw": "layout save name copy another hub reuse preset steering board CFO"
+},
+{
+"title": "Preview a report as a PDF",
+"text": "Executive summary or Finance, Preview PDF: the report as it will print, on Letter or A4, with the page breaks marked. Save as PDF prints exactly that (on a Mac it saves the page to Downloads to print from).",
+"kind": "How to",
+"screen": "exec",
+"screenLabel": "Executive summary",
+"sheet": null,
+"kw": "preview pdf print page breaks letter A4 save"
 },
 {
 "title": "Comment on the Finance report",
@@ -1172,7 +1208,7 @@
 },
 {
 "title": "Prepare the governance packs",
-"text": "Every month › Governance pack. Pick the forum, choose its sections and write your commentary. - Print or save as PDF for a paper pack. - PowerPoint for slides you can edit before sending. Select an ID or a workstream in the pack to see the detail behind it. For leadership, Reports › Executive summary is one page. At the Connected level, leads and executives see the Hub as it was when it was last p…",
+"text": "Every month › Governance pack. Pick the forum, choose its sections and write your commentary. - Print or save as PDF for a paper pack. - PowerPoint for slides you can edit before sending. Select an ID or a workstream in the pack to see the detail behind it. For leadership, Reports › Executive summary is one page. Customise the executive summary and Finance. On either report, Customise this report …",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
@@ -1189,26 +1225,26 @@
 "guide": "The month, step by step"
 },
 {
-"title": "What the client already has",
-"text": "TransitionSuite installs into the client's own Microsoft 365. It doesn't set any of this up: - Microsoft 365 with Excel (Windows, Mac or the web). - SharePoint and Teams, already in use. - Usually a team for the programme. Every team in Teams has its own SharePoint site, and that site becomes the programme site. Its Owners and Members groups are the programme office and the leads. For the dry run …",
+"title": "What you already have",
+"text": "TransitionSuite installs into your own Microsoft 365. It doesn't set any of this up: - Microsoft 365 with Excel (Windows, Mac or the web). - SharePoint and Teams, already in use. - Usually a team for the programme. Every team in Teams has its own SharePoint site, and that site becomes the programme site. Its Owners and Members groups are the programme office and the leads.",
 "kind": "Guide",
 "guide": "Getting started"
 },
 {
 "title": "The path",
-"text": "| Step | Who | Rough time | Time taken | Where it got complicated | |---|---|---|---|---| | 1. Deploy the add-in | Client IT | 30 min | | | | 2. Open the empty Hub | Programme office | 5 min | | | | 3. The set-up wizard | Programme office | 1 to 2 hours | | | | 4. The first month | Programme office, leads | half a day across the month | | | | 5. The Connected level (optional) | Client IT, then the…",
+"text": "| Step | Who | Rough time | |---|---|---| | 1. Install TransitionSuite | Your IT | 1 to 3 hours, plus waiting for Microsoft | | 2. Open the empty Hub | Programme office | 5 min | | 3. The set-up wizard | Programme office | 1 to 2 hours | | 4. The first month | Programme office, leads | half a day across the month | | 5. The Connected level (optional) | Programme office | 15 min, once IT has set it…",
 "kind": "Guide",
 "guide": "Getting started"
 },
 {
-"title": "Deploy the add-in (client IT)",
-"text": "Follow INSTALL-CLIENT-IT.md, Steps 1 to 5. - A client hosts the add-in files on its own web address and deploys the manifest through the Microsoft 365 admin center, under Integrated apps. - For the dry run, the test site is the host. Deploy the test site's manifest, manifest.xml at https://timothythomas1968.github.io/smo-hub-addin-test/, through Integrated apps to yourself and Test Lead. Your side…",
+"title": "Install TransitionSuite (your IT)",
+"text": "Your IT team follows your install guide: Whisper Consulting writes it for your setup from your answers to our IT questionnaire, so it covers only what you use. At the end, IT runs the installation checker, which confirms every part is set up. It can take a few hours for a newly deployed add-in to appear in Excel. That wait is Microsoft's.",
 "kind": "Guide",
 "guide": "Getting started"
 },
 {
 "title": "Open the empty Hub (programme office)",
-"text": "Download TransitionSuite-Hub-UK-blank-with-panel.xlsx from the test site's workbooks/ folder, and the DEMO beside it. Save both in the same folder: every sheet links to the same sheet in the DEMO. Open the Hub. What you should see: the Hub opens on Home and the TransitionSuite panel opens by itself, on the set-up wizard.",
+"text": "Open the Hub from the folder IT set up for it (usually TransitionSuite Hub on the programme site), not from a copy on your own computer. The DEMO sits beside it: every sheet links to the same sheet in the DEMO. What you should see: the Hub opens on Home and the TransitionSuite panel opens by itself, on the set-up wizard. If it doesn't, choose TransitionSuite on Excel's Home tab.",
 "kind": "Guide",
 "guide": "Getting started"
 },
@@ -1220,19 +1256,13 @@
 },
 {
 "title": "The first month (programme office, with the leads)",
-"text": "Follow USER-GUIDE.md, steps 1 to 15. For a dry run, the useful ones to time are: - move to the reporting month (step 1); - ask the leads for reports (step 3) and bring one in (step 4); - record a change request (step 7); - clear the data quality errors (step 13); - make one governance pack, printed and as PowerPoint (step 15).",
+"text": "Follow the user guide, The month, step by step (steps 1 to 15). The ones most people try first: - move to the reporting month (step 1); - ask the leads for reports (step 3) and bring one in (step 4); - record a change request (step 7); - clear the data quality errors (step 13); - make one governance pack, printed and as PowerPoint (step 15).",
 "kind": "Guide",
 "guide": "Getting started"
 },
 {
-"title": "The Connected level (optional; client IT, then the programme office)",
-"text": "Only if the client wants leads and executives in Teams or a web page. Follow CONNECTED-SETUP.md. It goes into the programme's existing team and site: - Client IT: - the app registration (Sites.Selected, redirect to the host's auth.html); - the lists script, tools/connected/setup-lists.ps1, on the programme site, with the team's Owners as the office and its Members as the leads; - the Teams app pac…",
-"kind": "Guide",
-"guide": "Getting started"
-},
-{
-"title": "After the dry run",
-"text": "Send back the timings and the \"where it got complicated\" notes. Each one becomes either a fix to the product or a line in this guide.",
+"title": "The Connected level (optional)",
+"text": "Only if leads and executives use TransitionSuite in Teams or a web page. Your IT sets up the site, the app registration and the Teams app as part of the installation. Then: - Programme office: Reports › Connected level. Type the three site details (your install guide lists them), choose Save, then Publish now. Choose which parts are published: Finance is off unless you switch it on, and the change…",
 "kind": "Guide",
 "guide": "Getting started"
 },

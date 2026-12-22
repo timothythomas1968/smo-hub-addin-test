@@ -503,3 +503,10 @@ button.m-cal-what { cursor: pointer; }
   .m-actions .btn { flex: 1 1 100%; min-height: 44px; }
 }
 @media print { .m-tabbar, .m-sheet-back { display: none !important; } }
+
+/* customised reports (reportblocks.js): blocks are never split across printed pages */
+.rb-block, .rb-head { break-inside: avoid; page-break-inside: avoid; }
+#print-root .rb-flow { display: flex; flex-wrap: wrap; gap: 12px; }
+#print-root .rb-break { display: none; }
+.rb-paper .card { box-shadow: none; }
+.rb-paper .invoice-page { border: 0 !important; padding: 0 !important; box-shadow: none !important; }

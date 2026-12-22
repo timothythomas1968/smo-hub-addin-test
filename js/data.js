@@ -5,8 +5,8 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle } from './util.js?v=0.16.0.20261216183235';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.16.0.20261216183235';
+import { ed, isUS, setTeam, setCycle } from './util.js?v=0.17.0.20261222150925';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.0.20261222150925';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -432,8 +432,15 @@ export class Store {
       return get0(k);
     };
     src.setSetting = async (k, v) => {
-      await set0(k, v);
       const t = store.t.tblSettings;
+      // a picture on a customised report (reportblocks.js) is kept in parts in the table only, so the document settings don't fill
+      // up; where the table has no room (an older Hub) it goes to the document settings instead (it then shows in Excel only)
+      if (t && String(k).startsWith('report-pic-')) {
+        const text = v == null ? '' : JSON.stringify(v);
+        try { const r = row(k); if (r) await store.save('tblSettings', r.i, { Value: text }, { force: true }); else if (text) await store.add('tblSettings', { Setting: k, Value: text }); return; }
+        catch (e) { await set0(k, v); return; }
+      }
+      await set0(k, v);
       if (!t || !inCells(k)) return;
       const text = v == null ? '' : JSON.stringify(v);
       if (text.length > 32000) return;   // longer than a cell holds: the document setting keeps it

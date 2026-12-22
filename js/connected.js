@@ -5,12 +5,12 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.16.0.20261216183235';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.16.0.20261216183235';
-import { isoToSerial, ed } from './util.js?v=0.16.0.20261216183235';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.16.0.20261216183235';
-import { open as openXlsx } from './xlsxread.js?v=0.16.0.20261216183235';
-import { inWindow, panelToken } from './window.js?v=0.16.0.20261216183235';
+import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.17.0.20261222150925';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.17.0.20261222150925';
+import { isoToSerial, ed } from './util.js?v=0.17.0.20261222150925';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.0.20261222150925';
+import { open as openXlsx } from './xlsxread.js?v=0.17.0.20261222150925';
+import { inWindow, panelToken } from './window.js?v=0.17.0.20261222150925';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -157,7 +157,10 @@ export async function buildSnapshot(store) {
     let rows = t.rows.filter((r) => r.v.some((x) => x !== '' && x != null));
     if (n === 'tblSettings') {
       const shown = SETTINGS_SHOWN.filter((k) => !(withheld.finance && k === 'fin-comm'));
-      rows = rows.filter((r) => shown.includes(String(r.v[t.idx.Setting] ?? '')));
+      // report layouts and their pictures (reportblocks.js), so Teams shows each report as the programme office laid it out;
+      // not the Finance report's when Finance is not published
+      const report = (k) => /^report-(layout|pic)-/.test(k) && !(withheld.finance && /^report-(layout|pic)-fin\b/.test(k));
+      rows = rows.filter((r) => { const k = String(r.v[t.idx.Setting] ?? ''); return shown.includes(k) || report(k); });
     }
     tables[n] = { sheet: t.sheet, headers: t.headers, size: t.rows.length,
       rows: rows.map((r) => ({ i: r.i, v: blank.size ? r.v.map((x, j) => (blank.has(j) ? '' : x)) : r.v, f: r.f.map((x) => (x ? '1' : '0')).join('') })) };

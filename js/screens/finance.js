@@ -1,11 +1,12 @@
 // Finance (Tim, 0.9.5 feedback): the Teams Finance report, inside the Hub. Read only, worked out live from the registers (findata.js):
 // TSA fees forecast for every year the programme runs, against the current plan or the original contract, the reverse services we
 // provide, invoiced actuals, work orders and one-off separation costs. The governance pack's fees section drills into it by year.
-import { h, fmtMoney, fmtMonth, fmtDate, ed, team } from '../util.js?v=0.16.0.20261216183235';
-import { COL, columns, stackColumns, meter } from '../charts.js?v=0.16.0.20261216183235';
-import { financeData, ptOn } from '../findata.js?v=0.16.0.20261216183235';
-import { mshort } from './health.js?v=0.16.0.20261216183235';
-import { commentBox, publishBar } from '../comments.js?v=0.16.0.20261216183235';
+import { h, fmtMoney, fmtMonth, fmtDate, ed, team, classLine, theTeam } from '../util.js?v=0.17.0.20261222150925';
+import { COL, columns, stackColumns, meter } from '../charts.js?v=0.17.0.20261222150925';
+import { financeData, ptOn } from '../findata.js?v=0.17.0.20261222150925';
+import { mshort } from './health.js?v=0.17.0.20261222150925';
+import { publishBar } from '../comments.js?v=0.17.0.20261222150925';
+import { getLayout, drawBlocks, reportBody, reportButtons } from '../reportblocks.js?v=0.17.0.20261222150925';
 
 const ui = { cmp: 'plan', year: null };
 
@@ -52,45 +53,46 @@ export default {
       td(m(y.rev), true), PT ? td(y.pt ? m(y.pt) : '–', true) : null, td(y.wo ? m(y.wo) : '–', true), td(m(y.oc), true)));
     const qRows = quarters.map((q) => h('tr', td(q.key), td(m(q[ui.cmp]), true), td(m(q.fc), true), td(q.hasAct ? m(q.act) : '–', true), td(m(q.rev), true), PT ? td(q.pt ? m(q.pt) : '–', true) : null, td(q.wo ? m(q.wo) : '–', true), td(m(q.oc), true)));
 
-    // the programme office's comment under each section (Tim, 8 Dec 2026): a box in the Hub, read-only text in Teams (comments.js)
-    const cm = (section) => commentBox(ctx, 'fin-comm', section, { placeholder: `${team()} comment: what these figures mean (optional)` });
-    const page = h('div.page',
-      h('div.page-head',
-        h('div', h('h1', 'Finance'), h('p.lede', `TSA fees, the reverse services we provide, ${PT ? 'pass-through expenses, ' : ''}work orders and one-off separation costs, worked out from the registers. Read only. Today ${fmtDate(F.T)}; reporting month ${fmtMonth(F.RD)}.`)),
-        h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-end' } }, h('span.small', { style: { color: '#C9D6E6' } }, 'Compare the forecast with'), seg)),
-      h('div.tiles', F.years.map(yearTile)),
-      h('div.tiles',
-        h('div.tile', h('span.tile-label', 'Monthly run-rate now'), h('span.tile-value', s(F.runRate)), h('span.tile-sub', `forward services · ${F.liveNow} running${F.revRate ? ` · reverse ${s(F.revRate)} a month` : ''}`)),
-        h('div.tile', { class: F.cap && total('fc') > F.cap ? 'red' : null }, h('span.tile-label', 'All TSA fees, forecast'), h('span.tile-value', s(total('fc'))),
-          F.cap ? h('span.tile-sub', `fee cap ${s(F.cap)} · ${Math.round(total('fc') / F.cap * 100)}% used`, h('br'), meter(total('fc'), F.cap, { width: 150, height: 6, label: 'Forecast against the fee cap' })) : h('span.tile-sub', 'no fee cap set')),
-        F.pt.length ? h('div.tile', { class: F.pt.some((p) => p.after === 'Check') ? 'amber' : null }, h('span.tile-label', 'Pass-through'), h('span.tile-value', s(total('pt'))),
-          h('span.tile-sub', `${F.pt.length} charge${F.pt.length === 1 ? '' : 's'} · ${s(F.ptRate)} in ${fmtMonth(F.T)}${F.pt.some((p) => p.after === 'Check') ? ` · ${F.pt.filter((p) => p.after === 'Check').length} run past their exit` : ''}`)) : null,
-        h('div.tile', h('span.tile-label', 'Work orders'), h('span.tile-value', s(F.wo.reduce((a, w) => a + w.amount, 0))), h('span.tile-sub', `${F.wo.length} approved or quoted`)),
-        h('div.tile', h('span.tile-label', 'One-off separation costs'), h('span.tile-value', s(F.oneoff.fac)), h('span.tile-sub', `forecast at completion · budget ${s(F.oneoff.budget)} · spent ${s(F.oneoff.actual)}`))),
-      h('p.small.muted', `${cmpLabel}: ${CMP[ui.cmp][1]}.${ui.cmp === 'plan' && F.baseline && F.baseline.original ? ` Current baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}: ${F.baseline.reason || F.baseline.name}` : ''} Select a year to see its quarters.`),
-      h('div.row-wrap', { style: { alignItems: 'flex-start' } },
-        h('section.card', { style: { flex: '2 1 460px', minWidth: 0, overflowX: 'auto' } },
-          h('h2.cap', ui.year ? `Expenses by quarter · ${ui.year}` : 'Expenses by quarter'), stack,
-          key([[COL.navy, 'TSA fees (invoiced, then forecast)'], ...(PT ? [[COL.a, 'Pass-through']] : []), [COL.blue, 'Work orders'], [COL.soft, 'One-off separation costs']])),
-        h('section.card', { style: { flex: '1 1 300px', minWidth: 0, overflowX: 'auto' } },
-          h('h2.cap', 'TSA fees by year'), byYear, key([[COL.n, cmpLabel], [COL.navy, 'Forecast'], [COL.g, 'Invoiced']]))),
-      h('section.card', { style: { overflowX: 'auto' } }, h('h2.cap', 'By year'),
-        h('table.grid', h('thead', h('tr', th('Year'), th(cmpLabel, 1), th('Forecast', 1), th('Invoiced', 1), th('Forecast less ' + cmpLabel.toLowerCase(), 1), th('Reverse (we provide)', 1), PT ? th('Pass-through', 1) : null, th('Work orders', 1), th('One-off costs', 1))),
+    // the standard blocks (Customise this report, reportblocks.js); the keys are the sections' comment keys, as before 0.17.0
+    const summaryTiles = (o) => h('div',
+      o.hide.has('tile:Years') ? null : h('div.tiles', F.years.map(yearTile)),
+      h('div.tiles', { style: { marginTop: '12px' } }, [
+        ['tile:Monthly run-rate now', h('div.tile', h('span.tile-label', 'Monthly run-rate now'), h('span.tile-value', s(F.runRate)), h('span.tile-sub', `forward services · ${F.liveNow} running${F.revRate ? ` · reverse ${s(F.revRate)} a month` : ''}`))],
+        ['tile:All TSA fees, forecast', h('div.tile', { class: F.cap && total('fc') > F.cap ? 'red' : null }, h('span.tile-label', 'All TSA fees, forecast'), h('span.tile-value', s(total('fc'))),
+          F.cap ? h('span.tile-sub', `fee cap ${s(F.cap)} · ${Math.round(total('fc') / F.cap * 100)}% used`, h('br'), meter(total('fc'), F.cap, { width: 150, height: 6, label: 'Forecast against the fee cap' })) : h('span.tile-sub', 'no fee cap set'))],
+        ['tile:Pass-through', F.pt.length ? h('div.tile', { class: F.pt.some((p) => p.after === 'Check') ? 'amber' : null }, h('span.tile-label', 'Pass-through'), h('span.tile-value', s(total('pt'))),
+          h('span.tile-sub', `${F.pt.length} charge${F.pt.length === 1 ? '' : 's'} · ${s(F.ptRate)} in ${fmtMonth(F.T)}${F.pt.some((p) => p.after === 'Check') ? ` · ${F.pt.filter((p) => p.after === 'Check').length} run past their exit` : ''}`)) : null],
+        ['tile:Work orders', h('div.tile', h('span.tile-label', 'Work orders'), h('span.tile-value', s(F.wo.reduce((a, w) => a + w.amount, 0))), h('span.tile-sub', `${F.wo.length} approved or quoted`))],
+        ['tile:One-off separation costs', h('div.tile', h('span.tile-label', 'One-off separation costs'), h('span.tile-value', s(F.oneoff.fac)), h('span.tile-sub', `forecast at completion · budget ${s(F.oneoff.budget)} · spent ${s(F.oneoff.actual)}`))]]
+        .filter(([k, el]) => el && !o.hide.has(k)).map(([, el]) => el)),
+      h('p.small.muted', { style: { marginTop: '8px' } }, `${cmpLabel}: ${CMP[ui.cmp][1]}.${ui.cmp === 'plan' && F.baseline && F.baseline.original ? ` Current baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}: ${F.baseline.reason || F.baseline.name}` : ''} Select a year to see its quarters.`));
+    const STD = [
+      { key: 'Summary', title: 'Summary', what: 'A tile for each year, and the totals', flex: '1 1 100%',
+        tiles: ['tile:Years', 'tile:Monthly run-rate now', 'tile:All TSA fees, forecast', 'tile:Pass-through', 'tile:Work orders', 'tile:One-off separation costs'], build: summaryTiles },
+      { key: 'Expenses by quarter', title: 'Expenses by quarter', suffix: ui.year ? String(ui.year) : '', what: 'TSA fees, pass-through, work orders and one-off costs', flex: '2 1 460px',
+        build: () => h('div', { style: { overflowX: 'auto' } }, stack, key([[COL.navy, 'TSA fees (invoiced, then forecast)'], ...(PT ? [[COL.a, 'Pass-through']] : []), [COL.blue, 'Work orders'], [COL.soft, 'One-off separation costs']])) },
+      { key: 'TSA fees by year', title: 'TSA fees by year', what: 'Plan, forecast and invoiced', flex: '1 1 300px',
+        build: () => h('div', { style: { overflowX: 'auto' } }, byYear, key([[COL.n, cmpLabel], [COL.navy, 'Forecast'], [COL.g, 'Invoiced']])) },
+      { key: 'By year', title: 'By year', what: 'The figures for each year', flex: '1 1 100%',
+        build: () => h('div', { style: { overflowX: 'auto' } }, h('table.grid', h('thead', h('tr', th('Year'), th(cmpLabel, 1), th('Forecast', 1), th('Invoiced', 1), th('Forecast less ' + cmpLabel.toLowerCase(), 1), th('Reverse (we provide)', 1), PT ? th('Pass-through', 1) : null, th('Work orders', 1), th('One-off costs', 1))),
           h('tbody', yearRows),
-          h('tfoot', h('tr', td(h('b', 'Total')), td(m(total(ui.cmp)), true), td(m(total('fc')), true), td(m(total('act')), true), td(m(total('fc') - total(ui.cmp)), true), td(m(total('rev')), true), PT ? td(m(total('pt')), true) : null, td(m(total('wo')), true), td(m(total('oc')), true))))),
-      h('section.card', { style: { overflowX: 'auto' } }, h('h2.cap', ui.year ? `By quarter · ${ui.year}` : 'By quarter'),
-        h('table.grid', h('thead', h('tr', th('Quarter'), th(cmpLabel, 1), th('Forecast', 1), th('Invoiced', 1), th('Reverse', 1), PT ? th('Pass-through', 1) : null, th('Work orders', 1), th('One-off costs', 1))), h('tbody', qRows))),
-      h('p.small.muted', ed(`Prepared by ${team()} with TransitionSuite. Fees are monthly fees in the reporting currency for each month a service runs, with the extension mark-ups (or the rate a forum agreed) after the initial term, as on the TSA Cost Tracker.${F.mkSaved > 0 ? ` Mark-ups waived or reduced by forums: ${m(F.mkSaved)}.` : ''}`)));
-    // a comment under every section, keyed by its heading without the year it is showing
-    page.querySelectorAll('section.card').forEach((sec) => {
-      const t = sec.querySelector('h2'); if (!t) return;
-      const box = cm(String(t.textContent).split(' · ')[0].trim()); if (box) sec.appendChild(box);
-    });
-    // a comment on the year tiles, and the Publish button (only when the Connected level is set up)
-    const tilesBox = cm('Summary');
-    const head = page.querySelector('.page-head');
-    if (tilesBox) { const wrap = h('section.card.fin-summary-comm', h('h2.cap', 'Summary'), tilesBox); page.insertBefore(wrap, page.querySelector('p.small.muted')); }
-    const bar = publishBar(ctx); if (bar && head) head.after(bar);
-    return page;
+          h('tfoot', h('tr', td(h('b', 'Total')), td(m(total(ui.cmp)), true), td(m(total('fc')), true), td(m(total('act')), true), td(m(total('fc') - total(ui.cmp)), true), td(m(total('rev')), true), PT ? td(m(total('pt')), true) : null, td(m(total('wo')), true), td(m(total('oc')), true))))) },
+      { key: 'By quarter', title: 'By quarter', suffix: ui.year ? String(ui.year) : '', what: 'The figures for each quarter', flex: '1 1 100%',
+        build: () => h('div', { style: { overflowX: 'auto' } }, h('table.grid', h('thead', h('tr', th('Quarter'), th(cmpLabel, 1), th('Forecast', 1), th('Invoiced', 1), th('Reverse', 1), PT ? th('Pass-through', 1) : null, th('Work orders', 1), th('One-off costs', 1))), h('tbody', qRows))) }];
+    const PRESETS = { 'Finance committee': ['Summary', 'Expenses by quarter', 'By year', 'By quarter'], 'CFO (one page)': ['Summary', 'TSA fees by year', 'By year'] };
+    const lay = getLayout(store, 'fin', STD);
+    const sheet = h('div', { id: 'fin-sheet' }, h('div.pack-page.invoice-page', { style: { background: '#fff', border: '1px solid var(--line)', borderRadius: '4px', padding: '26px 30px', display: 'flex', flexDirection: 'column', gap: '16px' } },
+      h('div.rb-head', { style: { borderBottom: '3px solid var(--navy)', paddingBottom: '12px' } },
+        h('div.small', { style: { fontWeight: 700, letterSpacing: '1px', color: 'var(--muted)' } }, `${(n.ProgName || '').toUpperCase()} · FINANCE REPORT · ${fmtMonth(F.RD).toUpperCase()}`),
+        h('div', { style: { fontSize: '20px', fontWeight: 700, color: 'var(--navy)', marginTop: '4px' } }, `TSA fees forecast ${s(total('fc'))} over the programme${F.cap ? `, ${Math.round(total('fc') / F.cap * 100)}% of the fee cap` : ''}; ${s(F.runRate)} a month now. Compared with the ${cmpLabel.toLowerCase()}.`)),
+      drawBlocks(ctx, 'fin', STD, lay, { comments: 'fin-comm' }),
+      h('div.rb-foot', classLine(store) ? h('div.small', { style: { fontWeight: 600, letterSpacing: '0.5px' } }, classLine(store)) : null,
+        h('p.small.muted', ed(`Prepared by ${theTeam()} with TransitionSuite. Fees are monthly fees in the reporting currency for each month a service runs, with the extension mark-ups (or the rate a forum agreed) after the initial term, as on the TSA Cost Tracker.${F.mkSaved > 0 ? ` Mark-ups waived or reduced by forums: ${m(F.mkSaved)}.` : ''}`)))));
+    return h('div.page',
+      h('div.page-head',
+        h('div', h('h1', 'Finance'), h('p.lede', `TSA fees, the reverse services we provide, ${PT ? 'pass-through expenses, ' : ''}work orders and one-off separation costs, worked out from the registers. Read only. Today ${fmtDate(F.T)}; reporting month ${fmtMonth(F.RD)}. Layout: ${lay.name}.`)),
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-end' } }, h('span.small', { style: { color: '#C9D6E6' } }, 'Compare the forecast with'), seg,
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, ...reportButtons(ctx, 'fin')))),
+      publishBar(ctx), reportBody(ctx, 'fin', STD, lay, PRESETS, sheet, `Finance report ${fmtMonth(F.RD)}`));
   }
 };

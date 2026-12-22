@@ -1,9 +1,9 @@
 // Home: the month at a glance, built live from the workbook.
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.16.0.20261216183235';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates } from '../counts.js?v=0.16.0.20261216183235';
-import { readinessOf } from '../readiness.js?v=0.16.0.20261216183235';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.16.0.20261216183235';
-import * as C from '../connected.js?v=0.16.0.20261216183235';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.17.0.20261222150925';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates } from '../counts.js?v=0.17.0.20261222150925';
+import { readinessOf } from '../readiness.js?v=0.17.0.20261222150925';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.0.20261222150925';
+import * as C from '../connected.js?v=0.17.0.20261222150925';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's

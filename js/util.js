@@ -118,7 +118,7 @@ export const GLOSS = [['Fortnightly', 'Every two weeks'], ['fortnightly', 'every
   ['Operationalisation', 'Operationalization'], ['operationalisation', 'operationalization'], ['prioritis', 'prioritiz'],
   ['colour', 'color'], ['Colour', 'Color'], ['behaviour', 'behavior'], ['centre', 'center'], ['licence', 'license'], ['Licence', 'License'],
   ['authoris', 'authoriz'], ['summaris', 'summariz'], ['recognis', 'recogniz'], ['cancelled', 'canceled'], ['Cancelled', 'Canceled'],
-  ['judgement', 'judgment'], ['catalogue', 'catalog']];
+  ['judgement', 'judgment'], ['catalogue', 'catalog'], ['customis', 'customiz'], ['Customis', 'Customiz'], ['CUSTOMIS', 'CUSTOMIZ']];
 // Whole words only, so "ticket" and "sticky" are left alone. Same as GLOSS_WORDS in hub3_a.py.
 export const GLOSS_WORDS = { tick: 'check', ticks: 'checks', ticked: 'checked', ticking: 'checking', untick: 'uncheck', unticked: 'unchecked',
   grey: 'gray', greyed: 'grayed', greys: 'grays' };
@@ -308,12 +308,15 @@ function printCopy(node) {
   return c;
 }
 
-export function printNode(node, title) {
-  if (printNeedsFile()) { saveAsPage(printCopy(node), title); return; }
+export function printNode(node, title, opts = {}) {
+  const copy = printCopy(node);
+  // a chosen paper size (Preview PDF on the reports: Letter or A4)
+  if (opts.paper) { const st = document.createElement('style'); st.textContent = `@page { size: ${opts.paper === 'A4' ? 'A4' : 'letter'}; margin: 0; }`; copy.prepend(st); }
+  if (printNeedsFile()) { saveAsPage(copy, title); return; }
   document.getElementById('print-root')?.remove();
   const root = document.createElement('div');
   root.id = 'print-root';
-  root.appendChild(printCopy(node));
+  root.appendChild(copy);
   document.body.appendChild(root);
   document.body.classList.add('printing');
   const done = () => { document.body.classList.remove('printing'); root.remove(); window.removeEventListener('afterprint', done); };
@@ -384,17 +387,20 @@ export function openMail(url) {
 
 /** Logos (security review R3): PNG or JPG only, told apart by the file's own first bytes, not its name, and under 300 KB.
  *  Anything else (an SVG, which can carry code, or a renamed file) is refused. Resolves to a data URL, or rejects with a message. */
-export function readLogo(file) {
+export function readLogo(file) { return readImage(file, { maxKB: 300, what: 'logo' }); }
+
+/** A picture for a report (reportblocks.js), checked the same way as a logo: PNG or JPG by its first bytes, under maxKB. */
+export function readImage(file, { maxKB = 300, what = 'picture' } = {}) {
   return new Promise((ok, no) => {
     if (!file) return no(new Error('No file chosen'));
-    if (file.size > 300 * 1024) return no(new Error('Please use a logo under 300 KB'));
+    if (file.size > maxKB * 1024) return no(new Error(`Please use a ${what} under ${maxKB} KB`));
     const rd = new FileReader();
     rd.onerror = () => no(new Error('That file could not be read'));
     rd.onload = () => {
       const b = new Uint8Array(rd.result);
       const png = b.length > 8 && [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A].every((x, i) => b[i] === x);
       const jpg = b.length > 3 && b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF;
-      if (!png && !jpg) return no(new Error('Please use a PNG or JPG logo'));
+      if (!png && !jpg) return no(new Error(`Please use a PNG or JPG ${what}`));
       let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
       ok(`data:image/${png ? 'png' : 'jpeg'};base64,${btoa(bin)}`);
     };
