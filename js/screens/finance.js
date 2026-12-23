@@ -1,13 +1,13 @@
 // Finance (Tim, 0.9.5 feedback): the Teams Finance report, inside the Hub. Read only, worked out live from the registers (findata.js):
 // TSA fees forecast for every year the programme runs, against the current plan or the original contract, the reverse services we
 // provide, invoiced actuals, work orders and one-off separation costs. The governance pack's fees section drills into it by year.
-import { h, fmtMoney, fmtMonth, fmtDate, ed, team, classLine, theTeam } from '../util.js?v=0.17.6.20261223130905';
-import { feeSides } from '../counts.js?v=0.17.6.20261223130905';
-import { COL, columns, stackColumns, meter } from '../charts.js?v=0.17.6.20261223130905';
-import { financeData, ptOn } from '../findata.js?v=0.17.6.20261223130905';
-import { mshort } from './health.js?v=0.17.6.20261223130905';
-import { publishBar } from '../comments.js?v=0.17.6.20261223130905';
-import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.6.20261223130905';
+import { h, fmtMoney, fmtMonth, fmtDate, ed, team, classLine, theTeam } from '../util.js?v=0.17.7.20261223142758';
+import { feeSides } from '../counts.js?v=0.17.7.20261223142758';
+import { COL, columns, stackColumns, meter } from '../charts.js?v=0.17.7.20261223142758';
+import { financeData, ptOn } from '../findata.js?v=0.17.7.20261223142758';
+import { mshort } from './health.js?v=0.17.7.20261223142758';
+import { publishBar } from '../comments.js?v=0.17.7.20261223142758';
+import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.7.20261223142758';
 
 const ui = { cmp: 'plan', year: null };
 
@@ -39,7 +39,7 @@ export default {
     const PT = ptOn(store);   // pass-through switched off on Start Here: no column, no colour (test 72)
     const quarters = ui.year ? F.quarters.filter((q) => q.key.endsWith(String(ui.year))) : F.quarters;
     const stack = stackColumns(quarters.map((q) => ({ label: q.key.replace(' 20', ' ’'), parts: [
-      SD.seller ? { v: q.rev, c: COL.navy, label: 'Reverse services (we pay)' } : { v: q.fees, c: COL.navy, label: 'TSA fees (invoiced, then forecast)' }, ...(PT ? [{ v: q.pt, c: COL.a, label: 'Pass-through' }] : []), ...(WO ? [{ v: q.wo, c: COL.blue, label: 'Work orders' }] : []), ...(CL ? [{ v: q.oc, c: COL.soft, label: 'One-off separation costs' }] : [])] })),
+      SD.seller ? { v: q.rev, c: COL.navy, label: 'Reverse services (we pay)' } : { v: q.fees, c: COL.navy, label: (INV ? 'TSA fees (invoiced, then forecast)' : 'TSA fees (forecast)') }, ...(PT ? [{ v: q.pt, c: COL.a, label: 'Pass-through' }] : []), ...(WO ? [{ v: q.wo, c: COL.blue, label: 'Work orders' }] : []), ...(CL ? [{ v: q.oc, c: COL.soft, label: 'One-off separation costs' }] : [])] })),
     { width: Math.max(420, quarters.length * 64), height: 230, fmt: s, label: 'Expenses by quarter' });
     const byYear = columns(F.years.map((y) => ({ label: String(y.key), bars: [{ v: y[ui.cmp], c: COL.n, label: cmpLabel }, { v: y.fc, c: COL.navy, label: 'Forecast' }, ...(INV ? [{ v: y.act, c: COL.g, label: 'Invoiced' }] : [])] })),
       { width: Math.max(300, F.years.length * 120), height: 170, fmt: s, label: 'TSA fees by year' });
@@ -72,7 +72,7 @@ export default {
       { key: 'Summary', title: 'Summary', what: 'A tile for each year, and the totals', flex: '1 1 100%',
         tiles: ['tile:Years', 'tile:Monthly run-rate now', 'tile:All TSA fees, forecast', 'tile:Pass-through', 'tile:Work orders', 'tile:One-off separation costs'], build: summaryTiles },
       { key: 'Expenses by quarter', title: 'Expenses by quarter', suffix: ui.year ? String(ui.year) : '', what: `${SD.seller ? 'Reverse services' : 'TSA fees'}, pass-through, work orders and one-off costs`, flex: '2 1 460px',
-        build: () => h('div', { style: { overflowX: 'auto' } }, stack, key([[COL.navy, SD.seller ? 'Reverse services (we pay)' : 'TSA fees (invoiced, then forecast)'], ...(PT ? [[COL.a, 'Pass-through']] : []), ...(WO ? [[COL.blue, 'Work orders']] : []), ...(CL ? [[COL.soft, 'One-off separation costs']] : [])]), SD.seller ? h('div.small.muted', { style: { marginTop: '4px' } }, 'The TSA fees we receive are income, so they are not in this chart: see TSA fees by year.') : null) },
+        build: () => h('div', { style: { overflowX: 'auto' } }, stack, key([[COL.navy, SD.seller ? 'Reverse services (we pay)' : (INV ? 'TSA fees (invoiced, then forecast)' : 'TSA fees (forecast)')], ...(PT ? [[COL.a, 'Pass-through']] : []), ...(WO ? [[COL.blue, 'Work orders']] : []), ...(CL ? [[COL.soft, 'One-off separation costs']] : [])]), SD.seller ? h('div.small.muted', { style: { marginTop: '4px' } }, 'The TSA fees we receive are income, so they are not in this chart: see TSA fees by year.') : null) },
       { key: 'TSA fees by year', title: 'TSA fees by year', what: 'Plan, forecast and invoiced', flex: '1 1 300px',
         build: () => h('div', { style: { overflowX: 'auto' } }, byYear, key([[COL.n, cmpLabel], [COL.navy, 'Forecast'], ...(INV ? [[COL.g, 'Invoiced']] : [])])) },
       { key: 'By year', title: 'By year', what: 'The figures for each year', flex: '1 1 100%',

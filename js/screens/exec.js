@@ -4,15 +4,15 @@
 // Improved for the executives (Tim, 20 Nov 2026; build waves P2): the status trend over the last six reporting periods,
 // the top risks by score, cost against the fee cap and the budget, exits in the next 90 days with their readiness,
 // extensions requested and their cost, milestones slipping, and decisions overdue.
-import { statusRows } from '../rollreports.js?v=0.17.6.20261223130905';
-import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.6.20261223130905';
-import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.6.20261223130905';
-import { financeData } from '../findata.js?v=0.17.6.20261223130905';
-import { serviceCounts, feeSides } from '../counts.js?v=0.17.6.20261223130905';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.6.20261223130905';
-import { publishBar } from '../comments.js?v=0.17.6.20261223130905';
-import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.6.20261223130905';
-import { mshort } from './health.js?v=0.17.6.20261223130905';
+import { statusRows } from '../rollreports.js?v=0.17.7.20261223142758';
+import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.7.20261223142758';
+import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.7.20261223142758';
+import { financeData } from '../findata.js?v=0.17.7.20261223142758';
+import { serviceCounts, feeSides } from '../counts.js?v=0.17.7.20261223142758';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.7.20261223142758';
+import { publishBar } from '../comments.js?v=0.17.7.20261223142758';
+import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.7.20261223142758';
+import { mshort } from './health.js?v=0.17.7.20261223142758';
 
 
 export default {

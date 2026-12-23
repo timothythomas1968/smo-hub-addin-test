@@ -1,11 +1,11 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { statusRows } from '../rollreports.js?v=0.17.6.20261223130905';
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.6.20261223130905';
-import { packDeck } from '../packdeck.js?v=0.17.6.20261223130905';
-import { financeData } from '../findata.js?v=0.17.6.20261223130905';
-import { countTests, serviceCounts, COUNT_RULES, feeSides } from '../counts.js?v=0.17.6.20261223130905';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.6.20261223130905';
+import { statusRows } from '../rollreports.js?v=0.17.7.20261223142758';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.7.20261223142758';
+import { packDeck } from '../packdeck.js?v=0.17.7.20261223142758';
+import { financeData } from '../findata.js?v=0.17.7.20261223142758';
+import { countTests, serviceCounts, COUNT_RULES, feeSides } from '../counts.js?v=0.17.7.20261223142758';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.7.20261223142758';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -275,7 +275,7 @@ function costSection(store, tsa, cap, rec, drill = (t) => t) {
   });
   const fm = (v) => fmtMoney(v, sym);
   const yt = h('table', { style: { breakInside: 'avoid', width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' } },
-    h('thead', h('tr', ['Year', `Forward fees ${SD.fwdHow} (invoiced, then forecast)`, `Reverse fees ${SD.revHow}`].map((x, i) => h('th', { style: { textAlign: i ? 'right' : 'left', color: 'var(--muted)', fontSize: '11px', padding: '4px 6px', borderBottom: '1px solid var(--line)' } }, x)))),
+    h('thead', h('tr', ['Year', `Forward fees ${SD.fwdHow} (${n.Use_INV === 'N' ? 'forecast' : 'invoiced, then forecast'})`, `Reverse fees ${SD.revHow}`].map((x, i) => h('th', { style: { textAlign: i ? 'right' : 'left', color: 'var(--muted)', fontSize: '11px', padding: '4px 6px', borderBottom: '1px solid var(--line)' } }, x)))),
     h('tbody', Object.entries(years).map(([y, v]) => h('tr', [drill(y, 'finance', { year: Number(y) }), fm(v.f), fm(v.r)].map((c, i) => h('td', { style: { textAlign: i ? 'right' : 'left', padding: '6px', borderBottom: '1px solid var(--line-soft)' } }, c))))));
   // bar chart
   // by quarter while that fits (three years); a longer programme is charted by year (Tim, 20 Nov 2026: up to five years)

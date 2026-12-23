@@ -1,10 +1,10 @@
 // Consolidated WS Reporting (0.10 item 5): every workstream's status for a month, side by side, with a month picker.
 // The reporting month comes from the workstream reports; earlier months are the stored history and are read-only.
 // The sheet behind it is Consolidated WS Reporting (tblStatus).
-import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.6.20261223130905';
-import { buildForm } from '../form.js?v=0.17.6.20261223130905';
-import { reportsIn } from '../counts.js?v=0.17.6.20261223130905';
-import { statusFor, isStored, saveHistory } from '../rollreports.js?v=0.17.6.20261223130905';
+import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.7.20261223142758';
+import { buildForm } from '../form.js?v=0.17.7.20261223142758';
+import { reportsIn } from '../counts.js?v=0.17.7.20261223142758';
+import { statusFor, isStored, saveHistory, asSaved, workOnMonth } from '../rollreports.js?v=0.17.7.20261223142758';
 
 const T = 'tblStatus';
 const ui = { period: null, sel: null };
@@ -39,6 +39,7 @@ export default {
     const source = (r) => {
       const ws = r.get('Workstream');
       if (past) return `Stored for ${fmtMonth(ui.period)}`;
+      if (!r.sugg('Period')) return `As saved for ${fmtMonth(RP)}`;
       if (ws === ed('Programme')) return r.sugg('Summary') ? 'Suggested from the registers' : `Written by ${theTeam()}`;
       if (!r.sugg('Summary')) return `Written by ${theTeam()} for ${fmtMonth(RP)}`;
       return rin.has(ws) ? `From the ${fmtMonth(RP)} workstream report` : `No ${fmtMonth(RP)} report yet: suggested from the registers`;
@@ -79,6 +80,8 @@ export default {
         rin.waiting.map((c, i) => [i ? ', ' : '', h('button.drill', { type: 'button', onclick: () => go('report', { ws: c }) }, wsName[c] || c)]),
         '. Their cards show wording suggested from the registers until the report comes in.') : null,
       !past && !rin.waiting.length && rin.active.length ? h('div.banner.info', `All ${rin.active.length} workstream reports are in for ${fmtMonth(RP)}.`) : null,
+      !past && asSaved(store) ? h('div.banner.info', `You have gone back to ${fmtMonth(RP)}, so the cards show what was saved for it. Editing a card changes what is saved. A workstream report saved for ${fmtMonth(RP)} updates its card. `,
+        h('button.drill', { type: 'button', onclick: async () => { try { await workOnMonth(store); toast(`The ${fmtMonth(RP)} cards are worked out again from the reports and the registers.`); } catch (e) { toast('Could not do that: ' + (e.message || e), true); } ctx.rerender(); } }, `Still working on ${fmtMonth(RP)}? Work the cards out again`)) : null,
       cur.length ? null : h('div.banner.info', past ? 'No status was stored for this month.' : 'No workstream status for this month yet: it fills in as the workstream reports come in.'),
       h('div.row-wrap', { style: { alignItems: 'flex-start' } },
         h('div', { style: { flex: '999 1 560px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '12px', minWidth: 0 } }, cur.map(card)),

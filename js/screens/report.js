@@ -1,12 +1,12 @@
 // Workstream report: each lead's monthly status, entered into their section of the Workstream Reports sheet
 // (from there it flows into Consolidated WS Reporting and the RAID logs). The programme's team (SMO, IMO, PMO...) sets the reporting date here.
-import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle } from '../util.js?v=0.17.6.20261223130905';
-import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.6.20261223130905';
-import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.6.20261223130905';
-import { openReportImport } from '../wrimport.js?v=0.17.6.20261223130905';
-import { howToReport } from '../connected.js?v=0.17.6.20261223130905';
-import { reportsStale, startPeriod, reportedIn } from '../rollreports.js?v=0.17.6.20261223130905';
-import { planLate } from '../counts.js?v=0.17.6.20261223130905';
+import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle } from '../util.js?v=0.17.7.20261223142758';
+import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.7.20261223142758';
+import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.7.20261223142758';
+import { openReportImport } from '../wrimport.js?v=0.17.7.20261223142758';
+import { howToReport } from '../connected.js?v=0.17.7.20261223142758';
+import { reportsStale, startPeriod, touchStatus, reportedIn } from '../rollreports.js?v=0.17.7.20261223142758';
+import { planLate } from '../counts.js?v=0.17.7.20261223142758';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35;
@@ -233,6 +233,7 @@ function form(ctx, w, wsRow, s) {
       if (changed.length) await store.writeCells(SHEET, changed);
       // the reports on the sheet now belong to this reporting date (report history, build waves P6)
       if (store.names.WR_Period !== undefined && Number(store.names.WR_Period) !== Number(store.names.RD)) await store.writeNames([['WR_Period', Number(store.names.RD)]]);
+      await touchStatus(store, w.code);
       const added = anyNew ? await toRegister() : { risk: 0, iss: 0, dec: 0 };
       const nUpd = anyOpen ? await saveOpen(store, E) : 0;
       const nAdded = added.risk + added.iss + added.dec;

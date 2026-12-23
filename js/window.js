@@ -7,7 +7,7 @@
 const PART = 30000;   // characters per message part (well inside every platform's limit)
 const SETTINGS = ['tidy-tabs', 'ri-waive', 'ri-others', 'inv-taxable', 'office-name', 'logo', 'pack-sections', 'pack-comm'];
 // what the dialog may ask the panel to do: exactly the ExcelSource calls the screens use
-const CALLS = ['fileName', 'readNames', 'readTables', 'write', 'writeRows', 'readColumn', 'readRange', 'writeNames', 'writeNameItem', 'writeCells', 'clearReports', 'showRange', 'setVisibleSheets', 'setTabColours', 'setSetting', 'show'];
+const CALLS = ['fileName', 'readNames', 'readTables', 'write', 'writeRows', 'readColumn', 'readRange', 'writeNames', 'writeNameItem', 'writeCells', 'clearReports', 'resetToFormula', 'showRange', 'setVisibleSheets', 'setTabColours', 'setSetting', 'show'];
 
 export const MODE = (() => { try { return new URLSearchParams(location.search).get('mode') || ''; } catch (e) { return ''; } })();
 export const inWindow = MODE === 'window';
@@ -119,6 +119,7 @@ export class RelaySource {
   readTables(names) { return this.call('readTables', names); }
   writeRows(name, rows, unhide) { return this.call('writeRows', name, rows, unhide); }
   clearReports(sheet, secs) { return this.call('clearReports', sheet, secs); }
+  resetToFormula(name, cells, from) { return this.call('resetToFormula', name, cells, from); }
   readColumn(name, col) { return this.call('readColumn', name, col); }
   write(name, row, writes, unhide) { return this.call('write', name, row, writes, unhide); }
   readRange(sheet, addr) { return this.call('readRange', sheet, addr); }

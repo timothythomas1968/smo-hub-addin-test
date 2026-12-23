@@ -1,8 +1,8 @@
 // Change the reporting date: one dialog, opened from the title bar, Home or the workstream report.
 // The date lives in the name RD: typed in Home's title band since workbook v0.11 (before that, 'Consolidated WS Reporting'!B5).
 // It is written by name, so both work; every screen reports to its month.
-import { saveHistory } from './rollreports.js?v=0.17.6.20261223130905';
-import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates, dateProblem, askYes, ed } from './util.js?v=0.17.6.20261223130905';
+import { leaveMonth, enterMonth } from './rollreports.js?v=0.17.7.20261223142758';
+import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates, dateProblem, askYes, ed } from './util.js?v=0.17.7.20261223142758';
 
 const monthNo = (n) => { const d = fromSerial(n); return d ? d.getUTCFullYear() * 12 + d.getUTCMonth() : 0; };
 
@@ -39,19 +39,20 @@ export function openRDDialog(store, after) {
   setBtn.addEventListener('click', async () => {
     const v = isoToSerial(input.value);
     if (!v) { toast('Pick a date', true); return; }
-    if (isFar && !(await askYes('Outside the programme', warn.textContent, setBtn.textContent, 'Cancel', true))) return;   // X1-120
+    if (isFar && !(await askYes('Outside the programme', ed(`${fmtDate(v)} is outside the programme's own dates. Is that the date you want?`), setBtn.textContent, 'Cancel', true))) return;   // X1-120
     setBtn.disabled = true; busy = true; const no = back.querySelector('.btn:not(.btn-primary):not(.btn-sm)'); if (no) no.disabled = true;
     try {
       // a finished month is kept before the date moves on: its live rows still read as they did (P2-190, XF-055)
       let kept = 0;
-      if (RD && monthNo(v) > monthNo(RD)) { setBtn.textContent = `Saving ${fmtMonth(RD)} to history…`; try { kept = await saveHistory(store); } catch (e) { throw new Error(`${fmtMonth(RD)} could not be saved to history first (${e.message || e}), so the date was not changed`); } }
+if (RD && monthNo(v) !== monthNo(RD)) { setBtn.textContent = `Saving ${fmtMonth(RD)}…`; try { kept = await leaveMonth(store, v); } catch (e) { throw new Error(`${fmtMonth(RD)} could not be saved to history first (${e.message || e}), so the date was not changed`); } }
       await store.writeNames([['RD', v]]);
       await store.refresh();
+      if (RD && monthNo(v) !== monthNo(RD)) await enterMonth(store);
       busy = false; close();
       toast(`Reporting date set to ${fmtDate(v)}. Every screen now reports to ${monthly() ? '' : 'the '}${periodLabel(v)}.${kept ? ` ${fmtMonth(RD)} is saved in the history.` : ''}`);
       if (after) await after();
       // Connected level: leads and executives see the new period straight away (Tim, 4 Dec 2026)
-      import('./connected.js?v=0.17.6.20261223130905').then(async (C) => { if (!C.autoOn(C.connectConfig(store))) return; const line = C.autoLine(await C.autoPublish(store, 'new reporting date')); if (line) toast(line); }).catch(() => {});
+      import('./connected.js?v=0.17.7.20261223142758').then(async (C) => { if (!C.autoOn(C.connectConfig(store))) return; const line = C.autoLine(await C.autoPublish(store, 'new reporting date')); if (line) toast(line); }).catch(() => {});
     } catch (e) { busy = false; if (no) no.disabled = false; setBtn.disabled = false; toast('Could not set the date: ' + (e.message || e), true); }
   });
   const back = h('div.modal-back', { onclick: (e) => { if (e.target === back) close(); } },

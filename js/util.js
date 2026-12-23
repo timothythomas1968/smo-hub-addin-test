@@ -521,7 +521,7 @@ export function installSelectFix(force) {
   const close = () => { if (pop) { pop.remove(); pop = null; } if (owner) { owner.classList.remove('pick-open'); owner = null; } };
   const open = (sel) => {
     close();
-    owner = sel; sel.classList.add('pick-open');
+    owner = sel; owner.__open = sel.value; sel.classList.add('pick-open');
     const r = sel.getBoundingClientRect();
     pop = h('div.pick-pop', { role: 'listbox', 'aria-label': sel.getAttribute('aria-label') || 'Choose' });
     [...sel.options].forEach((o) => {
@@ -554,6 +554,7 @@ export function installSelectFix(force) {
   // on window, so an open list takes the key before anything else does: Escape and Enter close it, the arrows and letters move the highlight
   window.addEventListener('keydown', (e) => {
     if (!pop) return;
+    if (e.key === 'Escape' && owner && owner.value !== owner.__open) { const s = owner; s.value = s.__open; ['input', 'change'].forEach((ev) => s.dispatchEvent(new Event(ev, { bubbles: true }))); }   // backing out puts the old choice back
     if (e.key === 'Escape' || e.key === 'Enter') { close(); e.preventDefault(); e.stopImmediatePropagation(); } else if (e.key === 'Tab') close(); else setTimeout(follow);
   }, true);
   window.addEventListener('resize', close);

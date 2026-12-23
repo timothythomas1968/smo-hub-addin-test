@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.6.20261223130905';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.6.20261223130905';
-import { LIVE } from './live.js?v=0.17.6.20261223130905';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.7.20261223142758';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.7.20261223142758';
+import { LIVE } from './live.js?v=0.17.7.20261223142758';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -227,6 +227,19 @@ export class ExcelSource {
     });
   }
 
+  /** Cells of a table back to the formula they were built with, copied from the same column of row `from` (0-based), which is never
+   *  typed in; a column with no formula is emptied. cells: [{row, col}]. */
+  async resetToFormula(name, cells, from) {
+    return Excel.run(async (ctx) => {
+      const body = ctx.workbook.tables.getItem(name).getDataBodyRange(), cols = [...new Set(cells.map((c) => c.col))];
+      const src = Object.fromEntries(cols.map((c) => [c, body.getCell(from, c).load('formulasR1C1')]));
+      await ctx.sync();
+      pause(ctx);
+      for (const c of cells) { const f = src[c.col].formulasR1C1[0][0], cell = body.getCell(c.row, c.col); if (typeof f === 'string' && f.startsWith('=')) cell.formulasR1C1 = [[f]]; else cell.values = [['']]; }
+      await ctx.sync();
+    });
+  }
+
   async showRange(sheet, addr) {
     return Excel.run(async (ctx) => {
       let ws = ctx.workbook.worksheets.getItemOrNullObject(sheet);
@@ -383,7 +396,7 @@ export class PreviewSource {
   }
   async write(name, row, writes) {
     const r = this.snap.tables[name].full[row];
-    for (const w of writes) { r.v[w.col] = w.value; r.f[w.col] = false; }
+    for (const w of writes) { if (r.f[w.col]) (r.was = r.was || {})[w.col] = r.v[w.col]; r.v[w.col] = w.value; r.f[w.col] = false; }
     // the workbook works these out again by itself; the preview does it for the plan and the RAID with the edit form's rules (live.js)
     const L = /^tbl(Plan|Actions|Risks|Issues|Decisions)$/.test(name) && LIVE[name], H = this.snap.tables[name].headers; if (!L) return;
     const at = (hd) => { const i = H.indexOf(hd); return i >= 0 ? i : H.indexOf(ed(hd)); }, v = (hd) => { const i = at(hd); return i < 0 ? '' : r.v[i]; }, st = { names: this.snap.names };
@@ -426,6 +439,11 @@ export class PreviewSource {
     secs.forEach((x) => { x.cells.forEach((c) => { cells[c.addr] = ''; });
       const [a, b] = x.paste.split(':').map((v) => Number(v.slice(1))); for (let r = a; r <= b; r++) for (const L of 'LMNOPQRS') delete cells[L + r]; });
     if (Array.isArray(this.snap.names.WRS_Sum)) this.snap.names.WRS_Sum = this.snap.names.WRS_Sum.map(() => '');
+  }
+  async resetToFormula(name, cells) {   // the preview remembers what a suggestion said before it was typed over
+    const t = this.snap.tables[name], rows = t && (t.full || t.rows); if (!rows) return;
+    const first = rows.find((r) => r && r.f && cells.every((c) => r.f[c.col])) || { f: [] };
+    cells.forEach((c) => { const r = rows[c.row]; if (!r) return; const was = r.was && c.col in r.was; r.v[c.col] = was ? r.was[c.col] : ''; r.f[c.col] = was || !!first.f[c.col]; });
   }
   async showRange() { throw new Error('Preview only: open the add-in in Excel to jump to the worksheet.'); }
   getSetting(k) { try { return JSON.parse(localStorage.getItem('smohub.' + k)); } catch (e) { return null; } }
@@ -890,6 +908,16 @@ export class Store {
     await this.reloadNames();
   }
   showRange(sheet, addr) { return this.src.showRange(sheet, addr); }
+  /** cells: [{i, h}] of a table back to their formulas; say: the line for the change log. */
+  resetToFormula(name, cells, from, say) {
+    return this.queue(async () => {
+      const t = this.t[name]; this.lastWrite = Date.now();
+      await this.src.resetToFormula(name, cells.map((c) => ({ row: c.i, col: t.idx[c.h] })), from);
+      await this.writeLog([{ where: logPlace(this.schema, name), item: say, field: `${cells.length} cells`, from: 'typed', to: 'worked out by the Hub again' }]);
+      this.lastWrite = Date.now();
+      Object.keys(this.t).forEach((n) => this.stale.add(n)); await this.need([name]);
+    });
+  }
   clearReports(sheet, secs) {
     return this.queue(async () => {
       this.lastWrite = Date.now();
