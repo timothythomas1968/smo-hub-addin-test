@@ -2,8 +2,8 @@
 // closed, how many close soon, and how many are past their exit date. Home, the TSA register, the governance
 // pack (and later the executive summary, Teams and Finance) all use these, so the numbers always agree.
 // Counts run from today (asOf), not the reporting date. The workbook holds the same rules (Today, TSA Status).
-import { fmtDate, periodStart } from './util.js?v=0.17.7.20261223142758';
-import { reportsStale, reportedIn } from './rollreports.js?v=0.17.7.20261223142758';
+import { fmtDate, periodStart } from './util.js?v=0.17.8.20261223154237';
+import { reportsStale, reportedIn } from './rollreports.js?v=0.17.8.20261223154237';
 
 export const CLOSED = new Set(['Exited', 'Terminated']);
 export const isOpen = (r) => !CLOSED.has(r.get('Status'));
@@ -66,3 +66,7 @@ export function leadUpdated(r, store) {
 export function leadUpdates(store) {
   return ['tblRisks', 'tblIssues', 'tblDecisions'].flatMap((t) => (store.has(t) ? store.records(t).filter((r) => leadUpdated(r, store)) : []));
 }
+
+/** Vendor consents: one rule for Home, the workflow and the pack. A contract being replaced, or a wrong-pockets item, needs no consent. */
+export const needsConsent = (r) => !['Replace', 'Wrong pockets'].includes(r.get('Action needed'));
+export const consentOpen = (r) => r.get('Consent alert') === 'Outstanding' || !/^(Agreed|Not needed|Not required|Complete|Closed)/i.test(r.get('Status'));

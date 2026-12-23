@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.7.20261223142758';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.7.20261223142758';
-import { LIVE } from './live.js?v=0.17.7.20261223142758';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.8.20261223154237';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.8.20261223154237';
+import { LIVE } from './live.js?v=0.17.8.20261223154237';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -229,13 +229,16 @@ export class ExcelSource {
 
   /** Cells of a table back to the formula they were built with, copied from the same column of row `from` (0-based), which is never
    *  typed in; a column with no formula is emptied. cells: [{row, col}]. */
+  /** from: how many rows at the top of the table are worked out by formula. The formula is taken from the first of them, or the last row of the
+   *  table, that still has it: one fixed row failed once a saved month had been written over it (0.17.7, real Excel, 23 Dec 2026). */
   async resetToFormula(name, cells, from) {
     return Excel.run(async (ctx) => {
       const body = ctx.workbook.tables.getItem(name).getDataBodyRange(), cols = [...new Set(cells.map((c) => c.col))];
-      const src = Object.fromEntries(cols.map((c) => [c, body.getCell(from, c).load('formulasR1C1')]));
+      const top = body.getCell(0, 0).getResizedRange(from - 1, Math.max(...cols)).load('formulasR1C1'), last = body.getLastRow().load('formulasR1C1');
       await ctx.sync();
       pause(ctx);
-      for (const c of cells) { const f = src[c.col].formulasR1C1[0][0], cell = body.getCell(c.row, c.col); if (typeof f === 'string' && f.startsWith('=')) cell.formulasR1C1 = [[f]]; else cell.values = [['']]; }
+      const F = Object.fromEntries(cols.map((c) => [c, [...top.formulasR1C1, ...last.formulasR1C1].map((r) => r[c]).find((f) => typeof f === 'string' && f.startsWith('='))]));
+      for (const c of cells) { const f = F[c.col], cell = body.getCell(c.row, c.col); if (f) cell.formulasR1C1 = [[f]]; else cell.values = [['']]; }
       await ctx.sync();
     });
   }
@@ -746,7 +749,7 @@ export class Store {
     const key = t.live != null ? t.live : 0;
     const taken = new Set(list.map((x) => x.i).filter((x) => x != null));
     const now = list.some((x) => x.i == null) ? await this.fresh(name, key) : null;
-    const free = t.rows.filter((r) => (r.v[key] === '' || r.v[key] == null) && !taken.has(r.i) && (!now || now[r.i] === '' || now[r.i] == null)).map((r) => r.i);
+    const free = t.rows.filter((r) => (r.v[key] === '' || r.v[key] == null) && !taken.has(r.i) && r.i >= (opts.below || 0) && (!now || now[r.i] === '' || now[r.i] == null)).map((r) => r.i);
     let added = 0, updated = 0;
     const rows = [], logged = [];
     this.lastWrite = Date.now();

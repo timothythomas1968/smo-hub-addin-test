@@ -1,10 +1,10 @@
 // Home: the month at a glance, built live from the workbook.
-import { statusRows } from '../rollreports.js?v=0.17.7.20261223142758';
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail } from '../util.js?v=0.17.7.20261223142758';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate } from '../counts.js?v=0.17.7.20261223142758';
-import { readinessOf } from '../readiness.js?v=0.17.7.20261223142758';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.7.20261223142758';
-import * as C from '../connected.js?v=0.17.7.20261223142758';
+import { statusRows } from '../rollreports.js?v=0.17.8.20261223154237';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail } from '../util.js?v=0.17.8.20261223154237';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate, needsConsent, consentOpen } from '../counts.js?v=0.17.8.20261223154237';
+import { readinessOf } from '../readiness.js?v=0.17.8.20261223154237';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.8.20261223154237';
+import * as C from '../connected.js?v=0.17.8.20261223154237';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's
@@ -120,7 +120,7 @@ export default {
     const raidWaiting = suggested + fromReports + byLeads;   // the sheet's Home counts the same (polish_part.py leadUpd)
     const has = (t) => store.has ? store.has(t) : true;
     const crWaiting = has('tblChange') && use('Mod_CR') ? store.records('tblChange').filter((r) => r.get('Request type') !== 'Forecast change' && /^(New|Submitted|Pending|Under review|Raised|Draft)/i.test(r.get('Status'))).length : null;
-    const tpcOut = has('tblTPC') && use('Use_TPC') ? store.records('tblTPC').filter((r) => r.get('Consent alert') === 'Outstanding' || !/^(Agreed|Not needed|Not required|Complete|Closed)/i.test(r.get('Status'))).length : null;   // as the health check
+    const tpcOut = has('tblTPC') && use('Use_TPC') ? store.records('tblTPC').filter((r) => needsConsent(r) && consentOpen(r)).length : null;   // as the health check
     const drOn = has('tblDataReq') && use('Use_DR'), woOn = has('tblWO') && use('Use_WO');
     const drLate = (drOn ? store.records('tblDataReq').filter((r) => !/^(Delivered|Cancelled|Canceled|Withdrawn|Closed)/i.test(r.get('Status')) && Number(r.get('Due date')) && Number(r.get('Due date')) < T).length : 0)
       + (woOn ? store.records('tblWO').filter((r) => !/^(Complete|Cancelled|Canceled|Rejected|Closed)/i.test(r.get('Status')) && Number(r.get('Target completion')) && Number(r.get('Target completion')) < T).length : 0);

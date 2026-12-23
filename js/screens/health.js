@@ -1,11 +1,11 @@
 // Home's one-page health check: ten cards, each a number, a small chart and the few items that need attention.
 // Everything is worked out live from the workbook: alerts from today (asOf), reporting items from the reporting date (RD). Cards for parts of the Hub
 // a programme does not use (the Use_ set-up answers, or a tier without that sheet) are left out.
-import { markupRule } from '../findata.js?v=0.17.7.20261223142758';
-import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.7.20261223142758';
-import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.7.20261223142758';
-import { readinessOf } from '../readiness.js?v=0.17.7.20261223142758';
-import { reportsIn, planLate, feeSides } from '../counts.js?v=0.17.7.20261223142758';
+import { markupRule } from '../findata.js?v=0.17.8.20261223154237';
+import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.8.20261223154237';
+import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.8.20261223154237';
+import { readinessOf } from '../readiness.js?v=0.17.8.20261223154237';
+import { reportsIn, planLate, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.8.20261223154237';
 
 export const HEALTH_TABLES = ['tblREG', 'tblTPC', 'tblOBL', 'tblActions', 'tblSLA', 'tblStatus', 'tblWorkstreams', 'tblDataReq', 'tblWO',
   'tblDay1', 'tblFirst100', 'tblPlan', 'tblChange', 'tblInvoices', 'tblCostLines', 'tblReadiness', 'tblPeople', 'tblTSA'];
@@ -46,8 +46,8 @@ export function healthCheck(ctx) {
     const regDone = reg.filter((r) => /^Approved|Not required|Withdrawn|Not needed/i.test(r.get('Status')));
     const regOpen = reg.filter((r) => !regDone.includes(r));
     const regLate = regOpen.filter((r) => num(r.get('Due date')) && num(r.get('Due date')) < T);
-    const tpc = tpcOn ? store.records('tblTPC') : [];
-    const tpcOpen = tpc.filter((r) => r.get('Consent alert') === 'Outstanding' || !/^(Agreed|Not needed|Not required|Complete|Closed)/i.test(r.get('Status')));
+    const tpc = tpcOn ? store.records('tblTPC').filter(needsConsent) : [];
+    const tpcOpen = tpc.filter(consentOpen);
     const tpcDue = tpcOpen.filter((r) => num(r.get('Response due')) && num(r.get('Response due')) <= T + 30);
     const items = [
       ...regLate.map((r) => ({ when: when(r.get('Due date')), late: true, what: `${r.get('Filing or approval')} (${r.get('Regulator') || r.get('Jurisdiction')})` })),

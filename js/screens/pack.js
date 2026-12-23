@@ -1,11 +1,11 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { statusRows } from '../rollreports.js?v=0.17.7.20261223142758';
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.7.20261223142758';
-import { packDeck } from '../packdeck.js?v=0.17.7.20261223142758';
-import { financeData } from '../findata.js?v=0.17.7.20261223142758';
-import { countTests, serviceCounts, COUNT_RULES, feeSides } from '../counts.js?v=0.17.7.20261223142758';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.7.20261223142758';
+import { statusRows } from '../rollreports.js?v=0.17.8.20261223154237';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.8.20261223154237';
+import { packDeck } from '../packdeck.js?v=0.17.8.20261223154237';
+import { financeData } from '../findata.js?v=0.17.8.20261223154237';
+import { countTests, serviceCounts, COUNT_RULES, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.8.20261223154237';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.8.20261223154237';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -209,8 +209,8 @@ function buildPack(store, f, on, commentary, go) {
       fmtDate(r.get('Next due date')) + (Number(r.get('Next due date')) < NOW ? ' (overdue)' : ''), r.get('Owner')]), 'No obligations due in the next 60 days.'));
   }
   if (on('consents') && !shared && store.has('tblTPC')) {   // 0.10 item 7: vendor consents obtained, outstanding, and the consent cap used
-    const tpc = store.records('tblTPC').filter((r) => ['Consent', 'Assign', 'Novate', 'Right to use'].includes(r.get('Action needed')));
-    const got = tpc.filter((r) => r.get('Status') === 'Agreed' || r.get('Status') === 'Not needed');
+    const tpc = store.records('tblTPC').filter(needsConsent);
+    const got = tpc.filter((r) => !consentOpen(r));
     const out = tpc.filter((r) => !got.includes(r));
     const capV = Number(n.ConsentCap) || 0, used = Number(n.TPC_OurTotal) || 0;
     parts.push(cap('Vendor consents', 'Third Parties'));

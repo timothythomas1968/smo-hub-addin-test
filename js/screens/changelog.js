@@ -1,17 +1,19 @@
 // Change log (audit trail, Stage 3b; build waves P6): every change saved through the panel, from the Change Log sheet
 // (tblChangeLog): when, who, where, item, field, old value and new value. Newest first; search by item, field or person.
 // Changes typed straight into the sheets are not here: Excel's own Review › Show Changes records those for a Hub in OneDrive or SharePoint.
-import { h, fmtDate, plural, localSerial, ed } from '../util.js?v=0.17.7.20261223142758';
-import { logPlace } from '../data.js?v=0.17.7.20261223142758';
-import { CONTRACT_TERMS } from './setup.js?v=0.17.7.20261223142758';
+import { h, fmtDate, plural, localSerial, ed } from '../util.js?v=0.17.8.20261223154237';
+import { logPlace } from '../data.js?v=0.17.8.20261223154237';
+import { CONTRACT_TERMS } from './setup.js?v=0.17.8.20261223154237';
 
 const ui = { q: '', where: '', limit: 200 };
 const when = (v) => { const n = Number(v); if (!n) return String(v || ''); const d = new Date(Math.round((n - 25569) * 864e5)); return `${fmtDate(localSerial(d))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };   // the reader's own time (the sheet keeps UTC)
 /** An older line's date was logged as Excel's day number: show it as a date where the field is one. */
 function tidy(schema, r, k) {
+  if (/^[{[]/.test(String(r.get(k)))) return '(details kept by the panel)';
   const v = r.get(k), n = Number(v), set = /^Setting: (\w+) = (.*)$/.exec(String(v));
   if (set && CONTRACT_TERMS[set[1]]) return `${CONTRACT_TERMS[set[1]]}: ${set[2]}`;   // the question, not its internal name
   if (!(n > 30000 && n < 80000)) return v;
+  if (r.get('Field') === 'Answer' && /\bdate\b|reports are for/i.test(String(r.get('Item')))) return fmtDate(n);   // Excel turns the date's text into its day number
   const w = String(r.get('Where')), t = schema['tbl' + w] || Object.values(schema).find((x) => ed(x.sheet) === w), c = t && t.cols.find((x) => x.h === r.get('Field'));
   return (c && (c.f === 'date' || (c.dv && c.dv.date))) || /Date$|^RD$|LongStop|WR_Period/.test(String(r.get('Field'))) ? fmtDate(n) : v;
 }

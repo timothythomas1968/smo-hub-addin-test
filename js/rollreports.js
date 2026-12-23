@@ -2,7 +2,7 @@
 // one period of reports. Before a new period starts, the finished one is saved to the history (rows of values under the live rows on
 // Consolidated WS Reporting, as the sheet's own note says to do by hand); the first report of the new period then clears the old ones,
 // so last period's reports are never counted, or shown, as this period's.
-import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.7.20261223142758';
+import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.8.20261223154237';
 
 export const RSHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const T = 'tblStatus';
@@ -23,13 +23,30 @@ export function reportsStale(store) {
 //  - a month gone back to is shown as it was saved. Editing a card changes that saved row; a report brought in for it makes that
 //    workstream live again;
 //  - the latest month reached gets back what had been typed on its cards.
-// Kept in the setting status-month: {top: the latest month reached, back: the month gone back to, touched: [codes], own: {m, cells: {code: [headings]}}}
+//  - a month jumped over, with nothing saved, shows nothing until somebody says they are working on it (0.17.7 re-test).
+// Kept in the setting status-month: {top: the latest month reached, back: the month gone back to, touched: [codes], own: {m, cells: {code: [headings]}},
+// typed: {code: [headings]} what was edited since going back, live: a month jumped over that is being worked on after all}
 const SM = 'status-month';
+const LIVE = 31;   // the top rows of the table are the cards, worked out by formula, spare ones for new workstreams included: a saved month goes below them
 const OWN = ['RAG', 'Summary', 'Achievements', 'Next steps', 'Path to green', 'Escalations', 'Shared summary', 'Entered by'];   // suggested by a formula until typed over
 const note = (store) => store.src.getSetting(SM) || {};
 const liveRows = (store) => store.records(T).filter((r) => r.sugg('Period') && (r.get('Scope') || 'Overall') === 'Overall');
 /** The reporting month is one gone back to, shown as it was saved. */
 export function asSaved(store, month = num(store.names.RD)) { return note(store).back === mKey(month) && mStart(month) === mStart(num(store.names.RD)) && isStored(store, month); }
+
+/** The reporting month is one jumped over: a later month has been reached and nothing was ever saved for it. */
+export function gapMonth(store, month = num(store.names.RD)) { const n = note(store), k = mKey(month); return !!(n.top && k && k < n.top && n.live !== k) && mStart(month) === mStart(num(store.names.RD)) && !isStored(store, month); }
+/** "Still working on this month?" can be offered: going back to live cards loses nothing, because no later month has been saved. */
+export function canWorkOn(store) {
+  const m = mStart(num(store.names.RD)); if (mStart(num(store.names.WR_Period)) > m) return false;
+  return gapMonth(store) || (asSaved(store) && !store.records(T).some((r) => !r.sugg('Period') && mStart(num(r.get('Period'))) > m));
+}
+/** A card was edited while the month shows as it was saved: remembered, so that working on the month again keeps it. */
+export async function noteTyped(store, ws, cols) {
+  if (!asSaved(store)) return;
+  const n = note(store), t = n.typed || {}, was = t[ws] || [], now = [...new Set([...was, ...cols.filter((c) => OWN.includes(c))])];
+  if (now.length !== was.length) await store.src.setSetting(SM, { ...n, typed: { ...t, [ws]: now } });
+}
 
 /** One status row per workstream for a month: the live row while it is the reporting month, the stored one afterwards. */
 export function statusFor(store, month) {
@@ -37,7 +54,9 @@ export function statusFor(store, month) {
   // the live row is the month's own only while the Workstream Reports sheet does not already hold a later month's reports
   const back = asSaved(store, m), touched = new Set(note(store).touched || []), stored = isStored(store, m);
   const live = (ws) => m === RDm && !later && (!back || touched.has(String(ws)));
+  const gap = gapMonth(store, m);
   store.records(T).filter((r) => (r.get('Scope') || 'Overall') === 'Overall' && mStart(num(r.get('Period'))) === m).forEach((r) => {
+    if (gap && r.sugg('Period')) return;
     if (later && !stored && r.sugg('Period')) return;   // an earlier month that was never saved: today's status is not its status
     const ws = r.get('Workstream'), was = out.get(ws);
     if (!was || (live(ws) ? r.sugg('Period') && !was.sugg('Period') : !r.sugg('Period'))) out.set(ws, r);
@@ -46,39 +65,57 @@ export function statusFor(store, month) {
 }
 /** A report has come in for the month gone back to: that workstream's card follows it again. */
 export async function touchStatus(store, code) {
+  if (gapMonth(store)) { await workOnMonth(store); return; }
   if (!asSaved(store)) return;
   const n = note(store); if (!(n.touched || []).includes(String(code))) await store.src.setSetting(SM, { ...n, touched: [...(n.touched || []), String(code)] });
 }
-/** "This is the month I am working on": every card is worked out again from the reports and the registers. */
-export async function workOnMonth(store) { await store.src.setSetting(SM, { top: mKey(num(store.names.RD)), back: null, touched: [], own: null }); }
+/** "This is the month I am working on": its cards are live again, worked out from the reports and the registers, with everything that
+ *  had been typed on them put back from the history (except where a report has come in since). */
+export async function workOnMonth(store) {
+  const n = note(store), k = mKey(num(store.names.RD));
+  if (gapMonth(store)) { await store.src.setSetting(SM, { ...n, live: k, back: null, touched: [], typed: null }); return; }
+  const own = n.own && n.own.m === k ? n.own.cells : {}, cells = {};
+  for (const ws of new Set([...Object.keys(own), ...Object.keys(n.typed || {})])) if (!(n.touched || []).includes(ws)) cells[ws] = [...new Set([...(own[ws] || []), ...((n.typed || {})[ws] || [])])];
+  await putBack(store, cells);
+  await store.src.setSetting(SM, { top: k, back: null, touched: [], own: null, typed: null, live: null });
+}
+/** What had been typed on the reporting month's cards goes back on them, from the history. cells: {workstream: [headings]} */
+async function putBack(store, cells) {
+  const RD = num(store.names.RD), stored = new Map(store.records(T).filter((r) => !r.sugg('Period') && mStart(num(r.get('Period'))) === mStart(RD)).map((r) => [String(r.get('Workstream')), r]));
+  const list = [];
+  for (const r of liveRows(store)) {
+    const ws = String(r.get('Workstream')), s = stored.get(ws); if (!s) continue;
+    const changes = Object.fromEntries((cells[ws] || []).map((c) => [c, s.get(c)])), cost = String(s.get('Cost commentary') ?? '');
+    if (cost && cost !== String(r.get('Cost commentary') ?? '')) changes['Cost commentary'] = cost;
+    if (Object.keys(changes).length) list.push({ i: r.i, changes });
+  }
+  if (list.length) await store.saveMany(T, list, { log: [{ item: `Cards for ${fmtMonth(RD)}`, field: 'Typed values', from: '', to: 'put back from the history' }] });
+}
 
 /** Before the reporting date moves to another month. Returns how many rows were saved to the history. */
 export async function leaveMonth(store, to) {
   await store.need([T]);
   const R = mStart(num(store.names.RD)), V = mStart(to), n = note(store); if (!R || !V || R === V) return 0;
   const typed = liveRows(store).map((r) => ({ r, cols: OWN.filter((k) => !r.sugg(k) && String(r.get(k) ?? '') !== '') })).filter((x) => x.cols.length);
-  const back = asSaved(store, R); let kept = 0;
-  if (mStart(num(store.names.WR_Period)) <= R && (back ? (n.touched || []).length : V > R || typed.length)) kept = await saveHistory(store);
-  const top = [n.top || '', mKey(R)].sort().pop();
-  await store.src.setSetting(SM, { top, back: n.back || null, touched: n.touched || [], own: !back && kept && typed.length && top === mKey(R) ? { m: mKey(R), cells: Object.fromEntries(typed.map((x) => [String(x.r.get('Workstream')), x.cols])) } : n.own || null });
+  const back = asSaved(store, R), gap = gapMonth(store, R); let kept = 0;
+  if (!gap && mStart(num(store.names.WR_Period)) <= R && (back ? (n.touched || []).length : V > R || typed.length)) kept = await saveHistory(store);
+  // one note for the move, written once: where it leaves from, and what the month it goes to will be
+  const top = [n.top || '', mKey(R)].sort().pop(), k = mKey(V), older = k < top;
+  await store.src.setSetting(SM, { top: older ? top : k, back: older && isStored(store, V) ? k : null, touched: [], typed: null, live: null,
+    own: !back && kept && typed.length && top === mKey(R) ? { m: mKey(R), cells: Object.fromEntries(typed.map((x) => [String(x.r.get('Workstream')), x.cols])) } : n.own || null });
   // the cards go back to their formulas (what was typed is in the history); the internal cost note, which has no formula, is emptied
   if (kept || back) {
-    const cells = liveRows(store).flatMap((r) => [...OWN.filter((k) => !r.sugg(k) && String(r.get(k) ?? '') !== ''), ...(String(r.get('Cost commentary') ?? '') !== '' ? ['Cost commentary'] : [])].map((k) => ({ i: r.i, h: k })));
-    if (cells.length) await store.resetToFormula(T, cells, 30, `Cards cleared for the new month (${fmtMonth(R)} is in the history)`);
+    const cells = liveRows(store).flatMap((r) => [...OWN.filter((c) => !r.sugg(c)), ...(String(r.get('Cost commentary') ?? '') !== '' ? ['Cost commentary'] : [])].map((c) => ({ i: r.i, h: c })));
+    if (cells.length) await store.resetToFormula(T, cells, LIVE, `Cards cleared for the new month (${fmtMonth(R)} is in the history)`);
   }
   return kept;
 }
-/** After the reporting date has moved. */
+/** After the reporting date has moved: the latest month gets back what had been typed on its cards. */
 export async function enterMonth(store) {
   await store.need([T]);
-  const RD = num(store.names.RD), k = mKey(RD), n = note(store); if (!k) return;
-  const older = n.top && k < n.top, own = n.own && n.own.m === k && !older ? n.own.cells : null;
-  await store.src.setSetting(SM, { top: older ? n.top : k, back: older && isStored(store, RD) ? k : null, touched: [], own: own ? null : n.own || null });
-  if (!own) return;
-  const stored = new Map(store.records(T).filter((r) => !r.sugg('Period') && mStart(num(r.get('Period'))) === mStart(RD)).map((r) => [String(r.get('Workstream')), r]));
-  const list = liveRows(store).filter((r) => own[r.get('Workstream')] && stored.has(String(r.get('Workstream')))).map((r) => { const s = stored.get(String(r.get('Workstream'))); return { i: r.i, changes: { ...Object.fromEntries(own[r.get('Workstream')].map((c) => [c, s.get(c)])) } }; });
-  const cost = liveRows(store).filter((r) => stored.has(String(r.get('Workstream'))) && String(stored.get(String(r.get('Workstream'))).get('Cost commentary') ?? '') !== '').map((r) => ({ i: r.i, changes: { 'Cost commentary': stored.get(String(r.get('Workstream'))).get('Cost commentary') } }));
-  const all = [...list, ...cost]; if (all.length) await store.saveMany(T, all, { log: [{ item: `Cards for ${fmtMonth(RD)}`, field: 'Typed values', from: '', to: 'put back from the history' }] });
+  const k = mKey(num(store.names.RD)), n = note(store); if (!k || !(n.own && n.own.m === k) || n.back === k || k < n.top) return;
+  await putBack(store, n.own.cells);
+  await store.src.setSetting(SM, { ...n, own: null });
 }
 
 /** Every month's status up to the reporting month, one row per workstream per month. A month that has been saved to the history is on
@@ -119,7 +156,7 @@ export async function saveHistory(store) {
     row.Period = RP;
     const i = old.get(`${row.Workstream}|${row.Scope || 'Overall'}`);
     return { i: i == null ? null : i, changes: row };
-  }), { log: [{ item: `Status for ${fmtMonth(RP)}`, field: 'History', from: '', to: `${live.length} rows saved` }] });   // one line in the log: a line per cell filled it in two years
+  }), { log: [{ item: `Status for ${fmtMonth(RP)}`, field: 'History', from: '', to: `${live.length} rows saved` }], below: LIVE });   // one line in the log: a line per cell filled it in two years
   return live.length;
 }
 
@@ -148,7 +185,7 @@ export async function startPeriod(store) {
       return { i: null, changes: { Workstream: x.c, Period: was, Scope: 'Overall', RAG: at(5), Summary: at(6), Achievements: at(7), 'Next steps': at(8), 'Path to green': at(9), Escalations: at(10),
         'Shared summary': at(5) === 'Green' ? 'Progressing to plan.' : 'Recovery actions agreed; see path to green.' } };
     });
-    if (rows.length) await store.saveMany(T, rows);
+    if (rows.length) await store.saveMany(T, rows, { below: LIVE });
   }
   await store.clearReports(RSHEET, used.map((x) => ({ paste: `L${x.s + 5}:S${x.s + 32}`, lists: `B${x.s + 14}:I${x.s + 32}`, cells: startFormulas(x.s, x.k) })));
   await store.writeNames([['WR_Period', num(store.names.RD)]]);

@@ -1,10 +1,10 @@
 // Consolidated WS Reporting (0.10 item 5): every workstream's status for a month, side by side, with a month picker.
 // The reporting month comes from the workstream reports; earlier months are the stored history and are read-only.
 // The sheet behind it is Consolidated WS Reporting (tblStatus).
-import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.7.20261223142758';
-import { buildForm } from '../form.js?v=0.17.7.20261223142758';
-import { reportsIn } from '../counts.js?v=0.17.7.20261223142758';
-import { statusFor, isStored, saveHistory, asSaved, workOnMonth } from '../rollreports.js?v=0.17.7.20261223142758';
+import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.8.20261223154237';
+import { buildForm } from '../form.js?v=0.17.8.20261223154237';
+import { reportsIn } from '../counts.js?v=0.17.8.20261223154237';
+import { statusFor, isStored, saveHistory, asSaved, workOnMonth, gapMonth, canWorkOn, noteTyped } from '../rollreports.js?v=0.17.8.20261223154237';
 
 const T = 'tblStatus';
 const ui = { period: null, sel: null };
@@ -63,11 +63,12 @@ export default {
         past ? null : h('button.link-btn', { type: 'button', style: { marginTop: '8px' }, onclick: (e) => { e.stopPropagation(); go('report', { ws }); } }, 'Open the workstream report ›'));
     };
 
+    const workOn = (label, said) => h('button.drill', { type: 'button', onclick: async (e) => { e.currentTarget.disabled = true; try { await workOnMonth(store); toast(said); } catch (x) { toast('Could not do that: ' + (x.message || x), true); } ctx.rerender(); } }, label);
     const panel = !past && sel ? editPanel(ctx, sel) : null;
     return h('div.page',
       h('div.page-head',
         h('div', h('h1', 'Consolidated WS Reporting'), h('p.lede', ed('Every workstream\'s status for the month, in one place. It comes from the workstream reports; earlier months are kept as history and are read-only. To change a card\'s wording, choose Edit on it.'))),
-        past ? null : h('button.btn', { type: 'button', title: 'Keeps this month as it reads now. Moving the reporting date on in the panel does this by itself.', onclick: async (e) => {
+        past || !cur.length ? null : h('button.btn', { type: 'button', title: 'Keeps this month as it reads now. Moving the reporting date on in the panel does this by itself.', onclick: async (e) => {
           const b = e.currentTarget; b.disabled = true; b.textContent = 'Saving…';
           try { const k = await saveHistory(store); toast(k ? `${fmtMonth(RP)} saved to history: ${k} rows. Save it again if anything changes.` : 'There is nothing to save for this month yet.', !k); } catch (x) { toast('Could not save the month: ' + (x.message || x), true); }
           ctx.rerender();
@@ -81,8 +82,10 @@ export default {
         '. Their cards show wording suggested from the registers until the report comes in.') : null,
       !past && !rin.waiting.length && rin.active.length ? h('div.banner.info', `All ${rin.active.length} workstream reports are in for ${fmtMonth(RP)}.`) : null,
       !past && asSaved(store) ? h('div.banner.info', `You have gone back to ${fmtMonth(RP)}, so the cards show what was saved for it. Editing a card changes what is saved. A workstream report saved for ${fmtMonth(RP)} updates its card. `,
-        h('button.drill', { type: 'button', onclick: async () => { try { await workOnMonth(store); toast(`The ${fmtMonth(RP)} cards are worked out again from the reports and the registers.`); } catch (e) { toast('Could not do that: ' + (e.message || e), true); } ctx.rerender(); } }, `Still working on ${fmtMonth(RP)}? Work the cards out again`)) : null,
-      cur.length ? null : h('div.banner.info', past ? 'No status was stored for this month.' : 'No workstream status for this month yet: it fills in as the workstream reports come in.'),
+        canWorkOn(store) ? workOn(`Still working on ${fmtMonth(RP)}? Work the cards out again`, `The ${fmtMonth(RP)} cards follow the reports and the registers again. Everything typed on them is kept.`) : null) : null,
+      !past && gapMonth(store) ? h('div.banner.info', `Nothing was saved for ${fmtMonth(RP)}: the reporting date went past it. `,
+        canWorkOn(store) ? workOn(`Working on ${fmtMonth(RP)}? Show its cards`, `The ${fmtMonth(RP)} cards are worked out from the reports and the registers.`) : null) : null,
+      cur.length || (!past && gapMonth(store)) ? null : h('div.banner.info', past ? 'No status was stored for this month.' : 'No workstream status for this month yet: it fills in as the workstream reports come in.'),
       h('div.row-wrap', { style: { alignItems: 'flex-start' } },
         h('div', { style: { flex: '999 1 560px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '12px', minWidth: 0 } }, cur.map(card)),
         panel));
@@ -95,7 +98,7 @@ function editPanel(ctx, r) {
   const save = async () => {
     const ch = form.collect();
     if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
-    try { const k = await store.save(T, r.i, ch); toast(`Saved ${k} change${k === 1 ? '' : 's'} to the workbook`); ctx.rerender(); }
+    try { const k = await store.save(T, r.i, ch); await noteTyped(store, String(r.get('Workstream')), Object.keys(ch)); toast(`Saved ${k} change${k === 1 ? '' : 's'} to the workbook`); ctx.rerender(); }
     catch (e) { toast('Could not save: ' + (e.message || e), true); }
   };
   return h('aside.panel', { 'aria-label': 'Workstream status' },

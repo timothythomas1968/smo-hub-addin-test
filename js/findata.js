@@ -5,7 +5,7 @@
 // Fees are the monthly fee in the reporting currency, with the extension mark-ups from Start Here after a service's initial
 // term, as on the TSA Cost Tracker (Tim, 9 Dec 2026; before 0.13.6 the panel left them out). Months inside an approved
 // extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests) use that rate instead.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.17.7.20261223142758';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.17.8.20261223154237';
 
 const num = (v) => Number(v) || 0;
 const mdiff = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (x.getUTCFullYear() - y.getUTCFullYear()) * 12 + x.getUTCMonth() - y.getUTCMonth(); };
@@ -111,6 +111,7 @@ export function financeData(store) {
       if (v) { oc[m] = (oc[m] || 0) + v; spent += v; }
     }
     const end = mStart(num(r.get('Spend to')) || RD), fut = months.filter((m) => m > RD && m <= end), left = Math.max(0, fac - spent);
+    if (!fut.length && left > 0) { const m = months.find((x) => x > RD) || months[months.length - 1]; if (m) oc[m] = (oc[m] || 0) + left; return; }   // the spend's planned end has passed: what is left is expected next month, so the years still add up to the forecast (0.17.6 re-test)
     fut.forEach((m) => { oc[m] = (oc[m] || 0) + left / fut.length; });
   });
   const MK = markupRule(store);

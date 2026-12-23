@@ -1,8 +1,8 @@
 // Change the reporting date: one dialog, opened from the title bar, Home or the workstream report.
 // The date lives in the name RD: typed in Home's title band since workbook v0.11 (before that, 'Consolidated WS Reporting'!B5).
 // It is written by name, so both work; every screen reports to its month.
-import { leaveMonth, enterMonth } from './rollreports.js?v=0.17.7.20261223142758';
-import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates, dateProblem, askYes, ed } from './util.js?v=0.17.7.20261223142758';
+import { leaveMonth, enterMonth } from './rollreports.js?v=0.17.8.20261223154237';
+import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates, dateProblem, askYes, ed } from './util.js?v=0.17.8.20261223154237';
 
 const monthNo = (n) => { const d = fromSerial(n); return d ? d.getUTCFullYear() * 12 + d.getUTCMonth() : 0; };
 
@@ -45,14 +45,18 @@ export function openRDDialog(store, after) {
       // a finished month is kept before the date moves on: its live rows still read as they did (P2-190, XF-055)
       let kept = 0;
 if (RD && monthNo(v) !== monthNo(RD)) { setBtn.textContent = `Saving ${fmtMonth(RD)}…`; try { kept = await leaveMonth(store, v); } catch (e) { throw new Error(`${fmtMonth(RD)} could not be saved to history first (${e.message || e}), so the date was not changed`); } }
-      await store.writeNames([['RD', v]]);
+      // "Reports for" on the sheet follows the reporting date until a report is saved. With reports on the sheet, write down the month they
+      // belong to first, or they would read as the new month's (0.17.6 re-test: only Excel shows it)
+      const P = Number(store.names.WR_Period), pin = RD && P === RD && (store.names.WRS_Sum || []).some((x) => String(x ?? '').trim());
+      await store.writeNames(pin ? [['WR_Period', RD], ['RD', v]] : [['RD', v]]);
+      setBtn.textContent = `Opening ${fmtMonth(v)}…`;
       await store.refresh();
       if (RD && monthNo(v) !== monthNo(RD)) await enterMonth(store);
       busy = false; close();
       toast(`Reporting date set to ${fmtDate(v)}. Every screen now reports to ${monthly() ? '' : 'the '}${periodLabel(v)}.${kept ? ` ${fmtMonth(RD)} is saved in the history.` : ''}`);
       if (after) await after();
       // Connected level: leads and executives see the new period straight away (Tim, 4 Dec 2026)
-      import('./connected.js?v=0.17.7.20261223142758').then(async (C) => { if (!C.autoOn(C.connectConfig(store))) return; const line = C.autoLine(await C.autoPublish(store, 'new reporting date')); if (line) toast(line); }).catch(() => {});
+      import('./connected.js?v=0.17.8.20261223154237').then(async (C) => { if (!C.autoOn(C.connectConfig(store))) return; const line = C.autoLine(await C.autoPublish(store, 'new reporting date')); if (line) toast(line); }).catch(() => {});
     } catch (e) { busy = false; if (no) no.disabled = false; setBtn.disabled = false; toast('Could not set the date: ' + (e.message || e), true); }
   });
   const back = h('div.modal-back', { onclick: (e) => { if (e.target === back) close(); } },
