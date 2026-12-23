@@ -3,9 +3,9 @@
 // Built from the same figures as the pack on screen (pack.js records them as it draws), in direction B: a navy band, big numbers,
 // white space. Every content slide leads with its message, a sentence worked out from the figures, like a consultant's action title;
 // the evidence (cards, tables, a chart) sits below it. Everything stays native and editable: text, shapes, tables, charts.
-import { Deck, W, H } from './pptx.js?v=0.17.8.20261223154237';
-import { team, ed, unit } from './util.js?v=0.17.8.20261223154237';
-import { mshort } from './screens/health.js?v=0.17.8.20261223154237';
+import { Deck, W, H } from './pptx.js?v=0.17.9.20261223183246';
+import { team, ed, unit } from './util.js?v=0.17.9.20261223183246';
+import { mshort } from './screens/health.js?v=0.17.9.20261223183246';
 
 const NAVY = '003A70', NAVY2 = '0B4A87', INK = '212529', MUTED = '5A6573', HEAD = '3A4250', ONNAVY = 'C4D3E6', EYEBROW = '8FB8E6';
 const LINE = 'D5DCE5', SOFT = 'ECEFF3', BAND = 'F7F9FC', SEL = 'E6EEF7', BLUE = '007BFF';
@@ -67,8 +67,8 @@ export async function packDeck(model) {
     const st = model.sections.find((x) => x.status);
     const cnt = { Red: 0, Amber: 0, Green: 0 };
     if (st) st.status.filter((r) => !isProg(r)).forEach((r) => { if (cnt[r.rag] != null) cnt[r.rag]++; });
-    const overall = (model.tiles.find(([l]) => l === 'Overall') || [])[1];
-    const msg = ed(overall && RAG[overall] ? `The programme is ${overall.toLowerCase()} overall` + (st ? `. Workstreams: ${cnt.Red} red, ${cnt.Amber} amber, ${cnt.Green} green` : '') + '.' : `${model.period} at a glance.`);
+    const overall = (model.tiles.find(([l]) => l.startsWith('Overall')) || [])[1];
+    const msg = ed(overall && RAG[overall] ? `The programme is ${overall.toLowerCase()} overall` + (st ? `. Workstreams: ${cnt.Red} red, ${cnt.Amber} amber, ${cnt.Green} green` : '') + '.' : `${model.period} at a glance.`) + (model.statusNote ? ` ${model.statusNote}` : '');
     const s = content(`${model.period} at a glance`, 'Summary', msg);
     const n = model.tiles.length, gap = 0.6, tw = (CW - gap * (n - 1)) / n;
     model.tiles.forEach(([label, value], i) => {

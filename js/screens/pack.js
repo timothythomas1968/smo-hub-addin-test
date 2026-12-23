@@ -1,11 +1,11 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { statusRows } from '../rollreports.js?v=0.17.8.20261223154237';
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.8.20261223154237';
-import { packDeck } from '../packdeck.js?v=0.17.8.20261223154237';
-import { financeData } from '../findata.js?v=0.17.8.20261223154237';
-import { countTests, serviceCounts, COUNT_RULES, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.8.20261223154237';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.8.20261223154237';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.9.20261223183246';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.9.20261223183246';
+import { packDeck } from '../packdeck.js?v=0.17.9.20261223183246';
+import { financeData } from '../findata.js?v=0.17.9.20261223183246';
+import { countTests, serviceCounts, COUNT_RULES, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.9.20261223183246';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.9.20261223183246';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -128,8 +128,9 @@ function buildPack(store, f, on, commentary, go) {
     h('tbody', rows.map((cells) => h('tr', cells.map((c, i) => h('td', { style: { padding: '6px', borderBottom: '1px solid var(--line-soft)', verticalAlign: 'top', textAlign: heads[i].endsWith(' ') ? 'right' : 'left', whiteSpace: i === 0 ? 'nowrap' : null } }, c)))))))
     : h('p.small.muted', empty);
 
+  const stNote = statusNote(store); model.statusNote = stNote;
   const tiles = [
-    ['Overall', prog ? prog.get('RAG') : '–', prog ? { Red: 'var(--r-fg)', Amber: 'var(--a-fg)', Green: 'var(--g-fg)' }[prog.get('RAG')] : null],
+    [stNote ? `Overall, ${fmtMonth(per)}` : 'Overall', prog ? prog.get('RAG') : '–', prog ? { Red: 'var(--r-fg)', Amber: 'var(--a-fg)', Green: 'var(--g-fg)' }[prog.get('RAG')] : null],
     ['Services closed', `${cnt.closed} of ${cnt.total}`],
     ['Closing in 90 days', String(cnt.soon) + (cnt.overdue ? ` (+${cnt.overdue} overdue)` : '')],
     shared || n.Use_INV === 'N' ? ['Decisions needed', String(decisions.length)] : ['Forward fees invoiced', fmtMoney(n.FEE_FwdActTot, sym)]
@@ -142,6 +143,7 @@ function buildPack(store, f, on, commentary, go) {
       h('div.muted', `${n.ProgName || ''} · ${fmtMonth(RD)} pack · as at ${fmtDate(RD)}`)),
     h('div', { style: { textAlign: 'right' } },
       h('div', { style: { fontWeight: 700 } }, ours), h('div.small.muted', office))));
+  if (stNote) parts.push(h('div.banner.warn', { style: { marginTop: '14px' } }, stNote));
   parts.push(h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '10px', marginTop: '14px' } },
     tiles.map(([l, v, col]) => h('div', { style: { border: '1px solid var(--line)', borderRadius: '6px', padding: '8px 10px' } }, h('div.small', { style: { fontWeight: 700, color: 'var(--muted)', letterSpacing: '.6px', fontSize: '10.5px' } }, l.toUpperCase()), h('div', { style: { fontSize: '18px', fontWeight: 700, color: col || 'var(--ink)' } }, v)))));
   parts.push(h('div', { style: { display: commentary ? '' : 'none', marginTop: '14px', background: 'var(--selected)', borderLeft: '4px solid var(--navy)', padding: '10px 14px', borderRadius: '4px' } },

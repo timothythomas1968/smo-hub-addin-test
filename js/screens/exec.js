@@ -4,15 +4,15 @@
 // Improved for the executives (Tim, 20 Nov 2026; build waves P2): the status trend over the last six reporting periods,
 // the top risks by score, cost against the fee cap and the budget, exits in the next 90 days with their readiness,
 // extensions requested and their cost, milestones slipping, and decisions overdue.
-import { statusRows } from '../rollreports.js?v=0.17.8.20261223154237';
-import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.8.20261223154237';
-import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.8.20261223154237';
-import { financeData } from '../findata.js?v=0.17.8.20261223154237';
-import { serviceCounts, feeSides } from '../counts.js?v=0.17.8.20261223154237';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.8.20261223154237';
-import { publishBar } from '../comments.js?v=0.17.8.20261223154237';
-import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.8.20261223154237';
-import { mshort } from './health.js?v=0.17.8.20261223154237';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.9.20261223183246';
+import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.9.20261223183246';
+import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.9.20261223183246';
+import { financeData } from '../findata.js?v=0.17.9.20261223183246';
+import { serviceCounts, feeSides } from '../counts.js?v=0.17.9.20261223183246';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.9.20261223183246';
+import { publishBar } from '../comments.js?v=0.17.9.20261223183246';
+import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.9.20261223183246';
+import { mshort } from './health.js?v=0.17.9.20261223183246';
 
 
 export default {
@@ -139,7 +139,7 @@ export default {
     const sheet = h('div', { id: 'exec-sheet' }, h('div.pack-page.invoice-page', { style: { background: '#fff', border: '1px solid var(--line)', borderRadius: '4px', padding: '26px 30px', display: 'flex', flexDirection: 'column', gap: '16px' } },
       h('div.rb-head', { style: { display: 'flex', justifyContent: 'space-between', gap: '16px', borderBottom: '3px solid var(--navy)', paddingBottom: '12px' } },
         h('div', h('div.small', { style: { fontWeight: 700, letterSpacing: '1px', color: 'var(--muted)' } }, `${(n.ProgName || '').toUpperCase()} · EXECUTIVE SUMMARY · ${fmtMonth(n.RD).toUpperCase()}`),
-          h('div', { style: { fontSize: '20px', fontWeight: 700, color: 'var(--navy)', marginTop: '4px', maxWidth: '760px' } }, headline)),
+          h('div', { style: { fontSize: '20px', fontWeight: 700, color: 'var(--navy)', marginTop: '4px', maxWidth: '760px' } }, headline), statusNote(store) ? h('div.banner.warn', { style: { marginTop: '8px' } }, statusNote(store)) : null),
         h('div', { style: { textAlign: 'right' } }, prog ? chip(`Overall: ${prog.get('RAG')}`, prog.get('RAG')) : null, prog ? h('div.small.muted', { style: { marginTop: '4px' } }, ed(`set by ${theTeam()} on Consolidated WS Reporting`)) : null, h('div.small.muted', { style: { marginTop: '6px' } }, `${n.Perspective === 'Seller' ? n.SellerName : n.BuyerName} · ${team()}`))),
       drawBlocks(ctx, 'exec', STD, lay, { comments: 'exec-comm' }),
       h('div.rb-foot', classLine(store) ? h('div.small', { style: { fontWeight: 600, letterSpacing: '0.5px' } }, classLine(store)) : null,

@@ -2,7 +2,7 @@
 // one period of reports. Before a new period starts, the finished one is saved to the history (rows of values under the live rows on
 // Consolidated WS Reporting, as the sheet's own note says to do by hand); the first report of the new period then clears the old ones,
 // so last period's reports are never counted, or shown, as this period's.
-import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.8.20261223154237';
+import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.9.20261223183246';
 
 export const RSHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const T = 'tblStatus';
@@ -125,6 +125,11 @@ export function statusRows(store) {
   const RD = mStart(num(store.names.RD)), per = (r) => mStart(num(r.get('Period')));
   const months = [...new Set(store.records(T).map(per))].filter((m) => m && (!RD || m <= RD)).sort((a, b) => a - b);
   return months.flatMap((m) => statusFor(store, m));
+}
+/** Said plainly wherever a report shows an earlier month's status because its own month has none (0.17.8 re-test); '' otherwise. */
+export function statusNote(store) {
+  const RD = mStart(num(store.names.RD)), last = Math.max(0, ...statusRows(store).map((r) => mStart(num(r.get('Period')))));
+  return RD && last && last < RD ? `No workstream status is saved for ${fmtMonth(RD)}. The status shown here is ${fmtMonth(last)}'s.` : '';
 }
 export const isStored = (store, month) => store.records(T).some((r) => !r.sugg('Period') && mStart(num(r.get('Period'))) === mStart(month));
 

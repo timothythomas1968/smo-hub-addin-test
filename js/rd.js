@@ -1,8 +1,8 @@
 // Change the reporting date: one dialog, opened from the title bar, Home or the workstream report.
 // The date lives in the name RD: typed in Home's title band since workbook v0.11 (before that, 'Consolidated WS Reporting'!B5).
 // It is written by name, so both work; every screen reports to its month.
-import { leaveMonth, enterMonth } from './rollreports.js?v=0.17.8.20261223154237';
-import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates, dateProblem, askYes, ed } from './util.js?v=0.17.8.20261223154237';
+import { leaveMonth, enterMonth } from './rollreports.js?v=0.17.9.20261223183246';
+import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates, dateProblem, askYes, ed } from './util.js?v=0.17.9.20261223183246';
 
 const monthNo = (n) => { const d = fromSerial(n); return d ? d.getUTCFullYear() * 12 + d.getUTCMonth() : 0; };
 
@@ -14,13 +14,13 @@ export function openRDDialog(store, after) {
   const warn = h('div.banner.warn', { style: { display: 'none' } });
   const setBtn = h('button.btn.btn-primary', { type: 'button' }, 'Set the date');
   const from = document.activeElement, close = () => { if (busy) return; back.remove(); if (from && from.isConnected) from.focus(); };
-  let isFar = false, busy = false;   // once the month is being saved the date will change: Cancel and Escape wait for it
+  let told = 0, isBack = false, isFar = false, busy = false;   // once the month is being saved the date will change: Cancel and Escape wait for it
   const check = () => {
     const v = isoToSerial(input.value);
     const P = Number(store.names.WR_Period) || RD;   // the period the reports on the sheet belong to (XF-029)
     const backwards = v && RD && monthNo(v) < monthNo(P) && monthNo(v) < monthNo(RD);
     const out = v && ((Number(store.names.SpanEnd) && v > Number(store.names.SpanEnd) + 31) || (Number(store.names.CloseDate) && v < Number(store.names.CloseDate)));
-    const far = isFar = out;
+    const far = isFar = out; isBack = backwards; if (backwards) told = told || Date.now(); else told = 0;
     if (input.bad) { warn.style.display = ''; warn.textContent = dateProblem(input.typed); setBtn.textContent = 'Set the date'; return; }
     warn.style.display = backwards || far ? '' : 'none';
     warn.textContent = ed(backwards
@@ -39,6 +39,7 @@ export function openRDDialog(store, after) {
   setBtn.addEventListener('click', async () => {
     const v = isoToSerial(input.value);
     if (!v) { toast('Pick a date', true); return; }
+    const knew = isBack && told; check(); if (isBack && (!knew || Date.now() - told < 120)) return;   // the warning has only just appeared (a date typed and entered in one go): it is read first
     if (isFar && !(await askYes('Outside the programme', ed(`${fmtDate(v)} is outside the programme's own dates. Is that the date you want?`), setBtn.textContent, 'Cancel', true))) return;   // X1-120
     setBtn.disabled = true; busy = true; const no = back.querySelector('.btn:not(.btn-primary):not(.btn-sm)'); if (no) no.disabled = true;
     try {
@@ -56,7 +57,7 @@ if (RD && monthNo(v) !== monthNo(RD)) { setBtn.textContent = `Saving ${fmtMonth(
       toast(`Reporting date set to ${fmtDate(v)}. Every screen now reports to ${monthly() ? '' : 'the '}${periodLabel(v)}.${kept ? ` ${fmtMonth(RD)} is saved in the history.` : ''}`);
       if (after) await after();
       // Connected level: leads and executives see the new period straight away (Tim, 4 Dec 2026)
-      import('./connected.js?v=0.17.8.20261223154237').then(async (C) => { if (!C.autoOn(C.connectConfig(store))) return; const line = C.autoLine(await C.autoPublish(store, 'new reporting date')); if (line) toast(line); }).catch(() => {});
+      import('./connected.js?v=0.17.9.20261223183246').then(async (C) => { if (!C.autoOn(C.connectConfig(store))) return; const line = C.autoLine(await C.autoPublish(store, 'new reporting date')); if (line) toast(line); }).catch(() => {});
     } catch (e) { busy = false; if (no) no.disabled = false; setBtn.disabled = false; toast('Could not set the date: ' + (e.message || e), true); }
   });
   const back = h('div.modal-back', { onclick: (e) => { if (e.target === back) close(); } },

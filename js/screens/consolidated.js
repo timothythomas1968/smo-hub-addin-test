@@ -1,10 +1,10 @@
 // Consolidated WS Reporting (0.10 item 5): every workstream's status for a month, side by side, with a month picker.
 // The reporting month comes from the workstream reports; earlier months are the stored history and are read-only.
 // The sheet behind it is Consolidated WS Reporting (tblStatus).
-import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.8.20261223154237';
-import { buildForm } from '../form.js?v=0.17.8.20261223154237';
-import { reportsIn } from '../counts.js?v=0.17.8.20261223154237';
-import { statusFor, isStored, saveHistory, asSaved, workOnMonth, gapMonth, canWorkOn, noteTyped } from '../rollreports.js?v=0.17.8.20261223154237';
+import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.9.20261223183246';
+import { buildForm } from '../form.js?v=0.17.9.20261223183246';
+import { reportsIn } from '../counts.js?v=0.17.9.20261223183246';
+import { statusFor, isStored, saveHistory, asSaved, workOnMonth, gapMonth, canWorkOn, noteTyped } from '../rollreports.js?v=0.17.9.20261223183246';
 
 const T = 'tblStatus';
 const ui = { period: null, sel: null };
@@ -83,7 +83,7 @@ export default {
       !past && !rin.waiting.length && rin.active.length ? h('div.banner.info', `All ${rin.active.length} workstream reports are in for ${fmtMonth(RP)}.`) : null,
       !past && asSaved(store) ? h('div.banner.info', `You have gone back to ${fmtMonth(RP)}, so the cards show what was saved for it. Editing a card changes what is saved. A workstream report saved for ${fmtMonth(RP)} updates its card. `,
         canWorkOn(store) ? workOn(`Still working on ${fmtMonth(RP)}? Work the cards out again`, `The ${fmtMonth(RP)} cards follow the reports and the registers again. Everything typed on them is kept.`) : null) : null,
-      !past && gapMonth(store) ? h('div.banner.info', `Nothing was saved for ${fmtMonth(RP)}: the reporting date went past it. `,
+      !past && gapMonth(store) ? h('div.banner.info', `Nothing was saved for ${fmtMonth(RP)}. `,
         canWorkOn(store) ? workOn(`Working on ${fmtMonth(RP)}? Show its cards`, `The ${fmtMonth(RP)} cards are worked out from the reports and the registers.`) : null) : null,
       cur.length || (!past && gapMonth(store)) ? null : h('div.banner.info', past ? 'No status was stored for this month.' : 'No workstream status for this month yet: it fills in as the workstream reports come in.'),
       h('div.row-wrap', { style: { alignItems: 'flex-start' } },

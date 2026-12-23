@@ -1,12 +1,12 @@
 // Workstream report: each lead's monthly status, entered into their section of the Workstream Reports sheet
 // (from there it flows into Consolidated WS Reporting and the RAID logs). The programme's team (SMO, IMO, PMO...) sets the reporting date here.
-import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle } from '../util.js?v=0.17.8.20261223154237';
-import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.8.20261223154237';
-import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.8.20261223154237';
-import { openReportImport } from '../wrimport.js?v=0.17.8.20261223154237';
-import { howToReport } from '../connected.js?v=0.17.8.20261223154237';
-import { reportsStale, startPeriod, touchStatus, reportedIn } from '../rollreports.js?v=0.17.8.20261223154237';
-import { planLate } from '../counts.js?v=0.17.8.20261223154237';
+import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle, askReport, monthly } from '../util.js?v=0.17.9.20261223183246';
+import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.9.20261223183246';
+import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.9.20261223183246';
+import { openReportImport } from '../wrimport.js?v=0.17.9.20261223183246';
+import { howToReport } from '../connected.js?v=0.17.9.20261223183246';
+import { reportsStale, startPeriod, touchStatus, reportedIn } from '../rollreports.js?v=0.17.9.20261223183246';
+import { planLate } from '../counts.js?v=0.17.9.20261223183246';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35;
@@ -247,8 +247,8 @@ function form(ctx, w, wsRow, s) {
   // The email asks for the report the way this programme's leads send one: their Teams tab or web page at the Connected level,
   // the report file otherwise (howToReport in connected.js). It no longer links to the Hub workbook (Tim, 8 Dec 2026).
   const RD = Number(store.names.RD) || 0;
-  const mail = `mailto:?subject=${encodeURIComponent(`${w.name}: workstream report for ${periodLabel(RD)}`)}&body=${encodeURIComponent(
-    ed(`Hello${lead ? ' ' + lead.split(' ')[0] : ''},\n\nPlease send the ${w.name} report for ${periodLabel(RD)}. To do that, `) + howToReport(store, w.code) + ed('.\n\nThank you.'))}`;
+  const mail = `mailto:?subject=${encodeURIComponent(ed(`${w.name}: workstream report for ${monthly() ? '' : 'the '}${periodLabel(RD)}`))}&body=${encodeURIComponent(
+    ed(`Hello${lead ? ' ' + lead.split(' ')[0] : ''},\n\n${askReport(`the ${w.name} report`, RD, asOf(store.names))} To do that, `) + howToReport(store, w.code) + ed('.\n\nThank you.'))}`;
 
   return h('div',
     h('div', { style: { padding: '16px 18px 12px', borderBottom: '1px solid var(--line-soft)', display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'flex-start' } },

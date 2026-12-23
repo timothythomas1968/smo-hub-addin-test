@@ -1,13 +1,14 @@
 // Finance (Tim, 0.9.5 feedback): the Teams Finance report, inside the Hub. Read only, worked out live from the registers (findata.js):
 // TSA fees forecast for every year the programme runs, against the current plan or the original contract, the reverse services we
 // provide, invoiced actuals, work orders and one-off separation costs. The governance pack's fees section drills into it by year.
-import { h, fmtMoney, fmtMonth, fmtDate, ed, team, classLine, theTeam } from '../util.js?v=0.17.8.20261223154237';
-import { feeSides } from '../counts.js?v=0.17.8.20261223154237';
-import { COL, columns, stackColumns, meter } from '../charts.js?v=0.17.8.20261223154237';
-import { financeData, ptOn } from '../findata.js?v=0.17.8.20261223154237';
-import { mshort } from './health.js?v=0.17.8.20261223154237';
-import { publishBar } from '../comments.js?v=0.17.8.20261223154237';
-import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.8.20261223154237';
+import { h, fmtMoney, fmtMonth, fmtDate, ed, team, classLine, theTeam } from '../util.js?v=0.17.9.20261223183246';
+import { feeSides } from '../counts.js?v=0.17.9.20261223183246';
+import { COL, columns, stackColumns, meter } from '../charts.js?v=0.17.9.20261223183246';
+import { financeData, ptOn } from '../findata.js?v=0.17.9.20261223183246';
+import { mshort } from './health.js?v=0.17.9.20261223183246';
+import { costEndsBanner } from '../costends.js?v=0.17.9.20261223183246';
+import { publishBar } from '../comments.js?v=0.17.9.20261223183246';
+import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.9.20261223183246';
 
 const ui = { cmp: 'plan', year: null };
 
@@ -95,6 +96,6 @@ export default {
         h('div', h('h1', 'Finance'), h('p.lede', `TSA fees (${SD.fwdHow}), reverse services (${SD.revHow})${[PT ? 'pass-through expenses' : '', WO ? 'work orders' : '', CL ? 'one-off separation costs' : ''].filter(Boolean).map((x, i0, all) => (i0 === all.length - 1 ? ' and ' : ', ') + x).join('')}, worked out from the registers. Read only. Today ${fmtDate(F.T)}; reporting month ${fmtMonth(F.RD)}. Layout: ${layoutName(lay)}.`)),
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-end' } }, h('span.small', { style: { color: '#C9D6E6' } }, 'Compare the forecast with'), seg,
           h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, ...reportButtons(ctx, 'fin')))),
-      publishBar(ctx), reportBody(ctx, 'fin', STD, lay, PRESETS, sheet, `Finance report ${fmtMonth(F.RD)}`));
+      costEndsBanner(ctx), publishBar(ctx), reportBody(ctx, 'fin', STD, lay, PRESETS, sheet, `Finance report ${fmtMonth(F.RD)}`));
   }
 };

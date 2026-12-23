@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.8.20261223154237';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.8.20261223154237';
-import { LIVE } from './live.js?v=0.17.8.20261223154237';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.9.20261223183246';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.9.20261223183246';
+import { LIVE } from './live.js?v=0.17.9.20261223183246';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -39,7 +39,7 @@ export function asBlocks(rows) {
   const out = [];
   for (const { row, writes } of [...rows].sort((a, b) => a.row - b.row)) {
     const w = [...writes].sort((a, b) => a.col - b.col); let run = null; const runs = [];
-    for (const x of w) { if (run && x.col === run.col + run.vals.length) run.vals.push(x.value); else { run = { col: x.col, vals: [x.value] }; runs.push(run); } }
+    for (const x of w) { if (run && x.col === run.col + run.vals.length) run.vals.push(cellValue(x)); else { run = { col: x.col, vals: [cellValue(x)] }; runs.push(run); } }
     for (const r of runs) {
       const up = out.find((b) => b.col === r.col && b.rows[0].length === r.vals.length && b.row + b.rows.length === row);
       if (up) up.rows.push(r.vals); else out.push({ row, col: r.col, rows: [r.vals] });
@@ -47,6 +47,18 @@ export function asBlocks(rows) {
   }
   return out;
 }
+/** Text that Excel would turn into something else on the way in: 9.10 into 9.1, 0207… into 207…, 3-4 into a date, 50% into 0.5 (0.17.8, real
+ *  Excel, 23 Dec 2026). A plain whole number stays as it is, so an ID typed as 1001 still matches one typed on the sheet. */
+export function changesInExcel(v) {
+  if (typeof v !== 'string') return false;
+  const t = v.trim(); if (!t || t.length > 40 || looksLikeFormula(v)) return false;
+  if (/^[\d.,]+(e[+-]?\d+)?$/i.test(t) && /\d/.test(t)) { const x = Number(t.replace(/,/g, '')); return !Number.isNaN(x) && String(x) !== t; }
+  return /^(true|false)$/i.test(t) || /^[£$€]\s?[\d.,]+$/.test(t) || /^[\d.,]+\s?%$/.test(t) || /^\d{1,4}\s?[-/]\s?\d{1,4}(\s?[-/]\s?\d{1,4})?$/.test(t) || /^\d{1,2}:\d{2}(:\d{2})?(\s?[ap]m)?$/i.test(t)
+    || /^(\d{1,4}[\s-])?(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)([\s-]\d{1,4})?(,?[\s-]\d{2,4})?$/i.test(t) && /\d/.test(t);
+}
+/** What goes into the cell: an apostrophe in front tells Excel the rest is text, and is not part of the value. */
+const cellValue = (w) => (w.text && changesInExcel(w.value) ? `'${w.value}` : w.value);
+const zeroFirst = (v) => (typeof v === 'string' && /^0\d+$/.test(v.trim()) ? `'${v}` : v);   // plain cells: an invoice number such as 0012
 /** put() for a block: text that looks like a formula goes in as text here too. */
 function putBlock(body, b) {
   b.rows.forEach((vals, i) => vals.forEach((v, j) => { if (looksLikeFormula(v)) body.getCell(b.row + i, b.col + j).numberFormat = [['@']]; }));
@@ -147,7 +159,7 @@ export class ExcelSource {
     return Excel.run(async (ctx) => {
       const body = ctx.workbook.tables.getItem(name).getDataBodyRange();
       pause(ctx);
-      for (const w of writes) put(body.getCell(row, w.col), w.value);
+      for (const w of writes) put(body.getCell(row, w.col), cellValue(w));
       await ctx.sync();
       if (unhide) {
         try { body.getRow(row).rowHidden = false; await ctx.sync(); } catch (e) { /* protected sheet: leave hidden */ }
@@ -193,7 +205,7 @@ export class ExcelSource {
   async writeNames(pairs) {
     return Excel.run(async (ctx) => {
       pause(ctx);
-      for (const [n, v] of pairs) put(ctx.workbook.names.getItem(n).getRange(), v);
+      for (const [n, v] of pairs) put(ctx.workbook.names.getItem(n).getRange(), zeroFirst(v));
       await ctx.sync();
     });
   }
@@ -211,7 +223,7 @@ export class ExcelSource {
     return Excel.run(async (ctx) => {
       const ws = ctx.workbook.worksheets.getItem(sheet);
       pause(ctx);
-      for (const c of cells) put(ws.getRange(c.addr), c.value);
+      for (const c of cells) put(ws.getRange(c.addr), zeroFirst(c.value));
       await ctx.sync();
     });
   }
@@ -548,6 +560,9 @@ export class GraphSource extends PreviewSource {
   async writeNameItem() { throw new Error('Read-only here: changes are made in the Hub.'); }
 }
 
+/** A column that holds words: what is typed there is kept as typed. */
+const isText = (def) => !!def && (def.f === 'text' || def.f === 'long' || !def.f);
+
 /** Where a change was made, for the change log: the sheet's name rather than the table's code. */
 export function logPlace(schema, table) { const s = (schema || {})[table] || (schema || {})['tbl' + table]; return s && s.sheet ? ed(s.sheet) : String(table).replace(/^tbl/, ''); }
 
@@ -708,7 +723,7 @@ export class Store {
       const def = t.cols[hd];
       if (def && def.t === 'C') continue;   // calculated: never written
       if (String(t.rows[rowIndex].v[col]) === String(val) && !opts.force) continue;
-      writes.push({ col, value: val });
+      writes.push({ col, value: val, text: isText(def) });
     }
     if (!writes.length) return 0;
     const logged = this.logEntries(name, rowIndex, writes);
@@ -761,7 +776,7 @@ export class Store {
         const col = t.idx[hd];
         if (col == null || (t.cols[hd] && t.cols[hd].t === 'C') || (isNew && (val === '' || val == null))) continue;
         if (!isNew && String(t.rows[row].v[col]) === String(val)) continue;
-        writes.push({ col, value: val });
+        writes.push({ col, value: val, text: isText(t.cols[hd]) });
       }
       if (!writes.length) continue;
       logged.push(...this.logEntries(name, row, writes)); rows.push({ row, writes, isNew });
@@ -855,7 +870,7 @@ export class Store {
         const vals = [when, who, e.where || where || '', e.item, e.field, e.from, e.to];
         batch.push({ r, vals });
       }
-      const rows = batch.map(({ r, vals }) => ({ row: r.i, writes: vals.map((value, col) => ({ col, value })) }));
+      const rows = batch.map(({ r, vals }) => ({ row: r.i, writes: vals.map((value, col) => ({ col, value, text: col > 0 })) }));
       if (this.src.writeRows) await this.src.writeRows('tblChangeLog', rows, true);
       else for (const x of rows) await this.src.write('tblChangeLog', x.row, x.writes, true);
       batch.forEach(({ r, vals }) => { r.v = vals; });
@@ -916,7 +931,7 @@ export class Store {
     return this.queue(async () => {
       const t = this.t[name]; this.lastWrite = Date.now();
       await this.src.resetToFormula(name, cells.map((c) => ({ row: c.i, col: t.idx[c.h] })), from);
-      await this.writeLog([{ where: logPlace(this.schema, name), item: say, field: `${cells.length} cells`, from: 'typed', to: 'worked out by the Hub again' }]);
+      await this.writeLog([{ where: logPlace(this.schema, name), item: say, field: `${cells.length} cell${cells.length === 1 ? '' : 's'}`, from: 'typed', to: 'worked out by the Hub again' }]);
       this.lastWrite = Date.now();
       Object.keys(this.t).forEach((n) => this.stale.add(n)); await this.need([name]);
     });

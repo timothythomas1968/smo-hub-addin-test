@@ -70,6 +70,16 @@ export const monthly = () => CYCLE.freq === 'Monthly';
 /** An address an email can go to (one address, no list). */
 export const okEmail = (s) => /^[^\s@,;:<>()"?]+@[^\s@,;:<>()"?.]+(\.[^\s@,;:<>()"?.]+)+$/.test(String(s || '').trim()) && !/^\.|\.\.|\.@/.test(String(s).trim());
 export const periodLabel = (rd) => (monthly() ? fmtMonth(rd) : `${unit()} to ${fmtDate(rd)}`);
+/** When the workstream reports are wanted: two days before the reporting period ends, or the Friday before when that is a weekend (Tim, 23 Dec 2026). */
+export function reportsDue(rd) { const d = Number(rd) - 2, w = fromSerial(d).getUTCDay(); return d - (w === 6 ? 1 : w === 0 ? 2 : 0); }
+/** When to ask for them: a week before the period ends; for a weekly report, the first working day of the week (Tim, 23 Dec 2026). The Home sheet's
+ *  workflow has the same rule (ASK_ in polish_part.py). */
+export function reportsAsk(rd) { if (CYCLE.freq !== 'Weekly') return Number(rd) - 7; const d = Number(rd) - 6, w = fromSerial(d).getUTCDay(); return d + (w === 6 ? 2 : w === 0 ? 1 : 0); }
+/** The request in the emails to leads: the period and the date, or, once that date has gone, that the report is still wanted. */
+export function askReport(what, rd, today) {
+  const due = reportsDue(rd), day = WEEKDAYS[(fromSerial(due).getUTCDay() + 6) % 7], per = `${monthly() ? '' : 'the '}${periodLabel(rd)}`;
+  return today > due ? `Please send ${what} for ${per} as soon as you can. It was due on ${fmtDate(due)}.` : `Please send ${what} for ${per} by ${day}, ${fmtDate(due)}.`;
+}
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 /** The first day of the reporting period that ends on `rd` (a month, a fortnight or a week). */
 export function periodStart(rd) {

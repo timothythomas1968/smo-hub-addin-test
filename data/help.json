@@ -460,6 +460,15 @@
 "kw": "fees cost budget forecast spend money finance cap"
 },
 {
+"title": "A one-off cost line has passed its end of spending",
+"text": "When a cost line's Spend to month has passed and less was spent than estimated, the forecast keeps the difference until you say what happened. Finance shows a banner: choose Say what happened. Still spending: give the new last month. Finished: the forecast becomes what was spent. Costs missing: type them in their month on the One-off Costs sheet. Without the panel, the sheet's column Spend period ended: what to do says the same, and Data Quality lists the lines (DQ-37).",
+"kind": "How to",
+"screen": "finance",
+"screenLabel": "Finance",
+"sheet": "One-off Costs",
+"kw": "one-off cost spend period ended extend spend to best estimate finished underspend forecast separation budget"
+},
+{
 "title": "Check invoices received",
 "text": "Invoices log: each invoice from the other party, checked against the TSA fees. A difference shows as a Check; give a reason in Variance accepted to clear it.",
 "kind": "How to",
@@ -1280,7 +1289,7 @@
 },
 {
 "title": "Ask the workstream leads for their reports",
-"text": "On Home, choose Email the leads (step 3). It writes one email to every lead, ready to send from your own mail. - Leads with the report file (Levels 1 and 2) fill in the file and email it back. - Leads on Teams or the web page (the Connected level) fill in My workstream report there.",
+"text": "On Home, choose Email the leads (step 3). It writes one email to every lead, ready to send from your own mail. The email asks for the reports two days before the reporting period ends, or the Friday before if that is a weekend. Change the date in the email if you want another. Ask a week before the period ends, or on the first working day of the week if you report weekly. Bring the reports in by the last day of the period. - Leads with the report file (Levels 1 and 2) fill in the file and email it back. - Leads on Teams or the web page (the Connected level) fill in My workstream report there.",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
@@ -1322,7 +1331,7 @@
 },
 {
 "title": "Check the TSA cost tracker is up to date",
-"text": "Open the TSA Cost Tracker sheet (or Set-up › Contents). Check that this month's fees, changes and credits are in and look right. Reports › Finance shows the year-by-year picture: TSA fees, pass-through, work orders and one-off costs, compared with the current baseline or the original contract.",
+"text": "Open the TSA Cost Tracker sheet (or Set-up › Contents). Check that this month's fees, changes and credits are in and look right. Reports › Finance shows the year-by-year picture: TSA fees, pass-through, work orders and one-off costs, compared with the current baseline or the original contract. One-off costs: if a cost line has reached its last month of spend and less was spent than estimated, Finance shows a banner. Choose Say what happened, then for each line: Still spending (give the new last month), Finished (the forecast becomes what was spent) or Costs missing (type them in their month on the One-off Costs sheet). Until you do, the forecast still includes the unspent amount.",
 "kind": "Guide",
 "guide": "The month, step by step"
 },

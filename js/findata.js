@@ -5,7 +5,7 @@
 // Fees are the monthly fee in the reporting currency, with the extension mark-ups from Start Here after a service's initial
 // term, as on the TSA Cost Tracker (Tim, 9 Dec 2026; before 0.13.6 the panel left them out). Months inside an approved
 // extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests) use that rate instead.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.17.8.20261223154237';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.17.9.20261223183246';
 
 const num = (v) => Number(v) || 0;
 const mdiff = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (x.getUTCFullYear() - y.getUTCFullYear()) * 12 + x.getUTCMonth() - y.getUTCMonth(); };
@@ -44,6 +44,17 @@ const qOf = (n) => { const d = fromSerial(n); return `Q${Math.floor(d.getUTCMont
 
 /** Pass-through is in use: the register is there and Start Here's Use_PT is not N (test 72). */
 export const ptOn = (store) => store.has('tblPassThrough') && String(store.names.Use_PT ?? 'Y').trim().toUpperCase() !== 'N';
+
+/** One one-off cost line at the reporting date, worked out here as on the sheet: what is spent, the forecast (the best estimate, or the spend
+ *  once that is higher), and whether its Spend to month has passed with some of the estimate not spent (Tim, 23 Dec 2026). */
+export function costLine(store, r) {
+  const n = store.names, RD = num(n.RD), m0 = mStart(num(n.CloseDate) || RD), rate = num(r.get('Rate')) || 1, best = num(r.get('Best estimate'));
+  let act = 0; for (let i = 0; i < 60 && addM(m0, i) <= RD; i++) act += num(r.get('M' + String(i + 1).padStart(2, '0')));
+  const fac = Math.max(best, act), to = num(r.get('Spend to')), old = num(r.get('Forecast at completion (reporting currency)')), ours = num(r.get('Our share of forecast (reporting currency)'));
+  const buyer = r.get('Buyer share %'), part = old ? ours / old : buyer === '' || buyer == null ? 0 : n.Perspective === 'Seller' ? 1 - num(buyer) : num(buyer);
+  return { r, rate, act, best, fac, share: fac * rate * part, to, ended: !!(to && mStart(to) <= mStart(RD) && num(r.get('Spend from')) <= RD && best - act >= 1), left: Math.max(0, best - act) };
+}
+export const endedCosts = (store) => (store.has('tblCostLines') && store.names.Use_CL !== 'N' ? store.records('tblCostLines').map((r) => costLine(store, r)).filter((x) => x.ended) : []);
 
 export function financeData(store) {
   const n = store.names, T = asOf(n), RD = num(n.RD), close = num(n.CloseDate);
@@ -101,8 +112,8 @@ export function financeData(store) {
   // one-off separation costs: actual by month (M01 = the closing month) to the reporting month, then the rest of the forecast spread evenly
   const oc = {}; let ocBudget = 0, ocFac = 0, ocShare = 0, ocActual = 0;
   if (store.has('tblCostLines') && n.Use_CL !== 'N') store.records('tblCostLines').forEach((r) => {
-    const rate = num(r.get('Rate')) || 1, fac = num(r.get('Forecast at completion (reporting currency)'));
-    ocBudget += num(r.get('Budget (reporting currency)')); ocFac += fac; ocShare += num(r.get('Our share of forecast (reporting currency)')); ocActual += num(r.get('Actual to date (reporting currency)'));
+    const rate = num(r.get('Rate')) || 1, L = costLine(store, r), fac = L.fac * L.rate;
+    ocBudget += num(r.get('Budget (reporting currency)')); ocFac += fac; ocShare += L.share; ocActual += L.act * L.rate;
     let spent = 0;
     for (let i = 0; i < 60; i++) {
       const m = addM(mStart(close || m0), i);

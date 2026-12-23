@@ -1,10 +1,10 @@
 // Home: the month at a glance, built live from the workbook.
-import { statusRows } from '../rollreports.js?v=0.17.8.20261223154237';
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail } from '../util.js?v=0.17.8.20261223154237';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate, needsConsent, consentOpen } from '../counts.js?v=0.17.8.20261223154237';
-import { readinessOf } from '../readiness.js?v=0.17.8.20261223154237';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.8.20261223154237';
-import * as C from '../connected.js?v=0.17.8.20261223154237';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.9.20261223183246';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail, askReport, reportsAsk } from '../util.js?v=0.17.9.20261223183246';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate, needsConsent, consentOpen } from '../counts.js?v=0.17.9.20261223183246';
+import { readinessOf } from '../readiness.js?v=0.17.9.20261223183246';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.9.20261223183246';
+import * as C from '../connected.js?v=0.17.9.20261223183246';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's
@@ -100,12 +100,12 @@ export default {
       const to = [...new Set(leads.map((l) => mail[l]).filter(okEmail))];
       const noWay = store.records('tblWorkstreams').filter((r) => r.get('Active (Y/N)') === 'Y' && !okEmail(mail[r.get(side)])).map((r) => r.get('Code'));   // told, not left out in silence (P1-170)
       if (!to.length) { toast('No email addresses for the workstream leads yet: add them on the People sheet or in the set-up wizard', true); return; }
-      const subj = `Workstream reports for ${periodLabel(RD)}`;
+      const subj = ed(`Workstream reports for ${monthly() ? '' : 'the '}${periodLabel(RD)}`), ask = askReport('your workstream report', RD, T);
       // At the Connected level each lead gets their own link, opening on their workstream (Tim, 14 Dec 2026)
       const own = C.leadsPage(store) ? C.wsLeads(store).map((w) => `${w.name}${w.lead ? ' (' + w.lead + ')' : ''}:\n${C.leadsPage(store, w.code)}`).join('\n\n') : '';
       const body = own
-        ? ed(`Hello all,\n\nPlease send your workstream report for ${periodLabel(RD)} by the usual date. Open the TransitionSuite tab in Teams, or your own link below in your browser, and send your report from My workstream report.\n\n`) + own + ed('\n\nThank you.')
-        : ed(`Hello all,\n\nPlease send your workstream report for ${periodLabel(RD)} by the usual date. To do that, `) + C.howToReport(store) + ed('.\n\nThank you.');
+        ? ed(`Hello all,\n\n${ask} Open the TransitionSuite tab in Teams, or your own link below in your browser, and send your report from My workstream report.\n\n`) + own + ed('\n\nThank you.')
+        : ed(`Hello all,\n\n${ask} To do that, `) + C.howToReport(store) + ed('.\n\nThank you.');
       window.open(`mailto:?bcc=${encodeURIComponent(to.join(';'))}&subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`, '_blank');
       if (noWay.length) toast(`The email leaves out ${noWay.join(', ')}: no lead, or no email address that works for the lead. Add them on People or the Workstreams list.`, true);
       setTick('start', true).then(() => ctx.rerender());
@@ -129,14 +129,14 @@ export default {
     // [key, step, due note, status, done (null: ticked by hand), open, button label]: the sheet's wording, due notes and status words
     const dueIn = (k) => `Due ${fmtDate(RD + k, true)}`;
     const word = (done, txt) => (done ? 'Done' : txt);
-    const rollDays = { month: 35, fortnight: 17, week: 10 }[unit()];   // the reporting date is current for one period
+    const rollDays = { month: 23, fortnight: 17, week: 10 }[unit()];   // the reporting date is current for one period; a month until it is time to ask for the next reports
     const phases = [
       [`Start the ${unit()}`, [
         ['rd', monthly() ? 'Roll the reporting month forward' : 'Roll the reporting date forward', periodLabel(RD), word(daysSinceRD <= rollDays, 'Roll forward'), daysSinceRD <= rollDays, () => ctx.changeRD(), 'Change'],
         ['cal', 'Check the calendar for the coming weeks', 'Next 30 days', null, null, () => go('dates'), 'Calendar'],
-        ['start', 'Ask the workstream leads for their reports', `Send by ${fmtDate(RD + 1, true)}`, null, null, startReporting, 'Email the leads']]],
+        ['start', 'Ask the workstream leads for their reports', `Send by ${fmtDate(reportsAsk(RD), true)}`, null, null, startReporting, 'Email the leads']]],
       ['Collect and update', [
-        ['rep', 'Bring the reports in and check them', dueIn(7), `${repIn} of ${wsActive.length} in`, repIn >= wsActive.length, () => go('report')],
+        ['rep', 'Bring the reports in and check them', dueIn(0), `${repIn} of ${wsActive.length} in`, repIn >= wsActive.length, () => go('report')],
         ['raid', 'Review new risks, issues and overdue actions', dueIn(8), raidWaiting ? `${raidWaiting} waiting` : word(!overdue, `${overdue} overdue`), raidWaiting === 0 && overdue === 0, () => go('raid', fromReports ? { newOnly: true } : byLeads ? { leadOnly: true } : { suggested: true })],
         ['int', n.Use_SP === 'N' ? 'Hold the readiness interviews due' : 'Update plan progress and readiness interviews', dueIn(9), planLate ? `${planLate} late` : word(!interviewsDue, `${interviewsDue} due`), planLate === 0 && interviewsDue === 0, () => go(interviewsDue && !planLate ? 'interview' : 'plan')],
         crWaiting == null ? null : ['cr', 'Process date changes and change requests', dueIn(13), word(!crWaiting, `${crWaiting} waiting`), crWaiting === 0, () => go('changes')],
@@ -187,6 +187,7 @@ export default {
     const newRI = (ws) => ['tblRisks', 'tblIssues'].reduce((a, t) => a + store.records(t).filter((r) => r.get('Workstream') === ws && Number(r.get('Date raised')) >= periods[0]).length, 0);
     const wsList = h('section.card', { style: { flex: '1 1 320px' } },
       h('div', { style: { display: 'flex', alignItems: 'center', marginBottom: '8px' } }, h('h2.cap', { style: { flex: '1 1 auto' } }, `Workstream status · ${fmtMonth(periods[0])}`)),
+      statusNote(store) ? h('div.banner.warn', { style: { marginBottom: '8px' } }, statusNote(store)) : null,
       cur.length ? cur.map((r) => {
         const ws = r.get('Workstream'), rag = r.get('RAG'), p = prev[ws];
         const trend = !p || !RANK[rag] ? '' : RANK[rag] > RANK[p] ? 'worse' : RANK[rag] < RANK[p] ? 'better' : 'same';

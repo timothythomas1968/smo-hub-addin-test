@@ -1742,7 +1742,16 @@
     "dv": {
      "date": true
     },
-    "n": "Last month of spend. Suggested: the month before the linked service exits, otherwise twelve months.",
+    "n": "Last month of spend. Suggested: the month before the linked service exits, otherwise twelve months. Type a later month over it if spending goes on for longer.",
+    "sec": "Estimate"
+   },
+   {
+    "k": "Next",
+    "h": "Spend period ended: what to do",
+    "t": "C",
+    "f": "long",
+    "dv": null,
+    "n": "Fills in when the Spend to month has passed and the actual costs are below the best estimate. Until you act, the forecast at completion still includes the unspent amount.",
     "sec": "Estimate"
    },
    {
@@ -2352,7 +2361,7 @@
     "t": "C",
     "f": "money",
     "dv": null,
-    "n": "",
+    "n": "The best estimate, or the actual spend once that is higher. When a line has finished for less, change its Best estimate to what was spent.",
     "sec": "Calculated"
    },
    {

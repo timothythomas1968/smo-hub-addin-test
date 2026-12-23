@@ -1,11 +1,12 @@
 // Home's one-page health check: ten cards, each a number, a small chart and the few items that need attention.
 // Everything is worked out live from the workbook: alerts from today (asOf), reporting items from the reporting date (RD). Cards for parts of the Hub
 // a programme does not use (the Use_ set-up answers, or a tier without that sheet) are left out.
-import { markupRule } from '../findata.js?v=0.17.8.20261223154237';
-import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.8.20261223154237';
-import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.8.20261223154237';
-import { readinessOf } from '../readiness.js?v=0.17.8.20261223154237';
-import { reportsIn, planLate, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.8.20261223154237';
+import { markupRule, costLine, endedCosts } from '../findata.js?v=0.17.9.20261223183246';
+import { openCostEnds } from '../costends.js?v=0.17.9.20261223183246';
+import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.9.20261223183246';
+import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.9.20261223183246';
+import { readinessOf } from '../readiness.js?v=0.17.9.20261223183246';
+import { reportsIn, planLate, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.9.20261223183246';
 
 export const HEALTH_TABLES = ['tblREG', 'tblTPC', 'tblOBL', 'tblActions', 'tblSLA', 'tblStatus', 'tblWorkstreams', 'tblDataReq', 'tblWO',
   'tblDay1', 'tblFirst100', 'tblPlan', 'tblChange', 'tblInvoices', 'tblCostLines', 'tblReadiness', 'tblPeople', 'tblTSA'];
@@ -76,8 +77,8 @@ export function healthCheck(ctx) {
       return sum + fee * m;
     }, 0);
     const fwd0 = feeIn(y0, 'Forward'), fwd1 = feeIn(y0 + 1, 'Forward'), rev0 = feeIn(y0, 'Reverse'), rev1 = feeIn(y0 + 1, 'Reverse');
-    const oneOff = store.records('tblCostLines').reduce((a, r) => a + num(r.get('Our share of forecast (reporting currency)')), 0);
-    const cap = num(n.FeeCap), fc = num(n.FEE_FwdFcTot);
+    const oneOff = store.records('tblCostLines').reduce((a, r) => a + costLine(store, r).share, 0);
+    const ended = ctx.connected ? [] : endedCosts(store), cap = num(n.FeeCap), fc = num(n.FEE_FwdFcTot);
     const over = cap && fc > cap;
     cards.push(card({
       title: SD.seller ? 'TSA fees this year and next' : 'Spend this year and next', big: mshort(fwd0 + fwd1, sym), bigSub: `${SD.fwd}, ${y0} and ${y0 + 1}`,
@@ -88,7 +89,8 @@ export function healthCheck(ctx) {
       items: [
         cap ? { when: 'Fee cap', what: h('span', `${mshort(fc, sym)} forecast of ${mshort(cap, sym)} `, meter(fc, cap, { width: 110, height: 8, label: 'Forecast against the fee cap' })) } : null,
         { when: 'Reverse', what: `${mshort(rev0, sym)} in ${y0}, ${mshort(rev1, sym)} in ${y0 + 1} (${SD.revWho})` },
-        oneOff && use('Use_CL') ? { when: 'One-off', what: `${mshort(oneOff, sym)} separation costs, our share at completion` } : null].filter(Boolean),
+        oneOff && use('Use_CL') ? { when: 'One-off', what: `${mshort(oneOff, sym)} separation costs, our share at completion` } : null,
+        ended.length ? { when: 'One-off', late: true, what: h('button.drill', { type: 'button', onclick: () => openCostEnds(ctx) }, `${plural(ended.length, 'cost line')} past the end of spending: say what happened`) } : null].filter(Boolean),
       open: () => go('pack'), openLabel: 'Governance pack'
     }));
   }
