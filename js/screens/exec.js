@@ -4,15 +4,15 @@
 // Improved for the executives (Tim, 20 Nov 2026; build waves P2): the status trend over the last six reporting periods,
 // the top risks by score, cost against the fee cap and the budget, exits in the next 90 days with their readiness,
 // extensions requested and their cost, milestones slipping, and decisions overdue.
-import { statusRows, statusNote } from '../rollreports.js?v=0.17.9.20261223183246';
-import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.9.20261223183246';
-import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.9.20261223183246';
-import { financeData } from '../findata.js?v=0.17.9.20261223183246';
-import { serviceCounts, feeSides } from '../counts.js?v=0.17.9.20261223183246';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.9.20261223183246';
-import { publishBar } from '../comments.js?v=0.17.9.20261223183246';
-import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.9.20261223183246';
-import { mshort } from './health.js?v=0.17.9.20261223183246';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.10.20261223202555';
+import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.10.20261223202555';
+import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.10.20261223202555';
+import { financeData } from '../findata.js?v=0.17.10.20261223202555';
+import { serviceCounts, feeSides, expectedNote } from '../counts.js?v=0.17.10.20261223202555';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.10.20261223202555';
+import { publishBar } from '../comments.js?v=0.17.10.20261223202555';
+import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.10.20261223202555';
+import { mshort } from './health.js?v=0.17.10.20261223202555';
 
 
 export default {
@@ -143,7 +143,7 @@ export default {
         h('div', { style: { textAlign: 'right' } }, prog ? chip(`Overall: ${prog.get('RAG')}`, prog.get('RAG')) : null, prog ? h('div.small.muted', { style: { marginTop: '4px' } }, ed(`set by ${theTeam()} on Consolidated WS Reporting`)) : null, h('div.small.muted', { style: { marginTop: '6px' } }, `${n.Perspective === 'Seller' ? n.SellerName : n.BuyerName} · ${team()}`))),
       drawBlocks(ctx, 'exec', STD, lay, { comments: 'exec-comm' }),
       h('div.rb-foot', classLine(store) ? h('div.small', { style: { fontWeight: 600, letterSpacing: '0.5px' } }, classLine(store)) : null,
-        h('div.small.muted', { style: { borderTop: '1px solid var(--line)', paddingTop: '6px' } }, ed(`Prepared by ${theTeam()} with TransitionSuite · ${asAt} · reporting ${monthly() ? 'month' : 'period'} ${periodLabel(n.RD)}.${F.baseline && F.baseline.original ? ` Against baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}; see the Finance report for the original contract values.` : ''}`), h('span.no-print', ' Select a figure, decision or service to see the detail.')))));
+        h('div.small.muted', { style: { borderTop: '1px solid var(--line)', paddingTop: '6px' } }, ed(`Prepared by ${theTeam()} with TransitionSuite · ${asAt} · reporting ${monthly() ? 'month' : 'period'} ${periodLabel(n.RD)}.${expectedNote(store) ? ' ' + expectedNote(store) : ''}${F.baseline && F.baseline.original ? ` Against baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}; see the Finance report for the original contract values.` : ''}`), h('span.no-print', ' Select a figure, decision or service to see the detail.')))));
     const title = `Executive summary ${fmtMonth(n.RD)}`;
     return h('div.page',
       h('div.page-head', h('div', h('h1', 'Executive summary'), h('p.lede', `A short report for the steering committee, worked out from the registers. For a single page, choose the Board (one page) layout. Layout: ${layoutName(lay)}.`)),

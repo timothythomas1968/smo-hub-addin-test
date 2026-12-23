@@ -1,12 +1,12 @@
 // Home's one-page health check: ten cards, each a number, a small chart and the few items that need attention.
 // Everything is worked out live from the workbook: alerts from today (asOf), reporting items from the reporting date (RD). Cards for parts of the Hub
 // a programme does not use (the Use_ set-up answers, or a tier without that sheet) are left out.
-import { markupRule, costLine, endedCosts } from '../findata.js?v=0.17.9.20261223183246';
-import { openCostEnds } from '../costends.js?v=0.17.9.20261223183246';
-import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.9.20261223183246';
-import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.9.20261223183246';
-import { readinessOf } from '../readiness.js?v=0.17.9.20261223183246';
-import { reportsIn, planLate, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.9.20261223183246';
+import { markupRule, costLine, endedCosts, financeData } from '../findata.js?v=0.17.10.20261223202555';
+import { openCostEnds } from '../costends.js?v=0.17.10.20261223202555';
+import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.10.20261223202555';
+import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.10.20261223202555';
+import { readinessOf } from '../readiness.js?v=0.17.10.20261223202555';
+import { reportsIn, planLate, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.10.20261223202555';
 
 export const HEALTH_TABLES = ['tblREG', 'tblTPC', 'tblOBL', 'tblActions', 'tblSLA', 'tblStatus', 'tblWorkstreams', 'tblDataReq', 'tblWO',
   'tblDay1', 'tblFirst100', 'tblPlan', 'tblChange', 'tblInvoices', 'tblCostLines', 'tblReadiness', 'tblPeople', 'tblTSA'];
@@ -70,7 +70,7 @@ export function healthCheck(ctx) {
     const SD = feeSides(store), y0 = yearOf(T), MK = markupRule(store);   // with the extension mark-ups, as the sheet's Home and the Cost Tracker (9 Dec 2026)
     const feeIn = (year, dir) => tsa.filter((r) => r.get('Direction') === dir).reduce((sum, r) => {
       const fee = num(r.get('Monthly fee (reporting currency)')), s = monthStart(num(r.get('Service start')) || num(n.CloseDate));
-      const end = monthStart(num(r.get('Actual exit date')) || num(r.get('Forecast exit date')));
+      const end = monthStart(num(r.get('Actual exit date')) || num(r.get('Forecast exit date')) || num(r.get('Planned exit date')));
       if (!fee || !s || !end) return sum;
       let m = 0;
       for (let k = 0; k < 12; k++) { const ms = toSerial(new Date(Date.UTC(year, k, 1))); if (ms >= s && ms < end) m += MK.mult(r.get('TSA ID'), ms, num(r.get('Mark-up starts'))); }
@@ -78,7 +78,7 @@ export function healthCheck(ctx) {
     }, 0);
     const fwd0 = feeIn(y0, 'Forward'), fwd1 = feeIn(y0 + 1, 'Forward'), rev0 = feeIn(y0, 'Reverse'), rev1 = feeIn(y0 + 1, 'Reverse');
     const oneOff = store.records('tblCostLines').reduce((a, r) => a + costLine(store, r).share, 0);
-    const ended = ctx.connected ? [] : endedCosts(store), cap = num(n.FeeCap), fc = num(n.FEE_FwdFcTot);
+    const ended = ctx.connected ? [] : endedCosts(store), cap = num(n.FeeCap), fc = financeData(store).burn.reduce((a, b) => a + b.fwd.fc, 0);   // the same total as Finance (it said 20.5m beside Finance's 22m: Fable, 23 Dec 2026)
     const over = cap && fc > cap;
     cards.push(card({
       title: SD.seller ? 'TSA fees this year and next' : 'Spend this year and next', big: mshort(fwd0 + fwd1, sym), bigSub: `${SD.fwd}, ${y0} and ${y0 + 1}`,

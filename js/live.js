@@ -1,4 +1,4 @@
-import { asOf } from './util.js?v=0.17.9.20261223183246';
+import { asOf } from './util.js?v=0.17.10.20261223202555';
 // Live values in the edit forms: the same rules as the workbook formulas (workbook/builder/defs3.py),
 // so a score, status or due date changes as you type rather than only after Save.
 // calc: calculated columns (shown read-only). sugg: suggested columns, updated while the user has not typed over them.
@@ -69,7 +69,7 @@ export const LIVE = {
     sugg: { 'Forecast exit date': (v) => v('Planned exit date') },
     calc: {
       'Exit type': (v) => (!num(v('Forecast exit date')) || !num(v('Planned exit date')) ? ''
-        : num(v('Forecast exit date')) < num(v('Planned exit date')) ? 'Early exit' : num(v('Forecast exit date')) > num(v('Planned exit date')) ? 'Extension' : 'On time'),
+        : num(v('Forecast exit date')) < num(v('Planned exit date')) ? 'Early exit' : num(v('Forecast exit date')) > num(v('Planned exit date')) ? 'Later than agreed' : 'On time'),
       'Exit notice deadline': (v) => {
         if (blank(v('Forecast exit date'))) return '';
         const early = num(v('Forecast exit date')) < num(v('Planned exit date'));

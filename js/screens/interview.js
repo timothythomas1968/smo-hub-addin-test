@@ -1,10 +1,10 @@
 // Readiness interviews: up to four interviews per service, recorded on the Readiness Interview sheet
 // (one 17-row block per service, in TSA register order). Exit Readiness picks up the latest automatically.
-import { h, fmtDate, toast, plural, isoToSerial, serialToIso, theTeam, asOf, fieldBox, dateBox, askUnsaved } from '../util.js?v=0.17.9.20261223183246';
-import { personLabel } from '../form.js?v=0.17.9.20261223183246';
-import { colName } from '../data.js?v=0.17.9.20261223183246';
-import { todaySerial } from './checklist.js?v=0.17.9.20261223183246';
-import { readinessOf } from '../readiness.js?v=0.17.9.20261223183246';
+import { h, fmtDate, toast, plural, isoToSerial, serialToIso, theTeam, asOf, fieldBox, dateBox, askUnsaved } from '../util.js?v=0.17.10.20261223202555';
+import { personLabel } from '../form.js?v=0.17.10.20261223202555';
+import { colName } from '../data.js?v=0.17.10.20261223202555';
+import { todaySerial } from './checklist.js?v=0.17.10.20261223202555';
+import { readinessOf } from '../readiness.js?v=0.17.10.20261223202555';
 
 const SHEET = 'Readiness Interview';
 const B0 = 22, BH = 17;

@@ -415,7 +415,7 @@
     "dv": {
      "name": "L_TSAStatus"
     },
-    "n": "Suggested from the dates. Overwrite for Terminated.",
+    "n": "Suggested from the dates. Extended means an extension has been agreed, not only expected. Overwrite for Terminated.",
     "sec": "Status and checks"
    },
    {
@@ -426,7 +426,7 @@
     "dv": {
      "date": true
     },
-    "n": "Service owner's current view. Only the long-stop limits it.",
+    "n": "The date you really expect the service to end, earlier or later than agreed. The fee forecast, notices and interviews follow it. It does not change what is agreed: that takes a change request.",
     "sec": "Term"
    },
    {
@@ -942,7 +942,7 @@
     "t": "C",
     "f": "text",
     "dv": null,
-    "n": "On time, early exit or extension, comparing the forecast with the planned exit date.",
+    "n": "On time, early exit, or later than agreed, comparing the forecast with the planned exit date. Later than agreed needs an extension: raise a change request.",
     "sec": "Dates (calculated)"
    },
    {

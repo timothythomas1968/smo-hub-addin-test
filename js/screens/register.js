@@ -1,9 +1,9 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.17.9.20261223183246';
-import { h, fmtDate, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.9.20261223183246';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.17.9.20261223183246';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.9.20261223183246';
-import { buildForm } from '../form.js?v=0.17.9.20261223183246';
+import { openTsaImport } from '../tsaimport.js?v=0.17.10.20261223202555';
+import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam } from '../util.js?v=0.17.10.20261223202555';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.17.10.20261223202555';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.10.20261223202555';
+import { buildForm } from '../form.js?v=0.17.10.20261223202555';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);
@@ -151,11 +151,17 @@ function detailPanel(ctx, rec) {
     }
     if (ch['Service name'] && dupName(store, ch['Service name'], rec.i)) { toast(`Another service is already called "${ch['Service name']}". Give this one a different name.`, true); return; }
     const oldF = Number(rec.get('Forecast exit date')) || 0;
+    const closed = fromSerial(Number(store.names.CloseDate) || 0), f0 = Number(ch['Forecast exit date']) || 0;
+    if (f0 && closed) {   // the fee tables hold 60 months from closing: a later date would leave money out without saying so
+      const end = toSerial(new Date(Date.UTC(closed.getUTCFullYear() + 5, closed.getUTCMonth(), 1)));
+      if (f0 > end) { toast(`The Hub's figures run for five years from closing, to ${fmtDate(end)}. Give an exit date no later than that.`, true); return; }
+    }
     try {
       const n = await store.save(T, rec.i, ch);
       ui.pending = {};
-      if ('Forecast exit date' in ch && Number(ch['Forecast exit date']) !== oldF) {
-        await logForecast(store, rec, oldF, Number(ch['Forecast exit date']) || 0);
+      const newF = 'Forecast exit date' in ch ? Number(store.records(T).find((r) => r.i === rec.i)?.get('Forecast exit date')) || 0 : oldF;   // cleared: the suggested date is back
+      if (newF && newF !== oldF) {
+        await logForecast(store, rec, oldF, newF);
         ui.logged = true;
       }
       if (ch['TSA ID']) ui.sel = ch['TSA ID'];

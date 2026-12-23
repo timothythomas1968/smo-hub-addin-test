@@ -5,7 +5,7 @@
 // Fees are the monthly fee in the reporting currency, with the extension mark-ups from Start Here after a service's initial
 // term, as on the TSA Cost Tracker (Tim, 9 Dec 2026; before 0.13.6 the panel left them out). Months inside an approved
 // extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests) use that rate instead.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.17.9.20261223183246';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.17.10.20261223202555';
 
 const num = (v) => Number(v) || 0;
 const mdiff = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (x.getUTCFullYear() - y.getUTCFullYear()) * 12 + x.getUTCMonth() - y.getUTCMonth(); };
@@ -62,7 +62,7 @@ export function financeData(store) {
   const rec = tsa.map((r) => ({
     id: r.get('TSA ID'), name: r.get('Service name'), dir: r.get('Direction') || 'Forward', status: r.get('Status'),
     fee: num(r.get('Monthly fee (reporting currency)')), mks: num(r.get('Mark-up starts')), start: mStart(num(r.get('Service start')) || close),
-    actual: num(r.get('Actual exit date')), fc: num(r.get('Forecast exit date')), plan: num(r.get('Planned exit date')), contract: num(r.get('Initial end date')),
+    actual: num(r.get('Actual exit date')), fc: num(r.get('Forecast exit date')) || num(r.get('Planned exit date')), plan: num(r.get('Planned exit date')), contract: num(r.get('Initial end date')),
     ws: r.get('Workstream'), drag: r.get('Service delivery RAG'), xrag: r.get('Exit readiness RAG'), ptg: r.get('Path to green')
   }));
   // the months the programme runs: from the first service month to the month after the last exit (at most six years)

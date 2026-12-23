@@ -6,9 +6,9 @@
 // travels with the Hub and is published with it (Teams and the leads' page show the same report). Layouts can be named and saved,
 // picked again, and copied from an earlier Hub. Pictures are kept in parts in the Panel settings table ('report-pic-<report>-<id>').
 // Preview PDF shows the report as it will print, on Letter or A4, with the page breaks marked.
-import { h, ed, team, fmtDate, fmtMonth, fmtMoney, fmtNum, toast, printNode, asOf, readImage, safeLogo, plural, isUS, askYes, keepPlace } from './util.js?v=0.17.9.20261223183246';
-import { commentBox } from './comments.js?v=0.17.9.20261223183246';
-import { open as openXlsx } from './xlsxread.js?v=0.17.9.20261223183246';
+import { h, ed, team, fmtDate, fmtMonth, fmtMoney, fmtNum, toast, printNode, asOf, readImage, safeLogo, plural, isUS, askYes, keepPlace } from './util.js?v=0.17.10.20261223202555';
+import { commentBox } from './comments.js?v=0.17.10.20261223202555';
+import { open as openXlsx } from './xlsxread.js?v=0.17.10.20261223202555';
 
 const UI = {};   // per report: {edit, openKey, saving, adding, draft, preview, paper, copying}
 const ui = (rep) => (UI[rep] = UI[rep] || { edit: false, openKey: null, paper: isUS() ? 'Letter' : 'A4' });

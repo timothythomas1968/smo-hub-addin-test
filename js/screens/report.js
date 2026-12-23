@@ -1,12 +1,12 @@
 // Workstream report: each lead's monthly status, entered into their section of the Workstream Reports sheet
 // (from there it flows into Consolidated WS Reporting and the RAID logs). The programme's team (SMO, IMO, PMO...) sets the reporting date here.
-import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle, askReport, monthly } from '../util.js?v=0.17.9.20261223183246';
-import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.9.20261223183246';
-import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.9.20261223183246';
-import { openReportImport } from '../wrimport.js?v=0.17.9.20261223183246';
-import { howToReport } from '../connected.js?v=0.17.9.20261223183246';
-import { reportsStale, startPeriod, touchStatus, reportedIn } from '../rollreports.js?v=0.17.9.20261223183246';
-import { planLate } from '../counts.js?v=0.17.9.20261223183246';
+import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle, askReport, monthly } from '../util.js?v=0.17.10.20261223202555';
+import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.10.20261223202555';
+import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.10.20261223202555';
+import { openReportImport } from '../wrimport.js?v=0.17.10.20261223202555';
+import { howToReport } from '../connected.js?v=0.17.10.20261223202555';
+import { reportsStale, startPeriod, touchStatus, reportedIn } from '../rollreports.js?v=0.17.10.20261223202555';
+import { planLate } from '../counts.js?v=0.17.10.20261223202555';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35;
@@ -99,7 +99,7 @@ function factsCard(ctx, w, go) {
       row('Plan items late', late, () => go('plan', { ws: w.code, late: true }), late ? 'var(--r-fg)' : null),
       row('Open issues', iss, () => go('raid', { ws: w.code, tab: 'ISS', openOnly: true })),
       row('Red risks', red, () => go('raid', { ws: w.code, tab: 'RSK', openOnly: true, redOnly: true }), red ? 'var(--r-fg)' : null),
-      row('Next exit', next ? fmtDate(next) : '–', () => { const r = live.find((x) => Number(x.get('Forecast exit date')) === next); go('register', r ? { filter: 'on:' + next, ws: w.code } : { filter: 'open', ws: w.code }); })),
+      row('Next exit expected', next ? fmtDate(next) : '–', () => { const r = live.find((x) => Number(x.get('Forecast exit date')) === next); go('register', r ? { filter: 'on:' + next, ws: w.code } : { filter: 'open', ws: w.code }); })),
     h('div.panel-foot', h('span.small.muted', 'Worked out by the Hub; select one to see the items behind it.')));
 }
 

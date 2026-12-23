@@ -1,11 +1,11 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { statusRows, statusNote } from '../rollreports.js?v=0.17.9.20261223183246';
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.9.20261223183246';
-import { packDeck } from '../packdeck.js?v=0.17.9.20261223183246';
-import { financeData } from '../findata.js?v=0.17.9.20261223183246';
-import { countTests, serviceCounts, COUNT_RULES, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.9.20261223183246';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.9.20261223183246';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.10.20261223202555';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.10.20261223202555';
+import { packDeck } from '../packdeck.js?v=0.17.10.20261223202555';
+import { financeData } from '../findata.js?v=0.17.10.20261223202555';
+import { countTests, serviceCounts, COUNT_RULES, feeSides, needsConsent, consentOpen, exitText, expectedNote } from '../counts.js?v=0.17.10.20261223202555';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.10.20261223202555';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -133,7 +133,7 @@ function buildPack(store, f, on, commentary, go) {
     [stNote ? `Overall, ${fmtMonth(per)}` : 'Overall', prog ? prog.get('RAG') : '–', prog ? { Red: 'var(--r-fg)', Amber: 'var(--a-fg)', Green: 'var(--g-fg)' }[prog.get('RAG')] : null],
     ['Services closed', `${cnt.closed} of ${cnt.total}`],
     ['Closing in 90 days', String(cnt.soon) + (cnt.overdue ? ` (+${cnt.overdue} overdue)` : '')],
-    shared || n.Use_INV === 'N' ? ['Decisions needed', String(decisions.length)] : ['Forward fees invoiced', fmtMoney(n.FEE_FwdActTot, sym)]
+    shared || n.Use_INV === 'N' ? ['Decisions needed', String(decisions.length)] : ['Forward fees invoiced', fmtMoney(Math.round(financeData(store).burn.reduce((a, b) => a + (b.act || 0)   /* the same as Finance's Invoiced: the Cost Tracker's own row leaves out a variance */, 0)), sym)]
   ];
   model.tiles = tiles.map(([l, v]) => [l, v]);
   const parts = [];
@@ -163,9 +163,9 @@ function buildPack(store, f, on, commentary, go) {
   if (on('exits')) {
     parts.push(cap('Closing in the next 90 days', 'TSA register and Exit Readiness'));
     const ivRag = Object.fromEntries((store.has('tblReadiness') ? store.records('tblReadiness') : []).map((r) => [r.get('TSA ID'), ragOf(AREA_COLS.map((a) => r.get(a)))]));   // what the last interview said (XF-079)
-    const exRow = (r) => [drill(r.get('TSA ID'), 'register', { id: r.get('TSA ID') }), r.get('Service name') + (r.get('Direction') === 'Reverse' ? ' (reverse)' : ''), fmtDate(r.get('Forecast exit date')), chip(r.get('Exit readiness RAG') || '–'), ivRag[r.get('TSA ID')] ? chip(ivRag[r.get('TSA ID')]) : 'none held', chip(r.get('Service delivery RAG') || '–')];
-    parts.push(table(['TSA ID', 'Service', 'Exit', 'Readiness for the time left', 'Last interview', 'Delivery'], exits90.map(exRow), 'No exits in the next 90 days.'));
-    if (exitsLate.length) { parts.push(h('div.small', { style: { margin: '10px 0 4px', fontWeight: 700, color: 'var(--r-fg)' } }, 'Exit overdue: forecast exit date passed, no actual exit entered')); note('Exit overdue: forecast exit date passed, no actual exit entered'); parts.push(table(['TSA ID', 'Service', 'Exit', 'Readiness for the time left', 'Last interview', 'Delivery'], exitsLate.map(exRow), '')); }
+    const exRow = (r) => [drill(r.get('TSA ID'), 'register', { id: r.get('TSA ID') }), r.get('Service name') + (r.get('Direction') === 'Reverse' ? ' (reverse)' : ''), exitText(r), chip(r.get('Exit readiness RAG') || '–'), ivRag[r.get('TSA ID')] ? chip(ivRag[r.get('TSA ID')]) : 'none held', chip(r.get('Service delivery RAG') || '–')];
+    parts.push(table(['TSA ID', 'Service', 'Expected exit', 'Readiness for the time left', 'Last interview', 'Delivery'], exits90.map(exRow), 'No exits in the next 90 days.'));
+    if (exitsLate.length) { parts.push(h('div.small', { style: { margin: '10px 0 4px', fontWeight: 700, color: 'var(--r-fg)' } }, 'Exit overdue: forecast exit date passed, no actual exit entered')); note('Exit overdue: forecast exit date passed, no actual exit entered'); parts.push(table(['TSA ID', 'Service', 'Expected exit', 'Readiness for the time left', 'Last interview', 'Delivery'], exitsLate.map(exRow), '')); }
     parts.push(h('p.small.muted', { style: { margin: '6px 0 0' } }, `${COUNT_RULES.soon} Counted on ${fmtDate(NOW)}.`)); note(`${COUNT_RULES.soon} Counted on ${fmtDate(NOW)}.`);
   }
   if (on('raid')) {
@@ -301,7 +301,7 @@ function costSection(store, tsa, cap, rec, drill = (t) => t) {
     el('text', { x: x + bw * 0.35, y: y - 4, 'text-anchor': 'middle', 'font-size': 9.5, fill: '#212529' }, `${(v.v / unit).toFixed(1)}${uL}`);
     el('text', { x: x + bw * 0.35, y: H - 8, 'text-anchor': 'middle', 'font-size': 10, fill: '#5A6573' }, q);
   });
-  const capNode = cap('TSA fees', (n.Use_INV === 'N' ? 'Every month at the forecast' : 'Months already invoiced at the invoiced amount, later months at the forecast') + '. Finance\'s Forecast column is the forecast for every month, so the two can differ a little');
+  const capNode = cap('TSA fees', (n.Use_INV === 'N' ? 'Every month at the forecast' : 'Months already invoiced at the invoiced amount, later months at the forecast') + '. ' + (expectedNote(store) ? expectedNote(store) + ' ' : '') + 'Finance\'s Forecast column is the forecast for every month, so the two can differ a little.');
   if (rec) rec({ sym, seller: SD.seller, years: Object.entries(years).map(([y, v]) => [y, v.f, v.r]), quarters: qs.map(([q, v]) => [q, v.past ? v.v : 0, v.past ? 0 : v.v]) });
   const more = h('div.small.no-print', { style: { marginTop: '6px' } }, drill('Open the full financial analysis (Finance) ›', 'finance', {}));
   // pass-through expenses and the baseline the figures measure against (P7)

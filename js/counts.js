@@ -2,12 +2,23 @@
 // closed, how many close soon, and how many are past their exit date. Home, the TSA register, the governance
 // pack (and later the executive summary, Teams and Finance) all use these, so the numbers always agree.
 // Counts run from today (asOf), not the reporting date. The workbook holds the same rules (Today, TSA Status).
-import { fmtDate, periodStart } from './util.js?v=0.17.9.20261223183246';
-import { reportsStale, reportedIn } from './rollreports.js?v=0.17.9.20261223183246';
+import { fmtDate, periodStart } from './util.js?v=0.17.10.20261223202555';
+import { reportsStale, reportedIn } from './rollreports.js?v=0.17.10.20261223202555';
 
 export const CLOSED = new Set(['Exited', 'Terminated']);
 export const isOpen = (r) => !CLOSED.has(r.get('Status'));
 const fc = (r) => Number(r.get('Forecast exit date')) || 0;
+
+/** An expected (forecast) exit date, with the agreed one beside it when the two differ: an expected date is not an agreed one (0.17.10). */
+export const exitText = (r) => { const f = fc(r), p = Number(r.get('Planned exit date')) || 0; return !f ? (p ? fmtDate(p) : '') : p && p !== f ? `${fmtDate(f)} (agreed ${fmtDate(p)})` : fmtDate(f); };
+/** One sentence for every report whose figures run to expected dates; '' when every open service runs to its agreed date. */
+export function expectedNote(store) {
+  const list = store.records('tblTSA').filter((r) => isOpen(r) && !(Number(r.get('Actual exit date')) > 0) && fc(r) && Number(r.get('Planned exit date')) && fc(r) !== Number(r.get('Planned exit date')));
+  const late = list.filter((r) => fc(r) > Number(r.get('Planned exit date'))).length, early = list.length - late;
+  if (!list.length) return '';
+  const bits = [late ? `${late} later` : '', early ? `${early} earlier` : ''].filter(Boolean).join(' and ');
+  return `The forecast uses the date each service is expected to exit. For ${list.length} ${list.length === 1 ? 'service' : 'services'} that is not the agreed date (${bits}).`;
+}
 
 export const COUNT_RULES = {
   open: 'Open: services not yet exited or terminated.',

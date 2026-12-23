@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.9.20261223183246';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.9.20261223183246';
-import { LIVE } from './live.js?v=0.17.9.20261223183246';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.10.20261223202555';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.10.20261223202555';
+import { LIVE } from './live.js?v=0.17.10.20261223202555';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -58,7 +58,10 @@ export function changesInExcel(v) {
 }
 /** What goes into the cell: an apostrophe in front tells Excel the rest is text, and is not part of the value. */
 const cellValue = (w) => (w.text && changesInExcel(w.value) ? `'${w.value}` : w.value);
-const zeroFirst = (v) => (typeof v === 'string' && /^0\d+$/.test(v.trim()) ? `'${v}` : v);   // plain cells: an invoice number such as 0012
+const zeroFirst = (v) => (typeof v === 'string' && /^0\d+$/.test(v.trim()) ? `'${v}` : v);   // named cells (the set-up answers)
+/** Plain cells (reports, interviews, Our invoice): the screens send numbers and dates as numbers, so anything sent as words is kept as
+ *  typed. A charge described as 1/2 went onto the invoice as 46024 (Fable, 23 Dec 2026). */
+export const plainValue = (v) => cellValue({ text: true, value: v });
 /** put() for a block: text that looks like a formula goes in as text here too. */
 function putBlock(body, b) {
   b.rows.forEach((vals, i) => vals.forEach((v, j) => { if (looksLikeFormula(v)) body.getCell(b.row + i, b.col + j).numberFormat = [['@']]; }));
@@ -223,7 +226,7 @@ export class ExcelSource {
     return Excel.run(async (ctx) => {
       const ws = ctx.workbook.worksheets.getItem(sheet);
       pause(ctx);
-      for (const c of cells) put(ws.getRange(c.addr), zeroFirst(c.value));
+      for (const c of cells) put(ws.getRange(c.addr), plainValue(c.value));
       await ctx.sync();
     });
   }
@@ -384,6 +387,10 @@ export class ExcelSource {
   }
 }
 
+/** Clearing a suggested date, number or status brings the Hub's suggestion back; it used to leave the cell empty for good, and a service
+ *  with no forecast exit date was charged to the end of the table (Fable, 23 Dec 2026). Words may be left empty, so those stay empty. */
+const suggests = (name, def) => !!def && def.t === 'D' && !/^tbl(Status|SLA)$/.test(name) && (/^(date|int|money|pct|month)$/.test(def.f || '') || /^Status/.test(def.h || ''));
+
 export class PreviewSource {
   constructor(snapshot) { this.kind = 'preview'; this.snap = snapshot; }
   async fileName() { return this.snap.file; }
@@ -411,11 +418,17 @@ export class PreviewSource {
   }
   async write(name, row, writes) {
     const r = this.snap.tables[name].full[row];
+    if (name === 'tblTSA') this.reporting(r, writes);
     for (const w of writes) { if (r.f[w.col]) (r.was = r.was || {})[w.col] = r.v[w.col]; r.v[w.col] = w.value; r.f[w.col] = false; }
     // the workbook works these out again by itself; the preview does it for the plan and the RAID with the edit form's rules (live.js)
     const L = /^tbl(Plan|Actions|Risks|Issues|Decisions)$/.test(name) && LIVE[name], H = this.snap.tables[name].headers; if (!L) return;
     const at = (hd) => { const i = H.indexOf(hd); return i >= 0 ? i : H.indexOf(ed(hd)); }, v = (hd) => { const i = at(hd); return i < 0 ? '' : r.v[i]; }, st = { names: this.snap.names };
     for (const [hd, fn] of [...Object.entries(L.sugg || {}), ...Object.entries(L.calc || {})]) { const i = at(hd); if (i < 0 || !r.f[i]) continue; const x = fn(v, st); if (x !== undefined) r.v[i] = x; }
+  }
+  /** A changed monthly fee, in the reporting currency too: the workbook's own formula does this in Excel (the rate is the one the row had). */
+  reporting(r, writes) {
+    const H = this.snap.tables.tblTSA.headers, a = H.indexOf('Monthly fee (key input)'), b = H.indexOf('Monthly fee (reporting currency)'), w = writes.find((x) => x.col === a);
+    if (w && b >= 0 && Number(r.v[a]) && Number(r.v[b])) r.v[b] = Number(w.value) * r.v[b] / r.v[a];
   }
   async readRange(sheet, addr) {
     const cells = (this.snap.cells || {})[sheet] || {};
@@ -427,7 +440,7 @@ export class PreviewSource {
     return out;
   }
   async writeNames(pairs) {
-    pairs.forEach(([n, v]) => { this.snap.names[n] = v; if (n === 'RD' && this.snap.names.WF_Mark) this.snap.names.WF_Mark = `Done ${fmtMonth(v)}`; });
+    pairs.forEach(([n, v]) => { this.snap.names[n] = v; if (n === 'RD' && this.snap.names.WF_Mark) this.snap.names.WF_Mark = `Done ${/^(Monthly)?$/.test(this.snap.names.RepFreq || '') ? fmtMonth(v) : fmtDate(v)}`; });
     // the live rows of Consolidated WS Reporting are for the reporting month: their Period is a formula on the sheet
     const rd = pairs.find(([n, v]) => n === 'RD' && v), t = rd && this.snap.tables.tblStatus, c = t ? t.headers.indexOf('Period') : -1;
     if (c >= 0) { const d = fromSerial(rd[1]), m = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 864e5 + 25569; (t.full || t.rows || []).forEach((r) => { if (r && r.f && r.f[c] && r.v[c] !== '') r.v[c] = m; }); }
@@ -458,7 +471,9 @@ export class PreviewSource {
   async resetToFormula(name, cells) {   // the preview remembers what a suggestion said before it was typed over
     const t = this.snap.tables[name], rows = t && (t.full || t.rows); if (!rows) return;
     const first = rows.find((r) => r && r.f && cells.every((c) => r.f[c.col])) || { f: [] };
-    cells.forEach((c) => { const r = rows[c.row]; if (!r) return; const was = r.was && c.col in r.was; r.v[c.col] = was ? r.was[c.col] : ''; r.f[c.col] = was || !!first.f[c.col]; });
+    cells.forEach((c) => { const r = rows[c.row]; if (!r) return; const was = r.was && c.col in r.was; r.v[c.col] = was ? r.was[c.col] : ''; r.f[c.col] = was || !!first.f[c.col];
+      const L = LIVE[name], hd = t.headers[c.col], fn = L && L.sugg && L.sugg[hd];   // no memory of it (typed before this session): the edit form's rule
+      if (!was && fn) { const x = fn((k) => { const i = t.headers.indexOf(k); return i < 0 ? '' : r.v[i]; }, { names: this.snap.names }); if (x !== undefined) { r.v[c.col] = x; r.f[c.col] = true; } } });
   }
   async showRange() { throw new Error('Preview only: open the add-in in Excel to jump to the worksheet.'); }
   getSetting(k) { try { return JSON.parse(localStorage.getItem('smohub.' + k)); } catch (e) { return null; } }
@@ -716,19 +731,21 @@ export class Store {
       const was = t.rows[rowIndex].v[t.live], now = await this.fresh(name, t.live);
       if (now && was !== '' && String(now[rowIndex]) !== String(was)) throw new Error('someone else has changed or moved this item since the panel read it. Choose Refresh from the workbook, then make your change again');
     }
-    const writes = [];
+    const writes = [], back = [];
     for (const [hd, val] of Object.entries(changes)) {
       const col = t.idx[hd];
       if (col == null) throw new Error(`Column "${hd}" not found in ${name}.`);
       const def = t.cols[hd];
       if (def && def.t === 'C') continue;   // calculated: never written
       if (String(t.rows[rowIndex].v[col]) === String(val) && !opts.force) continue;
+      if (val === '' && suggests(name, def)) { back.push({ row: rowIndex, col }); continue; }
       writes.push({ col, value: val, text: isText(def) });
     }
-    if (!writes.length) return 0;
-    const logged = this.logEntries(name, rowIndex, writes);
+    if (!writes.length && !back.length) return 0;
+    const logged = this.logEntries(name, rowIndex, [...writes, ...back.map((b) => ({ col: b.col, value: 'suggested by the Hub again' }))]);
     this.lastWrite = Date.now();
-    await this.src.write(name, rowIndex, writes, opts.unhide);
+    if (writes.length) await this.src.write(name, rowIndex, writes, opts.unhide);
+    if (back.length) await this.src.resetToFormula(name, back, t.rows.length);
     this.lastWrite = Date.now();
     await this.writeLog(logged);
     // Re-read so formulas that depend on the change (scores, ratings, IDs) come back recalculated.
@@ -736,7 +753,7 @@ export class Store {
     Object.keys(this.t).forEach((n) => this.stale.add(n));
     await this.need([name]);
     await this.reloadNames();   // a new or renamed person, service or workstream must show in every dropdown at once
-    return writes.length;
+    return writes.length + back.length;
   }
 
   /** Add a record in the first empty row of the table. Returns the row index. */

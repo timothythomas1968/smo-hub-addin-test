@@ -1,10 +1,10 @@
 // Consolidated WS Reporting (0.10 item 5): every workstream's status for a month, side by side, with a month picker.
 // The reporting month comes from the workstream reports; earlier months are the stored history and are read-only.
 // The sheet behind it is Consolidated WS Reporting (tblStatus).
-import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.9.20261223183246';
-import { buildForm } from '../form.js?v=0.17.9.20261223183246';
-import { reportsIn } from '../counts.js?v=0.17.9.20261223183246';
-import { statusFor, isStored, saveHistory, asSaved, workOnMonth, gapMonth, canWorkOn, noteTyped } from '../rollreports.js?v=0.17.9.20261223183246';
+import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.10.20261223202555';
+import { buildForm } from '../form.js?v=0.17.10.20261223202555';
+import { reportsIn } from '../counts.js?v=0.17.10.20261223202555';
+import { statusFor, isStored, saveHistory, asSaved, workOnMonth, gapMonth, canWorkOn, noteTyped } from '../rollreports.js?v=0.17.10.20261223202555';
 
 const T = 'tblStatus';
 const ui = { period: null, sel: null };
