@@ -4,19 +4,19 @@
 // Improved for the executives (Tim, 20 Nov 2026; build waves P2): the status trend over the last six reporting periods,
 // the top risks by score, cost against the fee cap and the budget, exits in the next 90 days with their readiness,
 // extensions requested and their cost, milestones slipping, and decisions overdue.
-import { statusRows, statusNote } from '../rollreports.js?v=0.17.10.20261223202555';
-import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.10.20261223202555';
-import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.10.20261223202555';
-import { financeData } from '../findata.js?v=0.17.10.20261223202555';
-import { serviceCounts, feeSides, expectedNote } from '../counts.js?v=0.17.10.20261223202555';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.10.20261223202555';
-import { publishBar } from '../comments.js?v=0.17.10.20261223202555';
-import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.10.20261223202555';
-import { mshort } from './health.js?v=0.17.10.20261223202555';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.11.20261223221716';
+import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.11.20261223221716';
+import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.11.20261223221716';
+import { financeData, MONEY_TABLES } from '../findata.js?v=0.17.11.20261223221716';
+import { serviceCounts, feeSides, expectedNote } from '../counts.js?v=0.17.11.20261223221716';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.11.20261223221716';
+import { publishBar } from '../comments.js?v=0.17.11.20261223221716';
+import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.11.20261223221716';
+import { mshort } from './health.js?v=0.17.11.20261223221716';
 
 
 export default {
-  tables: ['tblTSA', 'tblInvoices', 'tblWO', 'tblCostLines', 'tblStatus', 'tblWorkstreams', 'tblDecisions', 'tblRisks', 'tblChange', 'tblPlan', 'tblPassThrough', 'tblBaselines', 'tblReadiness'],
+  tables: [...MONEY_TABLES, 'tblStatus', 'tblWorkstreams', 'tblDecisions', 'tblRisks', 'tblPlan', 'tblReadiness'],
   render(ctx) {
     const { store, go } = ctx;
     const n = store.names, sym = n.CcySym || '', T = asOf(n);

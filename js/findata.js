@@ -5,7 +5,7 @@
 // Fees are the monthly fee in the reporting currency, with the extension mark-ups from Start Here after a service's initial
 // term, as on the TSA Cost Tracker (Tim, 9 Dec 2026; before 0.13.6 the panel left them out). Months inside an approved
 // extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests) use that rate instead.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.17.10.20261223202555';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.17.11.20261223221716';
 
 const num = (v) => Number(v) || 0;
 const mdiff = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (x.getUTCFullYear() - y.getUTCFullYear()) * 12 + x.getUTCMonth() - y.getUTCMonth(); };
@@ -56,7 +56,10 @@ export function costLine(store, r) {
 }
 export const endedCosts = (store) => (store.has('tblCostLines') && store.names.Use_CL !== 'N' ? store.records('tblCostLines').map((r) => costLine(store, r)).filter((x) => x.ended) : []);
 
+/** What the money is worked out from. A screen that leaves one out is right only when another screen has already loaded it. */
+export const MONEY_TABLES = ['tblTSA', 'tblChange', 'tblInvoices', 'tblWO', 'tblCostLines', 'tblPassThrough', 'tblBaselines'];
 export function financeData(store) {
+  // every screen that calls this must load MONEY_TABLES: Finance opened first was 12,600 too high without the agreed mark-ups (Fable, 23 Dec 2026)
   const n = store.names, T = asOf(n), RD = num(n.RD), close = num(n.CloseDate);
   const tsa = store.records('tblTSA').filter((r) => r.get('TSA ID'));
   const rec = tsa.map((r) => ({

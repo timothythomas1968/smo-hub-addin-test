@@ -2,7 +2,7 @@
 // one period of reports. Before a new period starts, the finished one is saved to the history (rows of values under the live rows on
 // Consolidated WS Reporting, as the sheet's own note says to do by hand); the first report of the new period then clears the old ones,
 // so last period's reports are never counted, or shown, as this period's.
-import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.10.20261223202555';
+import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.11.20261223221716';
 
 export const RSHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const T = 'tblStatus';
@@ -141,7 +141,11 @@ export function reportedIn(store, month) {
   return new Set(statusFor(store, month).filter((r) => !r.sugg('Summary') && String(r.get('Summary') || '').trim() && !/^\d+ live services?, \d+ exited\./.test(r.get('Summary'))).map((r) => String(r.get('Workstream'))));
 }
 async function noteReported(store, month) {
-  if (mStart(num(store.names.WR_Period)) !== mStart(month)) return;   // the sheet holds another month's reports
+  if (mStart(num(store.names.WR_Period)) !== mStart(month)) {   // the sheet holds another month's reports: nobody has reported for this one
+    // (or it is noted already), and a status typed on a card is not a report (Fable, 23 Dec 2026)
+    const was = store.src.getSetting('reports-in') || {}; if (!Array.isArray(was[mKey(month)]) && !isStored(store, month)) await store.src.setSetting('reports-in', { ...was, [mKey(month)]: [] });
+    return;
+  }
   const codes = (store.names.WRS_WS || []).map(String), sums = store.names.WRS_Sum || [];
   const was = store.src.getSetting('reports-in') || {}, inNow = codes.filter((c, i) => c && String(sums[i] ?? '').trim());
   await store.src.setSetting('reports-in', { ...was, [mKey(month)]: inNow });

@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.10.20261223202555';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.10.20261223202555';
-import { LIVE } from './live.js?v=0.17.10.20261223202555';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.11.20261223221716';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.11.20261223221716';
+import { LIVE } from './live.js?v=0.17.11.20261223221716';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -387,9 +387,11 @@ export class ExcelSource {
   }
 }
 
-/** Clearing a suggested date, number or status brings the Hub's suggestion back; it used to leave the cell empty for good, and a service
+/** A list whose empty answer means something (no owner, not in this forum, no service) may stay empty. */
+const MAY_BE_EMPTY = /^(L_People|TSA_ID|LIB_ID|L_Forum|L_LOB|L_Phase)$/;
+/** Clearing a suggested date, number, status or list brings the Hub's suggestion back; it used to leave the cell empty for good, and a service
  *  with no forecast exit date was charged to the end of the table (Fable, 23 Dec 2026). Words may be left empty, so those stay empty. */
-const suggests = (name, def) => !!def && def.t === 'D' && !/^tbl(Status|SLA)$/.test(name) && (/^(date|int|money|pct|month)$/.test(def.f || '') || /^Status/.test(def.h || ''));
+const suggests = (name, def) => !!def && def.t === 'D' && !/^tbl(Status|SLA)$/.test(name) && (/^(date|int|money|pct|month)$/.test(def.f || '') || /^Status/.test(def.h || '') || (!!def.dv && !def.dv.date && name !== 'tblPeople' && (!!def.dv.list || !!def.dv.lit || (!!def.dv.name && !MAY_BE_EMPTY.test(def.dv.name)))));
 
 export class PreviewSource {
   constructor(snapshot) { this.kind = 'preview'; this.snap = snapshot; }
@@ -471,7 +473,7 @@ export class PreviewSource {
   async resetToFormula(name, cells) {   // the preview remembers what a suggestion said before it was typed over
     const t = this.snap.tables[name], rows = t && (t.full || t.rows); if (!rows) return;
     const first = rows.find((r) => r && r.f && cells.every((c) => r.f[c.col])) || { f: [] };
-    cells.forEach((c) => { const r = rows[c.row]; if (!r) return; const was = r.was && c.col in r.was; r.v[c.col] = was ? r.was[c.col] : ''; r.f[c.col] = was || !!first.f[c.col];
+    cells.forEach((c) => { const r = rows[c.row]; if (!r || r.f[c.col]) return;   /* still the suggestion */ const was = r.was && c.col in r.was; r.v[c.col] = was ? r.was[c.col] : ''; r.f[c.col] = was || !!first.f[c.col];
       const L = LIVE[name], hd = t.headers[c.col], fn = L && L.sugg && L.sugg[hd];   // no memory of it (typed before this session): the edit form's rule
       if (!was && fn) { const x = fn((k) => { const i = t.headers.indexOf(k); return i < 0 ? '' : r.v[i]; }, { names: this.snap.names }); if (x !== undefined) { r.v[c.col] = x; r.f[c.col] = true; } } });
   }
@@ -859,7 +861,7 @@ export class Store {
     const t = this.t[name]; if (!t) return [];
     const r = t.rows[rowIndex]; if (!r) return [];
     const live = t.live != null ? t.live : 0, short = (v) => { const x = v == null ? '' : String(v); return x.length > 500 ? x.slice(0, 497) + '…' : x; };
-    const name0 = String(r.v[live] ?? '') || writes.map((w) => (w.col === live ? w.value : null)).find((v) => v != null && v !== '') || `row ${rowIndex + 1}`;
+    const lc = t.cols[t.headers[live]], lv = r.v[live], name0 = (lc && (lc.f === 'date' || lc.f === 'month') && Number(lv) > 20000 ? (lc.f === 'date' ? fmtDate(Number(lv)) : fmtMonth(Number(lv))) : String(lv ?? '')) || writes.map((w) => (w.col === live ? w.value : null)).find((v) => v != null && v !== '') || `row ${rowIndex + 1}`;
     // the ID first, then what it is, the sheet's own name, and dates as dates (P3-123, XF-024, XF-081)
     const idc = t.headers.findIndex((hd) => /(^|\s)ID$/.test(hd)), id = idc >= 0 && idc !== live ? String(r.v[idc] ?? '') : '';
     // a person is named, with the role beside it: many people share one role (XF-081, N-R1-02)

@@ -1,9 +1,9 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.17.10.20261223202555';
-import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam } from '../util.js?v=0.17.10.20261223202555';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.17.10.20261223202555';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.10.20261223202555';
-import { buildForm } from '../form.js?v=0.17.10.20261223202555';
+import { openTsaImport } from '../tsaimport.js?v=0.17.11.20261223221716';
+import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam } from '../util.js?v=0.17.11.20261223221716';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.17.11.20261223221716';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.11.20261223221716';
+import { buildForm } from '../form.js?v=0.17.11.20261223221716';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);
@@ -152,6 +152,9 @@ function detailPanel(ctx, rec) {
     if (ch['Service name'] && dupName(store, ch['Service name'], rec.i)) { toast(`Another service is already called "${ch['Service name']}". Give this one a different name.`, true); return; }
     const oldF = Number(rec.get('Forecast exit date')) || 0;
     const closed = fromSerial(Number(store.names.CloseDate) || 0), f0 = Number(ch['Forecast exit date']) || 0;
+    const f1 = Number(rec.get('Service start')) || Number(store.names.CloseDate) || 0;
+    if (f0 && f1 && f0 <= f1) { toast(`${fmtDate(f0)} is not after the service starts (${fmtDate(f1)}). Give a later exit date.`, true); return; }
+    if (f0 && f0 !== oldF && Number(rec.get('Actual exit date'))) { toast(`This service exited on ${fmtDate(rec.get('Actual exit date'))}, so its forecast exit date changes nothing. If that is wrong, correct the actual exit date.`, true); return; }
     if (f0 && closed) {   // the fee tables hold 60 months from closing: a later date would leave money out without saying so
       const end = toSerial(new Date(Date.UTC(closed.getUTCFullYear() + 5, closed.getUTCMonth(), 1)));
       if (f0 > end) { toast(`The Hub's figures run for five years from closing, to ${fmtDate(end)}. Give an exit date no later than that.`, true); return; }

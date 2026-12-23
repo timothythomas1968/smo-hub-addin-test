@@ -1,10 +1,11 @@
 // Home: the month at a glance, built live from the workbook.
-import { statusRows, statusNote } from '../rollreports.js?v=0.17.10.20261223202555';
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail, askReport, reportsAsk } from '../util.js?v=0.17.10.20261223202555';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate, needsConsent, consentOpen } from '../counts.js?v=0.17.10.20261223202555';
-import { readinessOf } from '../readiness.js?v=0.17.10.20261223202555';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.10.20261223202555';
-import * as C from '../connected.js?v=0.17.10.20261223202555';
+import { MONEY_TABLES } from '../findata.js?v=0.17.11.20261223221716';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.11.20261223221716';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail, askReport, reportsAsk } from '../util.js?v=0.17.11.20261223221716';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate, needsConsent, consentOpen } from '../counts.js?v=0.17.11.20261223221716';
+import { readinessOf } from '../readiness.js?v=0.17.11.20261223221716';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.11.20261223221716';
+import * as C from '../connected.js?v=0.17.11.20261223221716';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's
@@ -30,7 +31,7 @@ const STEP_TIPS = {
 const closedLike = new Set(['Closed', 'Remove', 'Removed', 'Made', 'Withdrawn', 'Cancelled', 'Canceled', 'Complete', 'Not required']);
 
 export default {
-  tables: [...new Set(['tblTSA', 'tblStatus', 'tblWorkstreams', 'tblRisks', 'tblIssues', 'tblDecisions', 'tblAssumpDep', 'tblActions', 'tblOBL', 'tblPlan', 'tblDay1', 'tblFirst100', ...HEALTH_TABLES])],
+  tables: [...new Set(['tblTSA', 'tblStatus', 'tblWorkstreams', 'tblRisks', 'tblIssues', 'tblDecisions', 'tblAssumpDep', 'tblActions', 'tblOBL', 'tblPlan', 'tblDay1', 'tblFirst100', ...HEALTH_TABLES, ...MONEY_TABLES])],
   render(ctx) {
     const { store, go } = ctx;
     const n = store.names;

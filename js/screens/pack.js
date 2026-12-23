@@ -1,11 +1,11 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { statusRows, statusNote } from '../rollreports.js?v=0.17.10.20261223202555';
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.10.20261223202555';
-import { packDeck } from '../packdeck.js?v=0.17.10.20261223202555';
-import { financeData } from '../findata.js?v=0.17.10.20261223202555';
-import { countTests, serviceCounts, COUNT_RULES, feeSides, needsConsent, consentOpen, exitText, expectedNote } from '../counts.js?v=0.17.10.20261223202555';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.10.20261223202555';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.11.20261223221716';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.11.20261223221716';
+import { packDeck } from '../packdeck.js?v=0.17.11.20261223221716';
+import { financeData, MONEY_TABLES } from '../findata.js?v=0.17.11.20261223221716';
+import { countTests, serviceCounts, COUNT_RULES, feeSides, needsConsent, consentOpen, exitText, expectedNote } from '../counts.js?v=0.17.11.20261223221716';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.11.20261223221716';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -27,7 +27,7 @@ function defaultsFor(name, joint) {
 const ui = { forum: null };
 
 export default {
-  tables: ['tblForums', 'tblTSA', 'tblStatus', 'tblWorkstreams', 'tblRisks', 'tblIssues', 'tblDecisions', 'tblChange', 'tblDataReq', 'tblREG', 'tblDay1', 'tblFirst100', 'tblOBL', 'tblTPC', 'tblPassThrough', 'tblBaselines', 'tblReadiness'],
+  tables: [...MONEY_TABLES, 'tblForums', 'tblStatus', 'tblWorkstreams', 'tblRisks', 'tblIssues', 'tblDecisions', 'tblDataReq', 'tblREG', 'tblDay1', 'tblFirst100', 'tblOBL', 'tblTPC', 'tblReadiness'],
   render(ctx) {
     const { store } = ctx;
     const n = store.names, RD = Number(n.RD) || 0, close = Number(n.CloseDate) || 0;
