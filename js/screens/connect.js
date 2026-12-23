@@ -1,8 +1,8 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam, fmtDate, localSerial, ed, askYes } from '../util.js?v=0.17.3.20261223024830';
-import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, siteAddress, settingsFromHub, PUBLISH_PARTS, publishParts } from '../connected.js?v=0.17.3.20261223024830';
-import { openReportImport } from '../wrimport.js?v=0.17.3.20261223024830';
+import { h, toast, plural, theTeam, fmtDate, localSerial, ed, askYes } from '../util.js?v=0.17.4.20261223044426';
+import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, siteAddress, settingsFromHub, PUBLISH_PARTS, publishParts } from '../connected.js?v=0.17.4.20261223044426';
+import { openReportImport } from '../wrimport.js?v=0.17.4.20261223044426';
 
 const ui = { subs: null, loading: false, error: '', busy: false, checked: 0 };
 // a time where the reader is, not in UTC
@@ -157,7 +157,7 @@ export default {
         h('p.lede', `For programmes on Microsoft 365 with Teams. ${theTeam().charAt(0).toUpperCase() + theTeam().slice(1)} publishes the Hub to the programme's SharePoint site; leads open their Teams tab or the web page to see the executive summary (and Finance, if you publish it), send their workstream report and request changes. What they send waits here until you bring it in.`))),
       // four tiles (Tim, 14 Dec 2026): the site, the leads' web page and links, publishing, and what leads have sent
       h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(440px, 100%), 1fr))', gap: '16px', alignItems: 'start' } },
-        h('section.card', { id: 'tile-site', style: { minWidth: 0 } }, h('h2.cap', '1. The programme site'),
+        h('section.card', { id: 'tile-site', 'data-form': '1', style: { minWidth: 0 } }, h('h2.cap', '1. The programme site'),
           h('p.small.muted', 'Client IT sets these up once (the steps are in your installation guide): an app registration with Sites.Selected, the site, and the two lists. None of them is secret, and they don\'t change from one version of the Hub to the next.'),
           h('div.banner.info', { style: { margin: '8px 0' } }, h('b', 'New version of the Hub? '), 'Copy them from the one you used before, or paste the leads\' web page address from it into any box below.',
             h('div', { style: { marginTop: '6px' } }, h('button.btn.btn-sm', { type: 'button', onclick: fromFile }, 'Copy from an earlier Hub…'))),

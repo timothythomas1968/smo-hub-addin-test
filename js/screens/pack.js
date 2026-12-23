@@ -1,9 +1,10 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.3.20261223024830';
-import { packDeck } from '../packdeck.js?v=0.17.3.20261223024830';
-import { financeData } from '../findata.js?v=0.17.3.20261223024830';
-import { countTests, serviceCounts, COUNT_RULES, feeSides } from '../counts.js?v=0.17.3.20261223024830';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.4.20261223044426';
+import { packDeck } from '../packdeck.js?v=0.17.4.20261223044426';
+import { financeData } from '../findata.js?v=0.17.4.20261223044426';
+import { countTests, serviceCounts, COUNT_RULES, feeSides } from '../counts.js?v=0.17.4.20261223044426';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.4.20261223044426';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -25,7 +26,7 @@ function defaultsFor(name, joint) {
 const ui = { forum: null };
 
 export default {
-  tables: ['tblForums', 'tblTSA', 'tblStatus', 'tblWorkstreams', 'tblRisks', 'tblIssues', 'tblDecisions', 'tblChange', 'tblDataReq', 'tblREG', 'tblDay1', 'tblFirst100', 'tblOBL', 'tblTPC', 'tblPassThrough', 'tblBaselines'],
+  tables: ['tblForums', 'tblTSA', 'tblStatus', 'tblWorkstreams', 'tblRisks', 'tblIssues', 'tblDecisions', 'tblChange', 'tblDataReq', 'tblREG', 'tblDay1', 'tblFirst100', 'tblOBL', 'tblTPC', 'tblPassThrough', 'tblBaselines', 'tblReadiness'],
   render(ctx) {
     const { store } = ctx;
     const n = store.names, RD = Number(n.RD) || 0, close = Number(n.CloseDate) || 0;
@@ -121,16 +122,16 @@ function buildPack(store, f, on, commentary, go) {
     h('h3', { style: { margin: 0, fontSize: '13px', letterSpacing: '.8px', color: 'var(--navy)', whiteSpace: t.length < 28 ? 'nowrap' : null } }, t.toUpperCase()), src ? h('span.small.muted', src) : null);
   const chip = (v, cls) => h('span.chip', { class: cls || v }, v);
   const table = (heads, rows, empty) => { if (curSec) curSec.items.push({ heads, rows: rows.map((r) => r.map(cellOut)), empty }); return tableEl(heads, rows, empty); };
-  const tableEl = (heads, rows, empty) => rows.length ? h('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' } },
+  const tableEl = (heads, rows, empty) => rows.length ? h('div.pack-tbl', h('table', { style: { breakInside: rows.length <= 8 ? 'avoid' : null, width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' } },
     h('thead', h('tr', heads.map((x) => h('th', { style: { textAlign: x.endsWith(' ') ? 'right' : 'left', color: 'var(--muted)', fontSize: '11px', padding: '4px 6px', borderBottom: '1px solid var(--line)' } }, x.trim())))),
-    h('tbody', rows.map((cells) => h('tr', cells.map((c, i) => h('td', { style: { padding: '6px', borderBottom: '1px solid var(--line-soft)', verticalAlign: 'top', textAlign: heads[i].endsWith(' ') ? 'right' : 'left', whiteSpace: i === 0 ? 'nowrap' : null } }, c))))))
+    h('tbody', rows.map((cells) => h('tr', cells.map((c, i) => h('td', { style: { padding: '6px', borderBottom: '1px solid var(--line-soft)', verticalAlign: 'top', textAlign: heads[i].endsWith(' ') ? 'right' : 'left', whiteSpace: i === 0 ? 'nowrap' : null } }, c)))))))
     : h('p.small.muted', empty);
 
   const tiles = [
     ['Overall', prog ? prog.get('RAG') : '–', prog ? { Red: 'var(--r-fg)', Amber: 'var(--a-fg)', Green: 'var(--g-fg)' }[prog.get('RAG')] : null],
     ['Services closed', `${cnt.closed} of ${cnt.total}`],
     ['Closing in 90 days', String(cnt.soon) + (cnt.overdue ? ` (+${cnt.overdue} overdue)` : '')],
-    shared ? ['Decisions needed', String(decisions.length)] : ['Forward fees to date', fmtMoney(n.FEE_FwdActTot, sym)]
+    shared ? ['Decisions needed', String(decisions.length)] : ['Forward fees invoiced', fmtMoney(n.FEE_FwdActTot, sym)]
   ];
   model.tiles = tiles.map(([l, v]) => [l, v]);
   const parts = [];
@@ -158,9 +159,10 @@ function buildPack(store, f, on, commentary, go) {
   }
   if (on('exits')) {
     parts.push(cap('Closing in the next 90 days', 'TSA register and Exit Readiness'));
-    const exRow = (r) => [drill(r.get('TSA ID'), 'register', { id: r.get('TSA ID') }), r.get('Service name') + (r.get('Direction') === 'Reverse' ? ' (reverse)' : ''), fmtDate(r.get('Forecast exit date')), chip(r.get('Exit readiness RAG') || '–'), chip(r.get('Service delivery RAG') || '–')];
-    parts.push(table(['TSA ID', 'Service', 'Exit', 'Readiness for the time left', 'Delivery'], exits90.map(exRow), 'No exits in the next 90 days.'));
-    if (exitsLate.length) { parts.push(h('div.small', { style: { margin: '10px 0 4px', fontWeight: 700, color: 'var(--r-fg)' } }, 'Exit overdue: forecast exit date passed, no actual exit entered')); note('Exit overdue: forecast exit date passed, no actual exit entered'); parts.push(table(['TSA ID', 'Service', 'Exit', 'Readiness for the time left', 'Delivery'], exitsLate.map(exRow), '')); }
+    const ivRag = Object.fromEntries((store.has('tblReadiness') ? store.records('tblReadiness') : []).map((r) => [r.get('TSA ID'), ragOf(AREA_COLS.map((a) => r.get(a)))]));   // what the last interview said (XF-079)
+    const exRow = (r) => [drill(r.get('TSA ID'), 'register', { id: r.get('TSA ID') }), r.get('Service name') + (r.get('Direction') === 'Reverse' ? ' (reverse)' : ''), fmtDate(r.get('Forecast exit date')), chip(r.get('Exit readiness RAG') || '–'), ivRag[r.get('TSA ID')] ? chip(ivRag[r.get('TSA ID')]) : 'none held', chip(r.get('Service delivery RAG') || '–')];
+    parts.push(table(['TSA ID', 'Service', 'Exit', 'Readiness for the time left', 'Last interview', 'Delivery'], exits90.map(exRow), 'No exits in the next 90 days.'));
+    if (exitsLate.length) { parts.push(h('div.small', { style: { margin: '10px 0 4px', fontWeight: 700, color: 'var(--r-fg)' } }, 'Exit overdue: forecast exit date passed, no actual exit entered')); note('Exit overdue: forecast exit date passed, no actual exit entered'); parts.push(table(['TSA ID', 'Service', 'Exit', 'Readiness for the time left', 'Last interview', 'Delivery'], exitsLate.map(exRow), '')); }
     parts.push(h('p.small.muted', { style: { margin: '6px 0 0' } }, `${COUNT_RULES.soon} Counted on ${fmtDate(NOW)}.`)); note(`${COUNT_RULES.soon} Counted on ${fmtDate(NOW)}.`);
   }
   if (on('raid')) {
@@ -271,7 +273,7 @@ function costSection(store, tsa, cap, rec, drill = (t) => t) {
     quarters[q] = quarters[q] || { v: 0, past: true, k }; quarters[q].v += months[k].f; if (k > rdK) quarters[q].past = false;
   });
   const fm = (v) => fmtMoney(v, sym);
-  const yt = h('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' } },
+  const yt = h('table', { style: { breakInside: 'avoid', width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' } },
     h('thead', h('tr', ['Year', `Forward fees ${SD.fwdHow} (invoiced, then forecast)`, `Reverse fees ${SD.revHow}`].map((x, i) => h('th', { style: { textAlign: i ? 'right' : 'left', color: 'var(--muted)', fontSize: '11px', padding: '4px 6px', borderBottom: '1px solid var(--line)' } }, x)))),
     h('tbody', Object.entries(years).map(([y, v]) => h('tr', [drill(y, 'finance', { year: Number(y) }), fm(v.f), fm(v.r)].map((c, i) => h('td', { style: { textAlign: i ? 'right' : 'left', padding: '6px', borderBottom: '1px solid var(--line-soft)' } }, c))))));
   // bar chart
@@ -310,7 +312,7 @@ function costSection(store, tsa, cap, rec, drill = (t) => t) {
   }
   if (F.baseline && F.baseline.original) extra.push(h('div.small.muted', { style: { marginTop: '4px' } }, `Against baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}: ${F.baseline.reason || F.baseline.name}`));
   return [capNode, yt, ...extra, more,
-    h('div', { style: { marginTop: '12px', breakInside: 'avoid' } }, h('div.small', { style: { fontWeight: 600, marginBottom: '4px' } }, 'Forward fees by quarter: dark = to date, light = forecast'), svg)];
+    h('div', { style: { marginTop: '12px', breakInside: 'avoid' } }, h('div.small', { style: { fontWeight: 600, marginBottom: '4px' } }, `Forward fees by quarter: dark = up to ${fmtMonth(RD)}, light = forecast`), svg)];
 }
 
 function inp() { return { border: '1px solid var(--line-strong)', background: 'var(--input)', borderRadius: '6px', padding: '7px 9px', fontSize: '13px', width: '100%', minWidth: 0, resize: 'vertical' }; }

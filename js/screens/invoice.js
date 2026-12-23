@@ -1,7 +1,7 @@
 // Our invoice: the invoice we send the other party for the services we provide, built by the Our Invoice sheet.
 // Settings (month, currency, number, date, tax, payment details) and the other-charges log are edited here;
 // the invoice itself is shown as a printable page with the client's logo.
-import { h, fmtDate, fmtMonth, toast, printNode, isoToSerial, serialToIso, fromSerial, toSerial, fieldBox, dateBox, ed, readLogo, safeLogo, officeName, askYes } from '../util.js?v=0.17.3.20261223024830';
+import { h, fmtDate, fmtMonth, toast, printNode, isoToSerial, serialToIso, fromSerial, toSerial, fieldBox, dateBox, ed, readLogo, safeLogo, officeName, askYes } from '../util.js?v=0.17.4.20261223044426';
 
 const SHEET = 'Our Invoice';
 const OC0 = 20, OC1 = 119;
@@ -104,7 +104,7 @@ function build(ctx) {
     try { await store.src.setSetting('logo', await readLogo(f)); toast('Logo saved with the workbook'); ctx.rerender(); }
     catch (e) { toast(e.message, true); logoIn.value = ''; }
   });
-  const settings = h('aside.panel', { 'aria-label': 'Invoice settings' },
+  const settings = h('aside.panel', { 'aria-label': 'Invoice settings', 'data-form': '1' },
     h('div.panel-head', h('span.panel-id', 'Not printed'), h('h2.panel-title', 'Invoice settings')),
     h('div.panel-body',
       fld('Service month', mSel), h('span.small.muted', 'Save settings to show the invoice for the month you pick.'), h('div.grid2', fld('Invoice currency', ccySel), fld('Tax rate (%)', taxIn)),
@@ -196,7 +196,7 @@ function build(ctx) {
     h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' } }, h('h2.cap', { style: { flex: '1 1 auto' } }, 'Other charges log'),
       h('button.btn.btn-sm', { type: 'button', onclick: () => { ui.logAdd = !ui.logAdd; ui.logEdit = null; ctx.rerender(); } }, ui.logAdd ? 'Cancel' : '+ Add a charge')),
     h('p.small.muted', { style: { margin: '0 0 8px' } }, 'Work orders, pass-through and out-of-pocket charges. Charges for the chosen month and currency become lines on the invoice.'),
-    ui.logAdd ? h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px', marginBottom: '10px' } },
+    ui.logAdd ? h('div', { 'data-form': '1', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px', marginBottom: '10px' } },
       fld('Service month', lm), fld('Reference', lr), fld('Description', ld), fld('Amount', la), fld('Currency (blank = ' + n.RepCcy + ')', lc),
       h('div', { style: { display: 'flex', alignItems: 'flex-end' } }, h('button.btn.btn-primary', { type: 'button', onclick: addCharge }, ui.logEdit ? 'Save' : 'Add'))) : null,
     log.length ? h('div', { style: { overflowX: 'auto' } }, h('table.grid.stack-narrow', h('thead', h('tr', ['Month', 'Reference', 'Description', 'Amount', 'Ccy', ''].map((x, i) => h('th', { style: i === 3 ? { textAlign: 'right' } : null }, x)))),
@@ -205,7 +205,11 @@ function build(ctx) {
         h('td.nowrap', h('button.link-btn', { type: 'button', 'aria-label': `Change ${x.desc}`, onclick: () => { ui.logAdd = true; ui.logEdit = x.r; ctx.rerender(); } }, 'Change'), ' ', h('button.link-btn', { type: 'button', 'aria-label': `Remove ${x.desc}`, onclick: () => removeCharge(x) }, 'Remove')))))))
       : h('p.small.muted', 'No charges yet.'));
 
-  const print = () => printNode(invoice, `Invoice ${c('K7') || ''} ${fmtMonth(c('K5')) || ''}`.trim());
+  const print = async () => {
+    if (wrongSide.length && !(await askYes('Print this invoice?', `Its lines are services ${theirs || 'the other party'} provides, not ours, so it is probably wrong. Refresh from the workbook first.`, 'Print it anyway', 'Do not print', true))) return;
+    printInvoice();
+  };
+  const printInvoice = () => printNode(invoice, `Invoice ${c('K7') || ''} ${fmtMonth(c('K5')) || ''}`.trim());
 
   return h('div',
     h('div.page-head',

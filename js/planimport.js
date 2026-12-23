@@ -1,8 +1,8 @@
 // Import a plan (Tim, 17 Nov 2026; brief 4.7): the exit plan, the Day 1 plan or the First 100 days, from the programme
 // office's own Excel or .csv file. One import, three targets, through the general import wizard (importer.js).
-import { fmtDate, ed, plural, isUS } from './util.js?v=0.17.3.20261223024830';
-import { importWizard, parseDate, closest } from './importer.js?v=0.17.3.20261223024830';
-import { planNodes, loops, knockOn, assess, withDates } from './planimpact.js?v=0.17.3.20261223024830';
+import { fmtDate, ed, plural, isUS } from './util.js?v=0.17.4.20261223044426';
+import { importWizard, parseDate, closest } from './importer.js?v=0.17.4.20261223044426';
+import { planNodes, loops, knockOn, assess, withDates } from './planimpact.js?v=0.17.4.20261223044426';
 
 const F = (key, label, syn, extra = {}) => ({ key, label, syn, ...extra });
 const FIELDS = [
@@ -106,7 +106,7 @@ export function openPlanImport(ctx, target) {
     const upd = mode === 'update' ? items.filter((x) => x.src && hubIds.has(x.src)).length : 0;
     const add = mode === 'update' ? items.length - upd : items.length;
     const out = [];
-    if (mode === 'replace') out.push(`${plural(clearable().length, target === 'plan' ? 'suggested template activity' : 'open task', target === 'plan' ? 'suggested template activities' : 'open tasks')} cleared (TSA exit rows and finished work stay).`);
+    if (mode === 'replace') out.push(`${plural(clearable().length, target === 'plan' ? 'suggested template activity' : 'open task', target === 'plan' ? 'suggested template activities' : 'open tasks')} cleared (${target === 'plan' ? 'TSA exit rows and finished work' : 'finished tasks'} stay).`);
     if (upd) out.push(`${plural(upd, T.noun, T.many)} updated (their IDs match).`);
     out.push(`${plural(add, T.noun, T.many)} added.`);
     const adds = items.filter((x) => x.ws === '+add').map((x) => x.wsRaw), addsP = items.filter((x) => x.owner === '+add').map((x) => x.ownerRaw);
@@ -176,7 +176,7 @@ export function openPlanImport(ctx, target) {
     }
     if (upds.length) await store.saveMany(T.t, upds);
     for (const r of news) await store.save(T.t, r.i, r.changes, { unhide: true, force: true });
-    return `Imported ${plural(items.length, T.noun, T.many)}${mode === 'replace' ? ', in place of the template' : ''}. ${upds.length ? `${upds.length} updated, ` : ''}${news.length} added.${target === 'plan' && upds.length ? ' The updated rows took their dates straight from your file: nothing else in the plan was moved.' : ''}${needCR.length ? ` ${needCR.length === 1 ? 'This one needs' : 'These need'} a change request (Request a change): ${needCR.slice(0, 8).join(' ')}${needCR.length > 8 ? ` And ${needCR.length - 8} more.` : ''}` : target === 'plan' && upds.length ? ' None of them needs a change request.' : ''}`;
+    return `Imported ${plural(items.length, T.noun, T.many)}${mode === 'replace' ? (target === 'plan' ? ', in place of the template' : ', in place of the open tasks') : ''}. ${upds.length ? `${upds.length} updated, ` : ''}${news.length} added.${target === 'plan' && upds.length ? ' The updated rows took their dates straight from your file: nothing else in the plan was moved.' : ''}${needCR.length ? ` ${needCR.length === 1 ? 'This one needs' : 'These need'} a change request (Request a change): ${needCR.slice(0, 8).join(' ')}${needCR.length > 8 ? ` And ${needCR.length - 8} more.` : ''}` : target === 'plan' && upds.length ? ' None of them needs a change request.' : ''}`;
   };
 
   importWizard(ctx, {
@@ -190,7 +190,7 @@ export function openPlanImport(ctx, target) {
     modes: [
       ['replace', target === 'plan' ? 'Replace the template plan' : 'Replace the open tasks', target === 'plan' ? 'The suggested steps the Hub made for each service are cleared (TSA exit rows and anything started stay), then your plan goes in.' : 'Open tasks are cleared (finished ones stay), then your plan goes in.'],
       ['add', 'Add to it', `Your ${T.many} go in below what is there now.`],
-      ['update', 'Update the ones whose IDs match', `Rows whose ID matches an ${T.noun} in the Hub (for example ${target === 'plan' ? 'SP-FIN-0012' : 'a re-import of a file exported from the Hub'}) are updated; the rest are added.${target === 'plan' ? ' Their dates come straight from your file, with no impact check and no change request.' : ''}`]
+      ['update', 'Update the ones whose IDs match', `Rows whose ID matches ${/^[aeiou]/i.test(T.noun) ? 'an' : 'a'} ${T.noun} in the Hub (for example ${target === 'plan' ? 'SP-FIN-0012' : 'a re-import of a file exported from the Hub'}) are updated; the rest are added.${target === 'plan' ? ' Their dates come straight from your file, with no impact check and no change request.' : ''}`]
     ],
     analyse, summary, write
   });

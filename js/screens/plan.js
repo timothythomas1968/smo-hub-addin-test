@@ -1,11 +1,11 @@
 // Exit plan: the Plan & Gantt register drawn as a Gantt chart, grouped by service, with an edit panel.
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.17.3.20261223024830';
-import { buildForm } from '../form.js?v=0.17.3.20261223024830';
-import { openPlanChange } from '../daterules.js?v=0.17.3.20261223024830';
-import { openPlanImport } from '../planimport.js?v=0.17.3.20261223024830';
-import { planLate } from '../counts.js?v=0.17.3.20261223024830';
-import { openDateChange } from '../datechange.js?v=0.17.3.20261223024830';
-import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.3.20261223024830';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.17.4.20261223044426';
+import { buildForm } from '../form.js?v=0.17.4.20261223044426';
+import { openPlanChange } from '../daterules.js?v=0.17.4.20261223044426';
+import { openPlanImport } from '../planimport.js?v=0.17.4.20261223044426';
+import { planLate } from '../counts.js?v=0.17.4.20261223044426';
+import { openDateChange } from '../datechange.js?v=0.17.4.20261223044426';
+import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.4.20261223044426';
 
 const T = 'tblPlan';
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -102,7 +102,7 @@ export default {
         rowEls.push(h('div.plan-row', { tabindex: '0', 'data-type': type, 'data-act': r.get('Activity ID'), 'data-preds': predsOf(r).filter((p) => !(Number(p.get('Planned finish')) > Number(r.get('Planned start')))).map((p) => p.get('Activity ID')).join(' '), 'data-clash': predsOf(r).filter((p) => Number(p.get('Planned finish')) > Number(r.get('Planned start'))).map((p) => p.get('Activity ID')).join(' '), style: { display: 'flex', borderTop: '1px solid var(--line-soft)', background: sel ? 'var(--row-pick)' : '#fff', cursor: 'pointer', boxShadow: sel ? 'inset 3px 0 0 var(--blue)' : null }, onclick: () => go({ sel: r.i }) },
           h('div', { style: { width: LW + 'px', flex: `0 0 ${LW}px`, padding: '6px 12px 6px 26px', minWidth: 0 } },
             h('div', { style: { fontSize: '12.5px', fontWeight: type === 'TSA exit' ? 700 : 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, reportedStatus(r) === 'Delayed' ? h('span.chip.Delayed', { title: `Reported delayed${r.get('Reported by') ? ' by ' + r.get('Reported by') : ''}${r.get('Reported on') ? ' on ' + fmtDate(r.get('Reported on')) : ''}`, style: { marginRight: '6px', padding: '1px 7px', fontSize: '10px' } }, 'Delayed') : null, r.get('Activity')),
-            h('div.small.muted', { style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, [crit(r) ? 'critical' : null, type, r.get('Owner'), f ? (ms ? fmtDate(f, true) : `${fmtDate(s, true)} – ${fmtDate(f, true)}`) : 'no dates', isClash ? 'starts before its predecessor finishes' : isLate ? 'late' : done ? 'done' : pc ? Math.round(pc * 100) + '%' : ''].filter(Boolean).join(' · '))),
+            h('div.small.muted', { style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, [crit(r) ? 'critical' : null, type, r.get('Owner'), f ? (ms ? fmtDate(f, true) : `${fmtDate(s, true)} – ${fmtDate(f, true)}`) : 'no dates', isClash ? 'starts before its predecessor finishes' : isLate ? 'late' : done ? 'done' : pc ? Math.floor(pc * 100) + '%' : ''].filter(Boolean).join(' · '))),
           h('div', { style: { flex: '1 1 auto', position: 'relative', minHeight: '40px' } }, todayLine(),
             !f ? null : ms
               ? h('div', { 'data-bar': 'ms', title: `${r.get('Activity')}: ${fmtDate(f)}`, style: { position: 'absolute', top: '50%', left: `calc(${pct(f)}% - 6px)`, width: '10px', height: '10px', transform: 'translateY(-50%) rotate(45deg)', background: col } })
@@ -242,7 +242,7 @@ function leadPanel(ctx, r) {
 function editPanel(ctx, r) {
   const { store } = ctx;
   const exitRow = r.get('Type') === 'TSA exit';   // its dates belong to the TSA register (P3-168, XF-102)
-  const form = buildForm(store, T, r, [{ h: 'Activity', full: true, area: true, rows: 2 }, exitRow ? { h: 'Type', readonly: true, note: 'The service\'s exit: this row follows the TSA register' } : 'Type', 'Owner', 'Party', ...(exitRow ? [{ h: 'Planned start', readonly: true }, { h: 'Planned finish', readonly: true, note: 'The service\'s planned exit date: change it with Process a date change' }] : ['Planned start', 'Planned finish']), '% complete', 'Actual start', 'Actual finish', 'Status',
+  const form = buildForm(store, T, r, [{ h: 'Activity', full: true, area: true, rows: 2 }, exitRow ? { h: 'Type', readonly: true, note: 'The service\'s exit: this row follows the TSA register' } : 'Type', 'Owner', 'Party', ...(exitRow ? [{ h: 'Planned start', readonly: true }, { h: 'Planned finish', readonly: true, note: 'The last day of the service, the day before its exit date on the TSA register. Change it with Process a date change' }] : ['Planned start', 'Planned finish']), '% complete', 'Actual start', 'Actual finish', 'Status',
     'Baseline start', 'Baseline finish', 'Slippage (days)', 'Critical path', 'Predecessor 1', 'Predecessor 2', 'Predecessor check', 'Depends on', 'Dependency', 'Comments']);
   // A new planned date goes through the plan change rules (brief 4.8): the impact preview decides whether it needs a
   // change request. Other fields save straight away. TSA exit rows follow the TSA register (Process a date change).
@@ -254,6 +254,7 @@ function editPanel(ctx, r) {
     const late = [['Actual start', as], ['Actual finish', af]].find(([k, d]) => k in ch && d > today);
     if (late) { toast(`${late[0]}: ${fmtDate(late[1])} is after today (${fmtDate(today)}). Type the date it happened${late[0] === 'Actual finish' ? ', or change Planned finish if that is what you expect' : ''}.`, true); return; }
     if (af && as && af < as && ('Actual finish' in ch || 'Actual start' in ch)) { toast(`The actual finish (${fmtDate(af)}) is before the actual start (${fmtDate(as)}). Put one of them right.`, true); return; }
+    if (at('% complete') >= 1 && 'Actual finish' in ch && !af) { toast('A finished activity needs the date it finished. Type it, or set % complete below 100.', true); return; }
     const dates = {};
     if (r.get('Type') !== 'TSA exit') ['Planned start', 'Planned finish'].forEach((k) => { if (k in ch) { dates[k] = ch[k]; delete ch[k]; } });
     try {
@@ -263,10 +264,12 @@ function editPanel(ctx, r) {
         // only the date typed changes: a new finish makes the task longer or shorter, a new start does too (P3-158, XF-101)
         const ps = Number(r.get('Planned start')) || 0, pf = Number(r.get('Planned finish')) || 0;
         const oneDay = /^(Milestone|Gate)$/.test(String(r.get('Type'))) && ps === pf;   // a milestone or gate is one date: either box moves it
+        if (oneDay && s0 && f && s0 !== f) { toast(`A ${String(r.get('Type')).toLowerCase()} is one date. Type it in either box, or the same date in both.`, true); return; }
         const st0 = s0 || (oneDay ? f : ps) || 0, fin = f || (oneDay ? s0 : pf) || 0;
         if (st0 && fin && fin < st0) { toast(`The planned finish (${fmtDate(fin)}) is before the planned start (${fmtDate(st0)}). To move the whole task, change both dates.`, true); return; }
         ui.sel = null; await ctx.rerender();
-        openPlanChange(ctx, r.get('Activity ID'), fin, st0);
+        const others = Object.keys(ch).length;
+        openPlanChange(ctx, r.get('Activity ID'), fin, st0, { onCancel: () => { ui.sel = r.i; ctx.rerender(); toast(`The dates were not changed.${others ? ' Your other changes are saved.' : ''}`); } });
         return;
       }
       ui.sel = null; ctx.rerender();

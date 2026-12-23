@@ -5,7 +5,7 @@
 // Fees are the monthly fee in the reporting currency, with the extension mark-ups from Start Here after a service's initial
 // term, as on the TSA Cost Tracker (Tim, 9 Dec 2026; before 0.13.6 the panel left them out). Months inside an approved
 // extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests) use that rate instead.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.17.3.20261223024830';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.17.4.20261223044426';
 
 const num = (v) => Number(v) || 0;
 const mdiff = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (x.getUTCFullYear() - y.getUTCFullYear()) * 12 + x.getUTCMonth() - y.getUTCMonth(); };
@@ -71,14 +71,18 @@ export function financeData(store) {
   });
   // work orders (approved or quoted, not rejected or cancelled) by target month
   const wo = {};
-  const woList = store.has('tblWO') ? store.records('tblWO').filter((r) => !/^(Rejected|Cancelled|Canceled)$/.test(r.get('Status'))).map((r) => ({
+  // a cost only when the other side charges us: what we charge them (a seller's pass-through and work, usually) is income, not counted here
+  const ours = n.Perspective === 'Seller' ? 'Seller' : 'Buyer';
+  let theirs = 0;
+  const cost = (r, col) => { if (String(r.get(col)) !== ours) return true; theirs++; return false; };
+  const woList = store.has('tblWO') && n.Use_WO !== 'N' ? store.records('tblWO').filter((r) => !/^(Rejected|Cancelled|Canceled)$/.test(r.get('Status')) && cost(r, 'Providing party')).map((r) => ({
     id: r.get('WO ID'), title: r.get('Title'), status: r.get('Status'), amount: num(r.get('Approved amount')) || num(r.get('Quote')), m: mStart(num(r.get('Target completion')))
   })) : [];
   woList.forEach((w) => { if (w.m) wo[w.m] = (wo[w.m] || 0) + w.amount; });
   // pass-through expenses (P7): each charge's amount per month in the reporting currency, for the months it runs
   // (From up to, not including, To; no To: to the end of the programme's span). One-off charges fall in their From month.
   const pt = {};
-  const ptList = ptOn(store) ? store.records('tblPassThrough').filter((r) => !/^(Cancelled|Canceled)$/.test(r.get('Status'))).map((r) => ({
+  const ptList = ptOn(store) ? store.records('tblPassThrough').filter((r) => !/^(Cancelled|Canceled)$/.test(r.get('Status')) && cost(r, 'Charged by')).map((r) => ({
     id: r.get('PT ID'), charge: r.get('Charge'), cat: r.get('Category'), tsa: r.get('TSA ID'), status: r.get('Status'), freq: r.get('Frequency'),
     pm: num(r.get('Per month (reporting currency)')), from: mStart(num(r.get('From'))), to: mStart(num(r.get('To'))),
     thisY: num(r.get('This year (reporting currency)')), nextY: num(r.get('Next year (reporting currency)')), amount: num(r.get('Amount')), after: r.get('Runs after exit')
@@ -96,7 +100,7 @@ export function financeData(store) {
   });
   // one-off separation costs: actual by month (M01 = the closing month) to the reporting month, then the rest of the forecast spread evenly
   const oc = {}; let ocBudget = 0, ocFac = 0, ocShare = 0, ocActual = 0;
-  if (store.has('tblCostLines')) store.records('tblCostLines').forEach((r) => {
+  if (store.has('tblCostLines') && n.Use_CL !== 'N') store.records('tblCostLines').forEach((r) => {
     const rate = num(r.get('Rate')) || 1, fac = num(r.get('Forecast at completion (reporting currency)'));
     ocBudget += num(r.get('Budget (reporting currency)')); ocFac += fac; ocShare += num(r.get('Our share of forecast (reporting currency)')); ocActual += num(r.get('Actual to date (reporting currency)'));
     let spent = 0;
@@ -146,7 +150,7 @@ export function financeData(store) {
       plan: fwd.filter((x) => x.plan && x.plan <= T).length,
       contract: fwd.filter((x) => x.contract && x.contract <= T).length
     },
-    cap: num(n.FeeCap), mkSaved, mkAgreed: MK.agreed
+    notOurs: theirs, cap: num(n.FeeCap), mkSaved, mkAgreed: MK.agreed
   };
 }
 

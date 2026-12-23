@@ -547,3 +547,7 @@ button.m-cal-what { cursor: pointer; }
 /* keyboard users can go straight to the screen (X1-113) */
 .skip-link { position: absolute; left: -9999px; top: 0; z-index: 100; background: #fff; color: var(--link); padding: 10px 16px; font-weight: 600; }
 .skip-link:focus { left: 8px; top: 8px; }
+
+.pack-tbl { overflow-x: auto; }
+@media print { .pack-tbl { overflow: visible; } }
+#print-root .pack-tbl { overflow: visible; }

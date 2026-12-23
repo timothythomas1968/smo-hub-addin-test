@@ -1,4 +1,4 @@
-import { asOf } from './util.js?v=0.17.3.20261223024830';
+import { asOf } from './util.js?v=0.17.4.20261223044426';
 // Live values in the edit forms: the same rules as the workbook formulas (workbook/builder/defs3.py),
 // so a score, status or due date changes as you type rather than only after Save.
 // calc: calculated columns (shown read-only). sugg: suggested columns, updated while the user has not typed over them.
@@ -52,9 +52,9 @@ export const LIVE = {
       'Slippage (days)': (v) => (blank(v('Planned finish')) || blank(v('Baseline finish')) ? '' : num(v('Planned finish')) - num(v('Baseline finish')))
     },
     // Tim, 2 Nov 2026: an actual finish date means the activity is done.
-    // 100% records today as the actual finish, as the leads' page does; back below 100% takes it out again unless it was there before.
+    // 100% records today as the actual finish, as the leads' page does; back below 100% takes it out again, saved or not: a task that is not finished has no finish date.
     on: { 'Actual finish': (val, set) => { if (!blank(val)) set('% complete', 1); },
-      '% complete': (val, set, v, store, raw) => { if (num(val) >= 1) { if (blank(v('Actual finish'))) set('Actual finish', asOf(store.names)); } else if (blank(raw('Actual finish'))) set('Actual finish', ''); } }
+      '% complete': (val, set, v, store, raw) => { if (num(val) >= 1) { if (blank(v('Actual finish'))) set('Actual finish', asOf(store.names)); } else if (!blank(v('Actual finish'))) set('Actual finish', ''); } }
   },
   tblPeople: {
     sugg: {   // a suggestion since 0.10: the user can type over it (Tim, 0.9.5)
@@ -85,6 +85,8 @@ export const LIVE = {
     }
   },
   tblFirst100: {
+    // as on the exit plan: Complete records today, and a task taken back is no longer completed
+    on: { Status: (val, set, v, store) => { if (val === 'Complete') { if (blank(v('Completed on'))) set('Completed on', asOf(store.names)); } else if (!blank(v('Completed on'))) set('Completed on', ''); } },
     calc: {
       'Due date': (v, store) => (blank(v('Task')) || blank(v('Due on day')) || !num(store.names.CloseDate) || v('Status') === 'Not required' ? undefined
         : num(store.names.CloseDate) + num(v('Due on day')))

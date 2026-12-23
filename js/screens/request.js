@@ -1,9 +1,9 @@
 // Request a change (P1, Tim 20 Nov 2026): anyone can ask the programme office for a change to the TSA or the exit plan.
 // The request is saved in Change Requests with status New; the programme office reviews it there (crreview.js).
 // The form itself is in crform.js, so the Teams tab and the web page (P8) can use the same one.
-import { h, toast, ed, theTeam, plural } from '../util.js?v=0.17.3.20261223024830';
-import { requestForm, saveRequest } from '../crform.js?v=0.17.3.20261223024830';
-import { openCRImport } from '../crimport.js?v=0.17.3.20261223024830';
+import { h, toast, ed, theTeam, plural } from '../util.js?v=0.17.4.20261223044426';
+import { requestForm, saveRequest } from '../crform.js?v=0.17.4.20261223044426';
+import { openCRImport } from '../crimport.js?v=0.17.4.20261223044426';
 
 const ui = { sent: null };
 
@@ -46,7 +46,7 @@ export default {
       } catch (e) { send.disabled = false; toast(e.message || String(e), true); }
     });
     return h('div.page', head,
-      h('div.card', { style: { padding: '16px 18px', maxWidth: '860px' } },
+      h('div.card', { 'data-form': '1', style: { padding: '16px 18px', maxWidth: '860px' } },
         form.el,
         h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '12px', flexWrap: 'wrap' } }, send,
           h('span.small.muted', ed(`People without the Hub can fill in the change request form file (TransitionSuite Change Request …xlsx) and send it to ${theTeam()}, who brings it in with Import change requests.`)))));

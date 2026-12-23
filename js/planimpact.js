@@ -120,7 +120,7 @@ export function assess(nodes, moves, changedId, tsaRecs, names = {}) {
   const ls = num(names.LongStop);
   if (ls) moves.forEach((mv, id) => { if (mv.to.f > ls) { out.longStop = true; add(`It passes the long-stop date ({d:${ls}}), which the TSA does not allow (${id}).`); } });
   // the item now starts before something it waits for has finished
-  me.preds.forEach((p) => { const pn = nodes.get(p), f = pn ? (moves.has(p) ? moves.get(p).to.f : pn.finish) : 0; if (pn && !pn.done && f > m0.to.s && m0.to.s !== m0.from.s) out.warnings.push(`${changedId} would start on {d:${m0.to.s}}, before ${p} (${pn.name}) finishes on {d:${f}}.`); });
+  me.preds.forEach((p) => { const pn = nodes.get(p), f = pn ? (moves.has(p) ? moves.get(p).to.f : pn.finish) : 0; if (pn && f > m0.to.s && m0.to.s !== m0.from.s) out.warnings.push(`${changedId} would start on {d:${m0.to.s}}, before ${p} (${pn.name}) finishes on {d:${f}}.`); });
   // where the critical path ends
   const crit = [...nodes.values()].filter((n) => n.crit && !n.done);
   if (crit.length) {

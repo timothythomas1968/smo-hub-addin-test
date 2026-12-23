@@ -4,14 +4,14 @@
 // Improved for the executives (Tim, 20 Nov 2026; build waves P2): the status trend over the last six reporting periods,
 // the top risks by score, cost against the fee cap and the budget, exits in the next 90 days with their readiness,
 // extensions requested and their cost, milestones slipping, and decisions overdue.
-import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.3.20261223024830';
-import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.3.20261223024830';
-import { financeData } from '../findata.js?v=0.17.3.20261223024830';
-import { serviceCounts, feeSides } from '../counts.js?v=0.17.3.20261223024830';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.3.20261223024830';
-import { publishBar } from '../comments.js?v=0.17.3.20261223024830';
-import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.3.20261223024830';
-import { mshort } from './health.js?v=0.17.3.20261223024830';
+import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.4.20261223044426';
+import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.4.20261223044426';
+import { financeData } from '../findata.js?v=0.17.4.20261223044426';
+import { serviceCounts, feeSides } from '../counts.js?v=0.17.4.20261223044426';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.4.20261223044426';
+import { publishBar } from '../comments.js?v=0.17.4.20261223044426';
+import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.4.20261223044426';
+import { mshort } from './health.js?v=0.17.4.20261223044426';
 
 
 export default {
@@ -85,7 +85,7 @@ export default {
           rev.length ? kpi('Reverse services exited', `${revOut} of ${rev.length}`, feeSides(store).revLong, null, () => go('register', { filter: 'exited' })) : null,
           noFin ? null : kpi('Monthly run-rate', s(F.runRate), `forward services, ${F.liveNow} running${F.revRate ? ` · reverse ${s(F.revRate)} a month` : ''}`, null, () => go('finance')),
           noFin ? null : kpi(`TSA fees ${y0.key}`, s(y0.fc), `forecast · current plan ${s(y0.plan)}${F.cap ? ` · fee cap ${s(F.cap)} overall` : ''}`, null, () => go('finance', { year: y0.key })),
-          noFin ? null : kpi('One-off costs', s(F.oneoff.fac), `whole programme at completion · our share ${s(F.oneoff.share)} · budget ${s(F.oneoff.budget)}`, null, () => go('finance'))]
+          noFin || n.Use_CL === 'N' ? null : kpi('One-off costs', s(F.oneoff.fac), `whole programme at completion · our share ${s(F.oneoff.share)} · budget ${s(F.oneoff.budget)}`, null, () => go('finance'))]
           .filter((el) => el && !o.hide.has(tkey(el.querySelector('.tile-label').textContent)))) },
       { key: 'TSA fees by year: current plan and forecast', title: 'TSA fees by year: current plan and forecast', what: 'Columns, current plan against forecast', flex: '2 1 380px',
         build: () => (noFin ? null : h('div', { style: { overflowX: 'auto' } },
@@ -101,11 +101,11 @@ export default {
           h('tbody', ...trendRows.map((ws) => h('tr', h('td', ws === ed('Programme') ? h('b', ed('Programme overall')) : (wsName[ws] || ws)), ...periods.map((p) => h('td', { style: { textAlign: 'center' } }, ragDot(ragAt(ws, p)))))))) : h('p.small.muted', 'No status reported yet.')) },
       { key: 'Cost against the cap and the budget', title: 'Cost against the cap and the budget', what: 'TSA fees, pass-through and one-off costs', flex: '1 1 260px',
         build: () => (noFin ? null : h('div',
-          h('div.small', h('b', 'TSA fees, whole programme: '), `${s(feeTotal)} forecast · ${s(feeToDate)} to date`),
+          h('div.small', h('b', 'TSA fees, whole programme: '), `${s(feeTotal)} forecast · ${s(feeToDate)} up to ${fmtMonth(F.RD)}`),
           F.cap ? h('div', { style: { margin: '6px 0 2px' } }, meter(feeTotal, F.cap, { width: 240, label: 'TSA fees against the fee cap' }), h('div.small.muted', feeTotal > F.cap ? `${s(feeTotal - F.cap)} over the fee cap of ${s(F.cap)}` : `${s(F.cap - feeTotal)} headroom under the fee cap of ${s(F.cap)}`)) : h('div.small.muted', 'No fee cap in the contract.'),
           F.pt.length ? h('div.small', { style: { marginTop: '8px' } }, h('b', 'Pass-through costs: '), `${s(F.years.reduce((a, y) => a + y.pt, 0))} over the programme (invoiced and forecast), on top of the TSA fees · ${s(F.ptRate)} in ${fmtMonth(F.T)}`) : null,
-          h('div.small', { style: { marginTop: '12px' } }, h('b', 'One-off separation costs: '), `${s(F.oneoff.fac)} forecast for the whole programme · our share ${s(F.oneoff.share)} · ${s(F.oneoff.actual)} spent`),
-          F.oneoff.budget ? h('div', { style: { margin: '6px 0 2px' } }, meter(F.oneoff.fac, F.oneoff.budget, { width: 240, label: 'One-off costs against the budget' }), h('div.small.muted', F.oneoff.fac > F.oneoff.budget ? `${s(F.oneoff.fac - F.oneoff.budget)} over the budget of ${s(F.oneoff.budget)}` : `${s(F.oneoff.budget - F.oneoff.fac)} under the budget of ${s(F.oneoff.budget)}`)) : h('div.small.muted', 'No budget set.'))) },
+          n.Use_CL === 'N' ? null : h('div.small', { style: { marginTop: '12px' } }, h('b', 'One-off separation costs: '), `${s(F.oneoff.fac)} forecast for the whole programme · our share ${s(F.oneoff.share)} · ${s(F.oneoff.actual)} spent`),
+          n.Use_CL === 'N' ? null : F.oneoff.budget ? h('div', { style: { margin: '6px 0 2px' } }, meter(F.oneoff.fac, F.oneoff.budget, { width: 240, label: 'One-off costs against the budget' }), h('div.small.muted', F.oneoff.fac > F.oneoff.budget ? `${s(F.oneoff.fac - F.oneoff.budget)} over the budget of ${s(F.oneoff.budget)}` : `${s(F.oneoff.budget - F.oneoff.fac)} under the budget of ${s(F.oneoff.budget)}`)) : h('div.small.muted', 'No budget set.'))) },
       { key: 'Exits in the next 90 days', title: 'Exits in the next 90 days', what: 'Services due to exit, with their readiness', rows: 6, flex: '1 1 320px',
         build: (o) => ({ count: String(soon.length), body: h('div', soon.length ? list(soon.map((x) => rowLine(chip(fmtDate(x.fc, true), 'neutral'),
           h('div', { style: { flex: 1 } }, h('button.drill', { type: 'button', onclick: () => go('register', { id: x.id }) }, `${x.name} (${x.id})`), h('div.small.muted', x.xrag ? `Exit readiness, given the time left: ${x.xrag}${ivRag[x.id] ? ` · at the last interview: ${ivRag[x.id]}` : ''}` : 'Exit readiness not yet assessed')),

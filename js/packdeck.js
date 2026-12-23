@@ -3,9 +3,9 @@
 // Built from the same figures as the pack on screen (pack.js records them as it draws), in direction B: a navy band, big numbers,
 // white space. Every content slide leads with its message, a sentence worked out from the figures, like a consultant's action title;
 // the evidence (cards, tables, a chart) sits below it. Everything stays native and editable: text, shapes, tables, charts.
-import { Deck, W, H } from './pptx.js?v=0.17.3.20261223024830';
-import { team, ed, unit } from './util.js?v=0.17.3.20261223024830';
-import { mshort } from './screens/health.js?v=0.17.3.20261223024830';
+import { Deck, W, H } from './pptx.js?v=0.17.4.20261223044426';
+import { team, ed, unit } from './util.js?v=0.17.4.20261223044426';
+import { mshort } from './screens/health.js?v=0.17.4.20261223044426';
 
 const NAVY = '003A70', NAVY2 = '0B4A87', INK = '212529', MUTED = '5A6573', HEAD = '3A4250', ONNAVY = 'C4D3E6', EYEBROW = '8FB8E6';
 const LINE = 'D5DCE5', SOFT = 'ECEFF3', BAND = 'F7F9FC', SEL = 'E6EEF7', BLUE = '007BFF';
@@ -180,7 +180,7 @@ export async function packDeck(model) {
     const pts = byYear ? Object.values(f.quarters.reduce((o, q) => { const y = '20' + String(q[0]).slice(-2); o[y] = o[y] || [y, 0, 0]; o[y][1] += q[1]; o[y][2] += q[2]; return o; }, {})) : f.quarters;
     s.text(cx, TOP - 0.1, cwid, 0.6, byYear ? 'FORWARD FEES BY YEAR' : 'FORWARD FEES BY QUARTER', { size: 9, bold: true, color: MUTED });
     s.chart(cx, TOP + 0.5, cwid, BOTTOM - TOP - 0.6, { cats: pts.map((q) => q[0]), stacked: true, numFmt: `"${f.sym}"#,##0,"k"`,
-      series: [{ name: 'Invoiced or to date', values: pts.map((q) => Math.round(q[1])), color: NAVY }, { name: 'Forecast', values: pts.map((q) => Math.round(q[2])), color: 'AAB8C9' }] });
+      series: [{ name: 'Up to the reporting month', values: pts.map((q) => Math.round(q[1])), color: NAVY }, { name: 'Forecast', values: pts.map((q) => Math.round(q[2])), color: 'AAB8C9' }] });
   }
 
   // Tables and notes, split across slides by the room the rows need, so nothing is squeezed or runs off the slide

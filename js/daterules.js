@@ -6,8 +6,8 @@
 //   Rules            the exit plan change rules: the impact preview, then a logged forecast change or a change request
 //   CR               a Pending change request; the date moves only when the request is approved
 // Keep RULES in step with DATE_RULES in workbook/builder/lib3.py (the defaults, for workbooks that predate the table).
-import { h, toast, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.17.3.20261223024830';
-import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.17.3.20261223024830';
+import { h, toast, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.17.4.20261223044426';
+import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.17.4.20261223044426';
 
 export const RULES = {   // key: [calendar item, where the date comes from, default rule, note]
   deal: ['Closing and long-stop dates', 'Deal set-up (Start Here)', 'Fixed', 'A deal amendment, outside the Hub.'],
@@ -251,7 +251,7 @@ export function openPlanChange(ctx, id, finish, start, opts = {}) {
   const verdict = a.needsCR
     ? h('div.banner.warn', { style: { margin: '10px 0 0' } }, h('b', 'Needs a change request: '), d(a.reasons[0]), a.reasons.length > 1 ? h('ul.small', { style: { margin: '4px 0 0', paddingLeft: '18px' } }, a.reasons.slice(1).map((r) => h('li', d(r)))) : null)
     : h('div.banner.info', { style: { margin: '10px 0 0' } }, h('b', 'No change request needed. '), `The new dates are saved${moves.size > 1 ? ', with the items downstream,' : ''} and logged as a forecast change.`);
-  const warn = a.warnings.length ? h('div.small.muted', { style: { marginTop: '6px' } }, a.warnings.map((w) => h('div', d(w)))) : null;
+  const warn = a.warnings.length ? h('div.banner.warn', { style: { margin: '10px 0 0' } }, a.warnings.map((w) => h('div', d(w)))) : null;
   const go = h('button.btn.btn-primary', { type: 'button' }, a.needsCR ? 'Raise the change request' : 'Save the new dates');
   go.addEventListener('click', async () => {
     if (a.needsCR && !reason.value.trim()) { toast('Say why the date needs to change', true); return; }
@@ -263,12 +263,12 @@ export function openPlanChange(ctx, id, finish, start, opts = {}) {
   });
   const back = modal(`Move ${id}: ${me.name}`,
     h('div', { style: { display: 'flex', flexDirection: 'column' } },
-      h('p.small.muted', { style: { margin: 0 } }, `${moves.get(id).to.s !== me.start ? `Start from ${fmtDate(me.start)} to ${fmtDate(moves.get(id).to.s)}. ` : me.start ? `Start stays ${fmtDate(me.start)}. ` : ''}${moves.get(id).to.f !== me.finish ? `Finish from ${fmtDate(me.finish)} to ${fmtDate(moves.get(id).to.f)}. ` : `Finish stays ${fmtDate(me.finish)}. `}${moves.size > 1 ? `${plural(moves.size - 1, 'item')} downstream move${moves.size === 2 ? 's' : ''} with it.` : 'Nothing downstream moves.'}`),
+      h('p.small.muted', { style: { margin: 0 } }, `${moves.get(id).to.s !== me.start ? `Start from ${fmtDate(me.start)} to ${fmtDate(moves.get(id).to.s)}. ` : me.start ? `Start stays ${fmtDate(me.start)}. ` : ''}${moves.get(id).to.f !== me.finish ? `Finish from ${fmtDate(me.finish)} to ${fmtDate(moves.get(id).to.f)}. ` : `Finish stays ${fmtDate(me.finish)}. `}${moves.size > 1 ? `${plural(moves.size - 1, 'item')} downstream move${moves.size === 2 ? 's' : ''} with it.` : moves.get(id).to.f < me.finish ? 'Nothing downstream moves: items that were moved later before stay where they are.' : 'Nothing downstream moves.'}`),
       groups, tsaList, a.critEnd ? h('div.small', { style: { marginTop: '6px' } }, `The critical path now ends ${fmtDate(a.critEnd.to)} (was ${fmtDate(a.critEnd.from)}).`) : null,
       cr ? h('p.small', { style: { margin: '8px 0 0' } }, `Reviewing ${cr.get('CR ID') || 'a new request'}${cr.get('Requested by') ? ` from ${cr.get('Requested by')}` : ''}.`) : null,
       verdict, warn,
       h('div.field', { style: { marginTop: '10px' } }, h('label.field-label', a.needsCR ? 'Reason (for the change forum)' : 'Reason (optional)'), reason)),
-    [h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Cancel'), go], true);
+    [h('button.btn', { type: 'button', onclick: () => { back.remove(); if (opts.onCancel) opts.onCancel(); } }, 'Cancel'), go], true);
 }
 
 const rowsOf = (nodes, moves, fn) => [...moves].map(([k, mv]) => ({ i: nodes.get(k).i, changes: fn(mv) }));

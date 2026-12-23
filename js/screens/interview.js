@@ -1,10 +1,10 @@
 // Readiness interviews: up to four interviews per service, recorded on the Readiness Interview sheet
 // (one 17-row block per service, in TSA register order). Exit Readiness picks up the latest automatically.
-import { h, fmtDate, toast, plural, isoToSerial, serialToIso, theTeam, asOf, fieldBox, dateBox } from '../util.js?v=0.17.3.20261223024830';
-import { personLabel } from '../form.js?v=0.17.3.20261223024830';
-import { colName } from '../data.js?v=0.17.3.20261223024830';
-import { todaySerial } from './checklist.js?v=0.17.3.20261223024830';
-import { readinessOf } from '../readiness.js?v=0.17.3.20261223024830';
+import { h, fmtDate, toast, plural, isoToSerial, serialToIso, theTeam, asOf, fieldBox, dateBox } from '../util.js?v=0.17.4.20261223044426';
+import { personLabel } from '../form.js?v=0.17.4.20261223044426';
+import { colName } from '../data.js?v=0.17.4.20261223044426';
+import { todaySerial } from './checklist.js?v=0.17.4.20261223044426';
+import { readinessOf } from '../readiness.js?v=0.17.4.20261223044426';
 
 const SHEET = 'Readiness Interview';
 const B0 = 22, BH = 17;
@@ -13,6 +13,7 @@ const ui = { sel: null, round: null, filter: 'due', block: null, blockKey: null,
 export const AREA_COLS = ['Data', 'Systems and applications', 'Knowledge transfer', 'Processes', 'People', 'Vendors', 'Other party', 'Exit plan milestones', 'Dependencies'];
 const RAGC = { Y: 'Green', Partly: 'Amber', N: 'Red' };
 
+document.addEventListener('ts-discard', () => { ui.editKey = null; });
 export function ragOf(ans) {
   const v = ans.filter(Boolean);
   if (!v.length) return '';
@@ -220,7 +221,7 @@ function interviewCard(ctx, sel, waive) {
 
   const body = rWaived
     ? h('div.panel-empty', `Interview ${k + 1} is marked as not needed for this service. `, h('button.link-btn', { type: 'button', onclick: () => setWaive({ ['r' + (k + 1)]: false }) }, 'Needed after all'))
-    : h('div', { style: { padding: '14px 18px 18px', display: 'flex', flexDirection: 'column', gap: '12px' } },
+    : h('div', { 'data-form': '1', 'data-unsaved': E.dirty ? 'kept' : null, style: { padding: '14px 18px 18px', display: 'flex', flexDirection: 'column', gap: '12px' } },
       h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' } },
         field('Held on', heldIn), field('Interviewee (workstream lead)', whoSel), field('Others present', othersIn)),
       h('div', { style: { display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', background: 'var(--input)', borderRadius: '8px', padding: '10px 14px' } },

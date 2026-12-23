@@ -1,7 +1,7 @@
 // Set-up wizard: the Start Here questions, the people in each role, the services marked in the Library,
 // and the letterhead, in five steps. Every answer is written straight to the workbook cell the sheets use.
-import { h, fmtDate, toast, monthly, unit, reportingDates, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName } from '../util.js?v=0.17.3.20261223024830';
-import { buildForm, personLabel } from '../form.js?v=0.17.3.20261223024830';
+import { h, fmtDate, toast, monthly, unit, reportingDates, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName, askYes } from '../util.js?v=0.17.4.20261223044426';
+import { buildForm, personLabel } from '../form.js?v=0.17.4.20261223044426';
 
 const STEPS = [
   ['deal', 'The deal', ['About the programme', 'Key dates', 'Money']],
@@ -76,6 +76,7 @@ function build(ctx) {
   const cnt = (i) => { const qs = stepQs(i), a = answered(qs), opt = qs.filter((q) => !q.required && blank(V[q.name])).length; return `${a} of ${qs.length}${opt ? ` · ${opt} optional left` : ''}`; };
   const counts = [cnt(0), cnt(1), `${nParts} of ${stepQs(2).length} in use`, `${wsActive} in use`, `${people.filter((r) => r.get('Name')).length} named`, `${marked} marked`, reqMissing.length + (unnamed ? 1 : 0) + (marked ? 0 : 1) ? `${reqMissing.length + (unnamed ? 1 : 0) + (marked ? 0 : 1)} to do` : 'ready'];
   const totalQ = stepQs(0).length + stepQs(1).length, doneQ = answered(stepQs(0)) + answered(stepQs(1));
+  ui.pctBase = [doneQ, totalQ];
   const pct = Math.round((doneQ + (marked ? 1 : 0) + (unnamed ? 0 : 1)) / (totalQ + 2) * 100);
   // Leaving a step by any route (a step above, Back, Fix, Save and continue) saves what was typed first (P1-138)
   ctx.store.qText = Object.fromEntries(ui.qs.flatMap((g) => g.qs).map((q) => [q.name, [q.q, q.fmt]]));   // the change log names the question (XF-044, XF-109)
@@ -89,7 +90,7 @@ function build(ctx) {
 
   const progress = h('div.card', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
     h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' } },
-      h('b', { style: { color: 'var(--navy)' } }, `Set-up ${pct}% complete`),
+      h('b', { 'data-pct': '1', style: { color: 'var(--navy)' } }, `Set-up ${pct}% complete`),
       h('div.bar', { style: { flex: '1 1 200px' } }, h('div', { style: { width: pct + '%' } })),
       h('span.small.muted', (store.names.QReq ? `${Math.min(Number(store.names.QDone) || 0, Number(store.names.QReq) - reqMissing.length)} of ${Number(store.names.QReq) || 0} required answered · ` : '') + (reqMissing.length ? `${plural(reqMissing.length, 'required answer')} still to give` : 'All required answers given'))),
     h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' } },
@@ -122,6 +123,7 @@ async function saveEdits(ctx) {
   let pairs = Object.entries(ui.edits).filter(([n, v]) => String(v) !== String(ui.vals[n] ?? ''));
   if (!pairs.length) return true;
   const n = ctx.store.names, setUp = Number(n.QReq) > 0 && Number(n.QDone) >= Number(n.QReq);
+  let termNote = '';
   const terms = pairs.filter(([k]) => CONTRACT_TERMS[k] && setUp && String(ui.vals[k] ?? '') !== '');
   if (terms.length) {
     try {
@@ -132,10 +134,10 @@ async function saveEdits(ctx) {
           'Impact summary': `${CONTRACT_TERMS[k]} changes from ${ui.vals[k]} to ${v}. Every service's notice deadline moves with it. The answer changes when this request is approved.` });
         delete ui.edits[k];
       }
-      toast(`${plural(terms.length, 'notice period')} is a contract term: a change request is raised, and the answer changes when it is approved (Change requests › Record decision).`);
+      termNote = `${plural(terms.length, 'notice period')} ${terms.length === 1 ? 'is a contract term' : 'are contract terms'}: a change request is raised, and the answer stays as it was until it is approved (Change requests › Record decision).`;
     } catch (e) { toast('Could not raise the change request: ' + (e.message || e), true); return false; }
     pairs = pairs.filter(([k]) => !terms.some(([t]) => t === k));
-    if (!pairs.length) return true;
+    if (!pairs.length) { toast(termNote, false, { label: 'OK', fn: () => {} }); return true; }
   }
   // the frequency and the day the period ends have to agree (N-R2-05)
   const at = (k) => (k in ui.edits ? ui.edits[k] : ui.vals[k]), fr = String(at('RepFreq') || ''), dy = String(at('RepDay') || '');
@@ -150,8 +152,9 @@ async function saveEdits(ctx) {
     pairs.forEach(([n, v]) => { ui.vals[n] = v; if (String(ui.edits[n]) === String(v)) delete ui.edits[n]; });
     if (!Object.keys(ui.edits).length) document.querySelectorAll('[data-unsaved]').forEach((x) => x.removeAttribute('data-unsaved'));
     // a new cycle can leave the reporting date on a day no period ends on (N-R2-05)
-    const RD = Number(ctx.store.names.RD) || 0, off = pairs.some(([k]) => k === 'RepFreq' || k === 'RepDay') && RD && !monthly() && !reportingDates(RD, 1).includes(RD);
-    if (off) toast(`Saved. The reporting date, ${fmtDate(RD)}, is not the end of a ${unit()} any more: choose the new one.`, true, { label: 'Choose the date', fn: () => ctx.changeRD && ctx.changeRD() });
+    const RD = Number(ctx.store.names.RD) || 0, off = pairs.some(([k]) => k === 'RepFreq' || k === 'RepDay') && RD && !reportingDates(RD, 1).includes(RD);
+    if (off) toast(`Saved. The reporting date, ${fmtDate(RD)}, is not the end of a ${unit()} any more: choose the new one.${termNote ? ' ' + termNote : ''}`, false, { label: 'Choose the date', fn: () => ctx.changeRD && ctx.changeRD() });
+    else if (termNote) toast(`Saved ${plural(pairs.length, 'answer')} to Start Here. ${termNote}`, false, { label: 'OK', fn: () => {} });
     else toast(`Saved ${plural(pairs.length, 'answer')} to Start Here`);
     return true;
   } catch (e) { toast('Could not save: ' + (e.message || e), true); return false; }
@@ -254,6 +257,11 @@ function workstreamsStep(ctx) {
   const T = 'tblWorkstreams';
   const rows = store.records(T);
   const toggle = async (r, on) => {
+    if (!on) {   // its services, people and items stay in the Hub but drop out of the lists: say so first
+      await store.need(['tblTSA']).catch(() => {});
+      const c = String(r.get('Code')), nS = store.has('tblTSA') ? store.records('tblTSA').filter((x) => String(x.get('Workstream')) === c).length : 0;
+      if (nS && !(await askYes(`Stop using ${r.get('Name')}?`, `${plural(nS, 'service')} on the TSA register ${nS === 1 ? 'belongs' : 'belong'} to it. ${nS === 1 ? 'It stays' : 'They stay'} on the register, but the workstream is no longer asked for a report and leaves the lists. Move ${nS === 1 ? 'the service' : 'the services'} to another workstream if someone still looks after ${nS === 1 ? 'it' : 'them'}.`, 'Stop using it', 'Keep it', true))) { const cb = document.getElementById('ws-' + r.i); if (cb) cb.checked = true; return; }
+    }
     // written by name: since v0.11 the answer lives on Start Here (Your workstreams), and Lists shows it
     // ticks are saved one after another and the page is not redrawn, so quick ticking keeps every one (STB-003)
     try { await store.writeNameItem('WS_Active', r.i, on ? 'Y' : 'N'); const c = document.querySelector('[data-count="3"]'); if (c) c.textContent = `${document.querySelectorAll('input[id^="ws-"]:checked').length} in use`; } catch (e) { const cb = document.getElementById('ws-' + r.i); if (cb) cb.checked = !on; toast('Could not save: ' + (e.message || e), true); }
@@ -278,13 +286,14 @@ function workstreamsStep(ctx) {
       ctx.rerender();
     };
     box.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(); if (e.key === 'Escape') ctx.rerender(); });
-    btn.replaceWith(h('span', { style: { display: 'flex', gap: '6px', flex: '0 1 auto' } }, box, h('button.btn.btn-sm', { type: 'button', onclick: done }, 'Save'))); box.focus(); box.select();
+    btn.replaceWith(h('span', { 'data-form': '1', style: { display: 'flex', gap: '6px', flex: '0 1 auto' } }, box, h('button.btn.btn-sm', { type: 'button', onclick: done }, 'Save'))); box.focus(); box.select();
   };
   const codeIn = h('input', { type: 'text', maxlength: '6', placeholder: 'e.g. LEG', style: { ...inp(), textTransform: 'uppercase' } });
   const nameIn = h('input', { type: 'text', maxlength: '60', placeholder: 'e.g. Legal entity and governance', style: inp() });
   const add = async () => {
     const c = codeIn.value.trim().toUpperCase(), nm = nameIn.value.trim();
     if (!c || !nm) { toast('Type a short code and a name', true); return; }
+    if (!/^[A-Z0-9]{2,6}$/.test(c)) { toast('A short code is 2 to 6 letters or numbers, with no spaces: it is part of the service and report numbers.', true); return; }
     if (nm.toLowerCase() === ed('Programme').toLowerCase()) { toast(`"${nm}" is what the Hub calls the whole programme. Give the workstream a different name.`, true); return; }   // as Rename (N-R3-01)
     if (rows.some((r) => String(r.get('Name')).trim().toLowerCase() === nm.toLowerCase())) { toast(`${nm} is already a workstream`, true); return; }
     if (rows.some((r) => String(r.get('Code')).toUpperCase() === c)) { toast(`${c} is already a workstream`, true); return; }
@@ -301,7 +310,7 @@ function workstreamsStep(ctx) {
           h('label', { for: id, style: { flex: '1 1 auto', cursor: 'pointer' } }, h('b', r.get('Code')), ' · ', h('span', { 'data-wsname': r.i }, r.get('Name')), r.get('Description') ? h('div.small.muted', r.get('Description')) : null),
           h('button.link-btn', { type: 'button', 'aria-label': `Rename ${r.get('Name')}`, onclick: (e) => rename(r, e.currentTarget) }, 'Rename'));
       })),
-    h('aside.panel', h('div.panel-head', h('span.panel-id', 'Not on the list'), h('h2.panel-title', 'Add a workstream')),
+    h('aside.panel', { 'data-form': '1' }, h('div.panel-head', h('span.panel-id', 'Not on the list'), h('h2.panel-title', 'Add a workstream')),
       h('div.panel-body', fieldBox('Short code', codeIn), fieldBox('Name', nameIn)),
       h('div.panel-foot', h('button.btn.btn-primary', { type: 'button', onclick: add }, 'Add'))));
 }
@@ -317,6 +326,7 @@ function paintTiles(ctx) {
   put(4, `${store.records('tblPeople').filter((r) => r.get('Name')).length} named`);
   const todo = miss + (unnamed ? 1 : 0) + (marked ? 0 : 1);
   put(6, todo ? `${todo} to do` : 'ready');
+  const b = document.querySelector('[data-pct]'), [dq, tq] = ui.pctBase || []; if (b && tq) b.textContent = `Set-up ${Math.round((dq + (marked ? 1 : 0) + (unnamed ? 0 : 1)) / (tq + 2) * 100)}% complete`;
 }
 
 function peopleStep(ctx) {
@@ -358,7 +368,7 @@ function peopleStep(ctx) {
     h('div.card', { style: { flex: '999 1 560px', minWidth: 0 } },
       h('p.small.muted', { style: { margin: '0 0 8px' } }, 'The usual roles for every workstream are listed. Type the person\'s name against each role: owners, chairs and forum members are then suggested everywhere else. Names save as you leave each box.', roles.length < listed.length ? ` Roles for workstreams not in use are left out (${listed.length - roles.length}).` : ''),
       h('div', { style: { overflowX: 'auto' } }, h('table.grid', h('thead', h('tr', ['Role', 'Organisation', 'Workstream', 'Name', 'Email'].map((x) => h('th', ed(x))))), h('tbody', rows)))),
-    h('aside.panel', h('div.panel-head', h('span.panel-id', 'Someone else'), h('h2.panel-title', 'Add a person')), h('div.panel-body', form.el, roleF.el, wsF.el),
+    h('aside.panel', { 'data-form': '1' }, h('div.panel-head', h('span.panel-id', 'Someone else'), h('h2.panel-title', 'Add a person')), h('div.panel-body', form.el, roleF.el, wsF.el),
       h('div.panel-foot', h('button.btn.btn-primary', { type: 'button', onclick: add }, 'Add'))));
 }
 
@@ -387,6 +397,11 @@ function servicesStep(ctx, lib, USE) {
       }
     }
     r.__sure = false;
+    if (v && marks[r.i] && marks[r.i] !== v) {   // TSA to reverse TSA turns round who provides it and who pays
+      await store.need(['tblTSA']).catch(() => {});
+      const live = store.has('tblTSA') && store.records('tblTSA').find((x) => String(x.get('Service name')).trim().toLowerCase() === String(r.get('Service')).trim().toLowerCase());
+      if (live && !(await askYes(`Change ${r.get('Service')} to ${v}?`, `It is on the TSA register as ${live.get('TSA ID')}. ${v === 'rTSA' ? 'As a reverse service, the buyer provides it and the seller pays.' : 'As a TSA service, the seller provides it and the buyer pays.'} Check its fees, owners and notice periods afterwards.`, `Change it to ${v}`, 'Keep it', true))) return;
+    }
     // shown at once and saved one after another, without redrawing the list, so marking quickly keeps every one (STB-003)
     const paint = (x) => {
       const line = document.querySelector(`[data-lib="${r.i}"]`); if (!line) return;

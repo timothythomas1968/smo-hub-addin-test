@@ -6,9 +6,9 @@
 // travels with the Hub and is published with it (Teams and the leads' page show the same report). Layouts can be named and saved,
 // picked again, and copied from an earlier Hub. Pictures are kept in parts in the Panel settings table ('report-pic-<report>-<id>').
 // Preview PDF shows the report as it will print, on Letter or A4, with the page breaks marked.
-import { h, ed, team, fmtDate, fmtMonth, fmtMoney, fmtNum, toast, printNode, asOf, readImage, safeLogo, plural, isUS, askYes, keepPlace } from './util.js?v=0.17.3.20261223024830';
-import { commentBox } from './comments.js?v=0.17.3.20261223024830';
-import { open as openXlsx } from './xlsxread.js?v=0.17.3.20261223024830';
+import { h, ed, team, fmtDate, fmtMonth, fmtMoney, fmtNum, toast, printNode, asOf, readImage, safeLogo, plural, isUS, askYes, keepPlace } from './util.js?v=0.17.4.20261223044426';
+import { commentBox } from './comments.js?v=0.17.4.20261223044426';
+import { open as openXlsx } from './xlsxread.js?v=0.17.4.20261223044426';
 
 const UI = {};   // per report: {edit, openKey, saving, adding, draft, preview, paper, copying}
 const ui = (rep) => (UI[rep] = UI[rep] || { edit: false, openKey: null, paper: isUS() ? 'Letter' : 'A4' });
@@ -88,7 +88,7 @@ function cols(store, table) {
   const idc = find(/(^|\s)ID$/) || H[0], liveH = t.live != null ? t.headers[t.live] : H[1];
   const nameH = liveH !== idc && !/month|type|^Status|^Workstream|ID$/i.test(liveH) ? liveH : find(/^(Service name|Service|Title|Name|Description|Activity|Task|Charge|Contract|Data set requested|Their invoice number|Vendor|Filing or approval)$/) || liveH;
   return { H, id: idc, live: nameH, rags: H.filter((x) => /^(Rating|RAG|Overall ready)$|RAG$/.test(x)), ccy: find(/^(Fee currency|Currency)$/), status: find(/^Status \(adopt or remove\)$/) || find(/^Status$/) || find(/Status/),
-    due: find(/^(Due date|Needed by|Due|Planned finish|Forecast exit date|Deadline|Date needed)$/) || find(/Due date|Needed by/), rag: find(/^(Rating|RAG|Overall ready)$/) || find(/RAG$/),
+    due: find(/^(Next due date|Response due|Due date|Needed by|Due|Planned finish|Forecast exit date|Deadline|Date needed)$/) || find(/Due date|Needed by/), rag: find(/^(Rating|RAG|Overall ready)$/) || find(/RAG$/),
     ws: find(/^Workstream( code)?$/) };
 }
 /** The choices under "Show" for a register: id → label. */
@@ -167,7 +167,7 @@ export function drawBlocks(ctx, rep, std, lay, opts = {}) {
     if (!b.kind && !s) return;
     let body, count = '';
     if (s) { const r = s.build({ rows: Number(b.rows) || s.rows, hide: new Set(b.hide || []) }); if (!r) return; body = r.body || r; count = r.count || ''; }
-    else if (b.kind === 'text') body = h('p', { style: { margin: 0, whiteSpace: 'pre-wrap', lineHeight: 1.5 } }, b.text || '');
+    else if (b.kind === 'text') body = h('p', { style: { margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.5 } }, b.text || '');
     else if (b.kind === 'pic') { const url = loadPic(store, rep, b.key); body = url ? h('figure', { style: { margin: 0 } }, h('img', { src: url, alt: b.caption || b.title || 'Picture', style: { display: 'block', maxWidth: '100%', maxHeight: '520px', margin: '0 auto' } }), b.caption ? h('figcaption.small.muted', { style: { textAlign: 'center', marginTop: '6px' } }, b.caption) : null) : h('p.small.muted', ctx.connected ? 'No picture.' : 'No picture yet. Open Customise this report, then Options on this block.'); }
     else if (b.kind === 'table') { const r = tableBlock(ctx, b); body = r.body; count = r.count; }
     const title = b.title || (s ? s.title : '') || '';
@@ -229,7 +229,7 @@ export function customisePanel(ctx, rep, std, lay, presets) {
       return h('li', { 'data-key': b.key, style: { border: '1px solid var(--line)', borderRadius: '6px', background: isOpen ? 'var(--selected)' : '#fff' } },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', padding: '5px 6px' } },
           h('input.cb-plain', { type: 'checkbox', id, checked: b.on || null, onchange: (e) => save((L) => { L.blocks[i].on = e.target.checked; }) }),
-          h('label', { for: id, style: { flex: 1, minWidth: 0, fontWeight: 600, color: b.on ? 'var(--navy)' : 'var(--muted)' } }, title, h('span.small.muted', { style: { display: 'block', fontWeight: 400 } }, what)),
+          h('label', { for: id, style: { flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontWeight: 600, color: b.on ? 'var(--navy)' : 'var(--muted)' } }, title, h('span.small.muted', { style: { display: 'block', fontWeight: 400 } }, what)),
           h('button.btn.btn-sm', { type: 'button', 'aria-label': 'Move up', disabled: i === 0 || null, onclick: () => move(-1) }, '↑'),
           h('button.btn.btn-sm', { type: 'button', 'aria-label': 'Move down', disabled: i === lay.blocks.length - 1 || null, onclick: () => move(1) }, '↓'),
           h('button.btn.btn-sm', { type: 'button', 'aria-expanded': String(isOpen), onclick: () => { u.openKey = isOpen ? null : b.key; keepPlace(() => ctx.rerender()); } }, 'Options')),

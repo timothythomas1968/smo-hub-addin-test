@@ -640,6 +640,42 @@
 "kw": "keyboard shortcut keys tab enter escape accessibility screen reader"
 },
 {
+"title": "The panel is blank, slow or stuck",
+"text": "Close any pop-up Excel or another add-in has open: Excel waits for it, and so does the panel. Then choose Refresh from the workbook at the foot of the menu, or close the panel and open it again from Home, TransitionSuite. Nothing saved is lost.",
+"kind": "How to",
+"screen": null,
+"screenLabel": null,
+"sheet": null,
+"kw": "blank slow stuck frozen hang loading pop-up popup adobe not responding white screen error"
+},
+{
+"title": "Take an item off a register",
+"text": "Set its status: Remove for a suggestion you do not want, Closed, Cancelled or Withdrawn for the rest. The item stays in the Hub and leaves the open lists, so its history is kept. On People, choose the x on the row.",
+"kind": "How to",
+"screen": null,
+"screenLabel": null,
+"sheet": null,
+"kw": "delete remove archive get rid of clear cancel duplicate"
+},
+{
+"title": "Back up, protect or restore the Hub",
+"text": "The Hub is an ordinary Excel file. Keep it in SharePoint or OneDrive: Version history brings back an earlier copy. To limit who opens or changes it, use the sharing permissions there, or File, Info, Protect Workbook in Excel.",
+"kind": "How to",
+"screen": null,
+"screenLabel": null,
+"sheet": null,
+"kw": "backup back up password protect unprotect lock permissions restore version history recover access"
+},
+{
+"title": "Find the guides",
+"text": "The guides are on the TransitionSuite website, under Resources: Getting started, The month step by step, and a quick reference for each level. Help searches the first two.",
+"kind": "How to",
+"screen": null,
+"screenLabel": null,
+"sheet": null,
+"kw": "guide manual quick reference training video film documentation instructions"
+},
+{
 "title": "Update from a new version of the panel",
 "text": "Your IT installs each new version of the panel in its own folder; nothing in your Hub changes. The version is at the foot of the menu, and Help, About TransitionSuite shows where the panel runs from.",
 "kind": "How to",
@@ -1244,7 +1280,7 @@
 },
 {
 "title": "Ask the workstream leads for their reports",
-"text": "On Home, step 3, choose Email the leads. It writes one email to every lead, ready to send from your own mail. - Leads with the report file (Levels 1 and 2) fill in the file and email it back. - Leads on Teams or the web page (the Connected level) fill in My workstream report there.",
+"text": "On Home, choose Email the leads (step 3). It writes one email to every lead, ready to send from your own mail. - Leads with the report file (Levels 1 and 2) fill in the file and email it back. - Leads on Teams or the web page (the Connected level) fill in My workstream report there.",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
@@ -1262,7 +1298,7 @@
 },
 {
 "title": "Update plan progress and readiness interviews",
-"text": "- Plans › Exit plan: record progress on tasks and milestones. A task that now clashes with the one before it shows in red. Moving a date follows the plan change rules, and some moves need a change request. - Every month › Readiness interviews: hold the interviews that are due. Tick the interview as not needed if it is not.",
+"text": "- Plans › Exit plan: record progress on tasks and milestones. A task that now clashes with the one before it shows in red. Moving a date follows the plan change rules, and some moves need a change request. - Every month › Readiness interviews: hold the interviews that are due. Mark the interview as not needed if it is not.",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
@@ -1316,13 +1352,25 @@
 },
 {
 "title": "Prepare the governance packs",
-"text": "Every month › Governance pack. Pick the forum, choose its sections and write your commentary. - Print or save as PDF for a paper pack. - PowerPoint for slides you can edit before sending. Select an ID or a workstream in the pack to see the detail behind it. For leadership, Reports › Executive summary is a short report; choose the Board (one page) layout for a single page. Customise this report changes what it shows, and Preview PDF shows it as it will print. Finance has the same two buttons. Customise the executive summary and Finance. On either report, Customise this report opens a panel beside it: - Tick the blocks to show, move them up or down, and open Options to rename a block, choose how many rows it lists or which tiles it shows. - Add your own block: a text box; a table from any register, with what it shows (open, overdue, red, a status or a workstream) and the columns you choose, including columns you have added to the Hub; or a picture or chart (a PNG or JPG file up to 300 KB, or paste a chart copied from Excel or PowerPoint). - Layout: pick a ready-made one (Steering committee, Board, Finance committee, CFO), Save as… to name and keep your own, or Copy from another Hub… to bring in the layouts from an earlier Hub. The layout is kept in the Hub and used every reporting period until you change it; only the figures move on. Comments under the sections stay with their reporting period. Teams and the leads' web page show the report as you laid it out. Preview PDF shows the report as it will print, on Letter or A4, with the page breaks marked. Save as PDF prints exactly that. At the Connected level, leads and executives see the Hub as it was when it was last published. With Publish automatically ticked (Reports › Connected level, tile 3, Publish the Hub), the Hub is published every 5 minutes for as long as the panel stays open, whenever something has changed since the last publish; nothing is published while the Hub is closed or open without the panel. To be sure this month's figures are out, finish with Publish now.",
+"text": "Every month › Governance pack. Pick the forum, choose its sections and write your commentary. - Print or save as PDF for a paper pack. - PowerPoint for slides you can edit before sending. Select an ID or a workstream in the pack to see the detail behind it. For leadership, Reports › Executive summary is a short report; choose the Board (one page) layout for a single page. Customise this report changes what it shows, and Preview PDF shows it as it will print. Finance has the same two buttons. At the Connected level, finish with Reports › Connected level › Publish now, so leads and executives see this month's figures.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Customise the executive summary and Finance",
+"text": "On either report, Customise this report opens a panel beside it: - Tick the blocks to show, move them up or down, and open Options to rename a block, choose how many rows it lists or which tiles it shows. - Add your own block: a text box; a table from any register, with what it shows (open, overdue, red, a status or a workstream) and the columns you choose, including columns you have added to the Hub; or a picture or chart (a PNG or JPG file up to 300 KB, or paste a chart copied from Excel or PowerPoint). - Layout: pick a ready-made one (Steering committee, Board, Finance committee, CFO), Save as… to name and keep your own, or Copy from another Hub… to bring in the layouts from an earlier Hub. The layout is kept in the Hub and used every reporting period until you change it; only the figures move on. Comments under the sections stay with their reporting period. Teams and the leads' web page show the report as you laid it out. Preview PDF shows the report as it will print, on Letter or A4, with the page breaks marked. Save as PDF prints exactly that.",
+"kind": "Guide",
+"guide": "The month, step by step"
+},
+{
+"title": "Publish to leads and executives",
+"text": "At the Connected level, leads and executives see the Hub as it was when it was last published. With Publish automatically ticked (Reports › Connected level, tile 3, Publish the Hub), the Hub is published every 5 minutes for as long as the panel stays open, whenever something has changed since the last publish; nothing is published while the Hub is closed or open without the panel. To be sure this month's figures are out, finish with Publish now.",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
 {
 "title": "When something changes mid-month",
-"text": "| What | Where | |---|---| | A stakeholder asks for a change | Every month › Request a change. It goes into Change Requests as New. | | The seller sends a new TSA schedule | Registers › TSA register › Import the schedule. Changes are logged in Change Requests. | | Leadership agrees the plan itself has changed | Registers › Baselines › Start a re-baseline. It becomes current once its decision is Made. | | A new pass-through charge | Registers › Pass-through. | | Someone joins or leaves | Registers › People. | | Who changed what | Registers › Change log: every change made through the panel. |",
+"text": "A stakeholder asks for a change: Every month › Request a change. It goes into Change Requests as New. The seller sends a new TSA schedule: Registers › TSA register › Import the schedule. Changes are logged in Change Requests. Leadership agrees the plan itself has changed: Registers › Baselines › Start a re-baseline. It becomes current once its decision is Made. A new pass-through charge: Registers › Pass-through. Someone joins or leaves: Registers › People. Who changed what: Registers › Change log: every change made through the panel.",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
@@ -1340,7 +1388,7 @@
 },
 {
 "title": "The path",
-"text": "| Step | Who | Rough time | |---|---|---| | 1. Install TransitionSuite | Your IT | 1 to 3 hours, plus waiting for Microsoft | | 2. Open the empty Hub | Programme office | 5 min | | 3. The set-up wizard | Programme office | 1 to 2 hours | | 4. The first month | Programme office, leads | half a day across the month | | 5. The Connected level (optional) | Programme office | 15 min, once IT has set it up |",
+"text": "1. Install TransitionSuite: Your IT; 1 to 3 hours, plus waiting for Microsoft. 2. Open the empty Hub: Programme office; 5 min. 3. The set-up wizard: Programme office; 1 to 2 hours. 4. The first month: Programme office, leads; half a day across the month. 5. The Connected level (optional): Programme office; 15 min, once IT has set it up.",
 "kind": "Guide",
 "guide": "Getting started"
 },
@@ -1358,7 +1406,7 @@
 },
 {
 "title": "The set-up wizard (programme office)",
-"text": "The panel's wizard writes the same answers as the Start Here sheet, so do it once, in one of the two. Steps 1 to 6 have Save and continue and the last has Finish and go to Home. You can stop and come back to any step. | Wizard step | What it asks | Rough time | |---|---|---| | The deal | About the programme (6 questions), key dates (2), money (5) | 15 min | | Contract terms | The TSA's terms (11), extension fee mark-ups (8), invoices and payment (7), readiness and service levels (6), reporting and change control | 20 to 30 min | | Which parts you use | The parts of the Hub to switch on or off (exit plan, work orders, Day 1 and so on) | 5 min | | Workstreams | Which workstreams the programme has, renamed or added as needed | 10 min | | People | Each person's name, role, workstream and email. Only the team lead is required to start | 15 to 30 min | | Services | The TSA services, picked from the service library, or imported from the seller's schedule later (TSA register › Import the schedule) | 20 to 45 min | | Letterhead and review | The office name and logo for invoices and packs, then a check of anything still missing | 10 min | What you should see at the end: \"n of N answered\" is complete, and Home shows the programme with no set-up gaps (or only the ones you chose to leave).",
+"text": "The panel's wizard writes the same answers as the Start Here sheet, so do it once, in one of the two. Steps 1 to 6 have Save and continue and the last has Finish and go to Home. You can stop and come back to any step. The deal: About the programme (6 questions), key dates (2), money (5); 15 min. Contract terms: The TSA's terms (11), extension fee mark-ups (8), invoices and payment (7), readiness and service levels (6), reporting and change control; 20 to 30 min. Which parts you use: The parts of the Hub to switch on or off (exit plan, work orders, Day 1 and so on); 5 min. Workstreams: Which workstreams the programme has, renamed or added as needed; 10 min. People: Each person's name, role, workstream and email. Only the team lead is required to start; 15 to 30 min. Services: The TSA services, picked from the service library, or imported from the seller's schedule later (TSA register › Import the schedule); 20 to 45 min. Letterhead and review: The office name and logo for invoices and packs, then a check of anything still missing; 10 min. What you should see at the end: \"n of N answered\" is complete, and Home shows the programme with no set-up gaps (or only the ones you chose to leave).",
 "kind": "Guide",
 "guide": "Getting started"
 },
@@ -1376,7 +1424,7 @@
 },
 {
 "title": "Adapting your Hub safely",
-"text": "The Hub is yours to fill in and to extend, in set places. Stay within them and everything stays supported. | You may | Where | |---|---| | Add your own columns | To the right of a table, where it says Your columns ▸. Type a heading and the table takes the column in. | | Add your own sheets | After the ▸ YOUR SHEETS tab, at the end. | | Change dropdown lists | On Lists and Start Here (workstreams, forums, request types and so on). | | Switch parts on or off | Start Here, \"Which parts you use\" (or the set-up wizard in the panel). | | Change formatting | Colours, widths and fonts. A new version may reset formatting on our sheets. | | Type in any input cell | Including over a grey italic suggestion: that is how suggestions work. | Not supported: changing one of TransitionSuite's own formulas, renaming, moving or deleting its columns, tables, sheets or named ranges, or inserting rows or columns inside a table or a report section. A part changed like this is not covered by support until it is put back. Use Undo, or ask us to restore it (at our standard rates), or move your data into a fresh Hub. Removing the copyright notices or the About information breaches the licence. The model check watches for this. On the Data Quality sheet, check DQ-40 counts any TransitionSuite sheet that has changed, and the list under the checks says which and what. In the panel, ? Help › About TransitionSuite › Check the model looks at every formula, and the panel also checks once a week by itself. When you contact support, we may ask for the result. Upgrades carry your data, your own columns and your own sheets across to the new version. Changes to TransitionSuite's own formulas are not carried across; we list them for you first.",
+"text": "The Hub is yours to fill in and to extend, in set places. Stay within them and everything stays supported. Add your own columns: To the right of a table, where it says Your columns ▸. Type a heading and the table takes the column in. Add your own sheets: After the ▸ YOUR SHEETS tab, at the end. Change dropdown lists: On Lists and Start Here (workstreams, forums, request types and so on). Switch parts on or off: Start Here, \"Which parts you use\" (or the set-up wizard in the panel). Change formatting: Colours, widths and fonts. A new version may reset formatting on our sheets. Type in any input cell: Including over a grey italic suggestion: that is how suggestions work. Not supported: changing one of TransitionSuite's own formulas, renaming, moving or deleting its columns, tables, sheets or named ranges, or inserting rows or columns inside a table or a report section. A part changed like this is not covered by support until it is put back. Use Undo, or ask us to restore it (at our standard rates), or move your data into a fresh Hub. Removing the copyright notices or the About information breaches the licence. The model check watches for this. On the Data Quality sheet, check DQ-40 counts any TransitionSuite sheet that has changed, and the list under the checks says which and what. In the panel, ? Help › About TransitionSuite › Check the model looks at every formula, and the panel also checks once a week by itself. When you contact support, we may ask for the result. Upgrades carry your data, your own columns and your own sheets across to the new version. Changes to TransitionSuite's own formulas are not carried across; we list them for you first.",
 "kind": "Guide",
 "guide": "Getting started"
 }
