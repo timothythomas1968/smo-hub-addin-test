@@ -6,12 +6,12 @@
 // travels with the Hub and is published with it (Teams and the leads' page show the same report). Layouts can be named and saved,
 // picked again, and copied from an earlier Hub. Pictures are kept in parts in the Panel settings table ('report-pic-<report>-<id>').
 // Preview PDF shows the report as it will print, on Letter or A4, with the page breaks marked.
-import { h, ed, team, fmtDate, fmtMonth, fmtMoney, fmtNum, toast, printNode, asOf, readImage, safeLogo, plural } from './util.js?v=0.17.1.20261222212918';
-import { commentBox } from './comments.js?v=0.17.1.20261222212918';
-import { open as openXlsx } from './xlsxread.js?v=0.17.1.20261222212918';
+import { h, ed, team, fmtDate, fmtMonth, fmtMoney, fmtNum, toast, printNode, asOf, readImage, safeLogo, plural, isUS, askYes, keepPlace } from './util.js?v=0.17.2.20261223000959';
+import { commentBox } from './comments.js?v=0.17.2.20261223000959';
+import { open as openXlsx } from './xlsxread.js?v=0.17.2.20261223000959';
 
 const UI = {};   // per report: {edit, openKey, saving, adding, draft, preview, paper, copying}
-const ui = (rep) => (UI[rep] = UI[rep] || { edit: false, openKey: null, paper: 'Letter' });
+const ui = (rep) => (UI[rep] = UI[rep] || { edit: false, openKey: null, paper: isUS() ? 'Letter' : 'A4' });
 export const PIC_KB = 300, CHUNK = 30000;
 
 // ---------- the layout ----------
@@ -42,8 +42,8 @@ document.addEventListener('pointerup', () => setTimeout(freed, 0), true); docume
 const clickDone = () => new Promise((ok) => { if (down) waiting.push(ok); else ok(); });
 async function putLayout(ctx, rep, lay) {
   LIVE[rep] = lay;
-  await Promise.all([ctx.store.src.setSetting(LKEY(rep), lay), clickDone()]);
-  if (LIVE[rep] === lay) { delete LIVE[rep]; ctx.rerender(); }
+  await Promise.all([ctx.store.src.setSetting(LKEY(rep), lay), clickDone(), new Promise((ok) => setTimeout(ok, 0))]);   // after the cursor has moved on (XF-070)
+  if (LIVE[rep] === lay) { delete LIVE[rep]; await keepPlace(() => ctx.rerender()); }
 }
 
 // ---------- pictures, in parts of 30,000 characters (a cell holds 32,767) ----------
@@ -72,6 +72,9 @@ async function dropPic(store, rep, id) {
 
 // ---------- tables from a register ----------
 const SKIP = new Set(['tblLinks', 'tblBaseHist', 'tblStatus', 'tblSettings']);
+// a status that means finished in one register and not in another (P2-149, N-R1-05)
+const DONE_IN = { tblREG: /^Approved( with conditions)?$/i, tblTPC: /^(Agreed|Refused)$/i, tblPassThrough: /^Ended$/i, tblInvoices: /^(Paid)$/i };
+const isDone = (table, v) => { v = String(v || '').trim(); return table === 'tblInvoices' ? DONE_IN.tblInvoices.test(v) : CLOSED.test(v) || !!(DONE_IN[table] && DONE_IN[table].test(v)); };
 const CLOSED = /^(Closed|Done|Complete|Completed|Remove|Removed|Cancell?ed|Canceled|Implemented|Rejected|Withdrawn|Exited|Terminated|Made|Received|Resolved|Not needed|Delivered|Paid|Not required|Superseded)$/i;
 /** The registers a table block can show: the schema's, in this Hub. */
 export function registers(store) {
@@ -83,9 +86,9 @@ function cols(store, table) {
   const find = (re) => H.find((x) => re.test(x));
   // the ID, then what the item is called: the live column is often the ID itself (P2-148)
   const idc = find(/(^|\s)ID$/) || H[0], liveH = t.live != null ? t.headers[t.live] : H[1];
-  const nameH = liveH !== idc && !/month|type|^Status|^Workstream|ID$/i.test(liveH) ? liveH : find(/^(Service name|Title|Name|Description|Activity|Task|Charge|Contract|Data set requested|Their invoice number|Vendor|Filing or approval)$/) || liveH;
-  return { H, id: idc, live: nameH, rags: H.filter((x) => /^(Rating|RAG)$|RAG$/.test(x)), ccy: find(/^(Fee currency|Currency)$/), status: find(/^Status \(adopt or remove\)$/) || find(/^Status$/) || find(/Status/),
-    due: find(/^(Due date|Needed by|Due|Planned finish|Forecast exit date|Deadline|Date needed)$/) || find(/Due date|Needed by/), rag: find(/^(Rating|RAG)$/) || find(/RAG$/),
+  const nameH = liveH !== idc && !/month|type|^Status|^Workstream|ID$/i.test(liveH) ? liveH : find(/^(Service name|Service|Title|Name|Description|Activity|Task|Charge|Contract|Data set requested|Their invoice number|Vendor|Filing or approval)$/) || liveH;
+  return { H, id: idc, live: nameH, rags: H.filter((x) => /^(Rating|RAG|Overall ready)$|RAG$/.test(x)), ccy: find(/^(Fee currency|Currency)$/), status: find(/^Status \(adopt or remove\)$/) || find(/^Status$/) || find(/Status/),
+    due: find(/^(Due date|Needed by|Due|Planned finish|Forecast exit date|Deadline|Date needed)$/) || find(/Due date|Needed by/), rag: find(/^(Rating|RAG|Overall ready)$/) || find(/RAG$/),
     ws: find(/^Workstream( code)?$/) };
 }
 /** The choices under "Show" for a register: id → label. */
@@ -104,14 +107,14 @@ export function filtersFor(store, table) {
 function rowsFor(store, b) {
   const c = cols(store, b.table), T = asOf(store.names);
   let rs = store.records(b.table);
-  const open = (r) => !c.status || !CLOSED.test(String(r.get(c.status) || '').trim());
+  const open = (r) => !c.status || !isDone(b.table, r.get(c.status));
   const due = (r) => Number(r.get(c.due)) || 0;
   const f = b.filter || 'all';
   if (f === 'open') rs = rs.filter(open);
   else if (f === 'overdue') rs = rs.filter((r) => open(r) && due(r) && due(r) < T).sort((a, z) => due(a) - due(z));
   else if (f === 'due30') rs = rs.filter((r) => open(r) && due(r) >= T && due(r) <= T + 30).sort((a, z) => due(a) - due(z));
-  else if (f === 'red') rs = rs.filter((r) => c.rags.some((x) => /Red|High/i.test(r.get(x))));
-  else if (f === 'redamber') rs = rs.filter((r) => c.rags.some((x) => /Red|Amber|High|Medium/i.test(r.get(x))));
+  else if (f === 'red') rs = rs.filter((r) => c.rags.some((x) => /Red|High|Not ready/i.test(r.get(x))));
+  else if (f === 'redamber') rs = rs.filter((r) => c.rags.some((x) => /Red|Amber|High|Medium|Not ready|Partly/i.test(r.get(x))));
   else if (f.startsWith('st:')) rs = rs.filter((r) => String(r.get(c.status)) === f.slice(3));
   else if (f.startsWith('ws:')) rs = rs.filter((r) => String(r.get(c.ws)) === f.slice(3));
   return rs;
@@ -126,8 +129,10 @@ function tone(v) {
 function cell(store, table, hd, v, r, c) {
   const def = store.colDef(table, hd) || {}, sym = store.names.CcySym || '';
   if (v === '' || v == null) return '';
-  if ((def.f === 'month' || /month$/i.test(hd)) && typeof v === 'number' && v > 30000 && v < 80000) return fmtMonth(v);
-  if (def.f === 'date' || /date|Due|Needed by|finish|exit$/i.test(hd) && typeof v === 'number' && v > 30000 && v < 80000) return fmtDate(v);
+  // the register's own format decides; only a client's own column (no format known) is judged by its heading (N-R6-01)
+  const own = !def.f;
+  if ((def.f === 'month' || own && /month$/i.test(hd)) && typeof v === 'number' && v > 30000 && v < 80000) return fmtMonth(v);
+  if (def.f === 'date' || own && /\bdate$|^Due$|^Needed by$|finish$|exit$/i.test(hd) && typeof v === 'number' && v > 30000 && v < 80000) return fmtDate(v);
   // an amount in the item's own currency shows that currency, not the reporting currency's sign
   if (def.f === 'money' && typeof v === 'number') { const own = r && c && c.ccy && !/reporting currency/i.test(hd) ? String(r.get(c.ccy) || '') : ''; return own && own !== String(store.names.RepCcy || '') ? `${fmtMoney(v, '')} ${own}` : fmtMoney(v, sym); }
   if (def.f === 'pct' && typeof v === 'number') return Math.round(v * 100) + '%';
@@ -144,7 +149,7 @@ function tableBlock(ctx, b) {
   const show = (b.cols && b.cols.length ? b.cols : [c.id, c.live, c.status, c.due].filter(Boolean)).filter((x) => c.H.includes(x));
   const pills = new Set([c.status, c.rag, 'Readiness', 'Exit readiness'].filter(Boolean));
   const body = rows.length ? h('div', { style: { overflowX: 'auto' } }, h('table.data',
-    h('thead', h('tr', show.map((x) => h('th', ed(x))))),
+    h('thead', h('tr', show.map((x) => h('th', ed(x.replace(/ \(adopt or remove\)$/, '')))))),
     h('tbody', rows.map((r) => h('tr', show.map((x, j) => { const v = cell(store, b.table, x, r.get(x), r, c); return h('td', j === 0 ? h('b', v) : pills.has(x) && v ? h('span.chip', { class: tone(v) }, v) : v); }))))))
     : h('p.small.muted', 'Nothing to show for this choice.');
   const name = (registers(store).find((x) => x.key === b.table) || {}).name || b.table;
@@ -193,17 +198,20 @@ export function customisePanel(ctx, rep, std, lay, presets) {
     });
   } }, names.map((x) => h('option', { value: x, selected: x === lay.name || null }, x)));
 
+  const renaming = u.saving === 'rename';
   const saving = u.saving ? (() => {
-    const inp = h('input', { type: 'text', placeholder: 'For example: Steering committee (short)', 'aria-label': 'Name this layout', style: { width: '100%' } });
+    const inp = h('input', { type: 'text', placeholder: 'For example: Steering committee (short)', 'aria-label': 'Name this layout', maxlength: 60, value: renaming ? lay.name : '', style: { width: '100%' } });
     setTimeout(() => inp.focus(), 0);
     return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', borderTop: '1px solid var(--line)', paddingTop: '8px' } },
       h('label.small', { style: { fontWeight: 600 } }, 'Name this layout', inp),
       h('span.small.muted', 'Saved in this Hub. Anyone using the panel can pick it, and you can copy it into another Hub.'),
       h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } },
         h('button.btn', { type: 'button', onclick: () => { u.saving = false; ctx.rerender(); } }, 'Cancel'),
-        h('button.btn.btn-primary', { type: 'button', onclick: () => {
-          const nm = inp.value.trim(); if (!nm) { toast('Type a name for the layout first.', true); return; }
+        h('button.btn.btn-primary', { type: 'button', onclick: async () => {
+          const nm = inp.value.trim(), old = lay.name; if (!nm) { toast('Type a name for the layout first.', true); return; }
           if (nm === 'Standard' || (presets && presets[nm])) { toast('That name is one of the layouts that come with TransitionSuite. Choose another.', true); return; }
+          if (lay.saved[nm] && !(renaming && nm === old) && !(await askYes('Replace this layout?', `There is already a layout called "${nm}". Saving replaces it.`, 'Replace it'))) return;
+          if (renaming) { u.saving = false; if (nm !== old) save((L) => { L.saved[nm] = L.saved[old]; delete L.saved[old]; if (L.name === old) L.name = nm; }).then(() => { const L = clone(getLayout(store, rep, std)); L.changed = !!lay.changed; return putLayout(ctx, rep, L); }).then(() => toast(`The layout is now called "${nm}".`)); else ctx.rerender(); return; }
           u.saving = false; save((L) => { L.saved[nm] = clone(L.blocks); L.name = nm; }).then(() => { const L = clone(getLayout(store, rep, std)); L.changed = false; return putLayout(ctx, rep, L); }).then(() => toast(`Saved "${nm}". It is now in the Layout list.`));
         } }, 'Save layout')));
   })() : null;
@@ -218,7 +226,7 @@ export function customisePanel(ctx, rep, std, lay, presets) {
       const isOpen = u.openKey === b.key;
       const id = 'rb-' + rep + '-' + i;
       const move = (d) => save((L) => { const j = i + d; if (j < 0 || j >= L.blocks.length) return; [L.blocks[i], L.blocks[j]] = [L.blocks[j], L.blocks[i]]; });
-      return h('li', { style: { border: '1px solid var(--line)', borderRadius: '6px', background: isOpen ? 'var(--selected)' : '#fff' } },
+      return h('li', { 'data-key': b.key, style: { border: '1px solid var(--line)', borderRadius: '6px', background: isOpen ? 'var(--selected)' : '#fff' } },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', padding: '5px 6px' } },
           h('input.cb-plain', { type: 'checkbox', id, checked: b.on || null, onchange: (e) => save((L) => { L.blocks[i].on = e.target.checked; }) }),
           h('label', { for: id, style: { flex: 1, minWidth: 0, fontWeight: 600, color: b.on ? 'var(--navy)' : 'var(--muted)' } }, title, h('span.small.muted', { style: { display: 'block', fontWeight: 400 } }, what)),
@@ -231,14 +239,15 @@ export function customisePanel(ctx, rep, std, lay, presets) {
   const add = (b) => { b.key = 'own-' + Date.now().toString(36); b.on = true; u.openKey = b.key; u.adding = false; return save((L) => { L.blocks.push(b); }); };
   const adding = u.adding ? tableForm(ctx, u, add) : null;
 
-  return h('aside.card.rb-panel.no-print', { 'aria-label': ed('Customise this report'), style: { flex: '1 1 360px', maxWidth: '440px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '12px', alignSelf: 'flex-start' } },
+  return h('aside.card.rb-panel.no-print', { 'data-scroll': 'rb',  'aria-label': ed('Customise this report'), style: { flex: '1 1 360px', maxWidth: '440px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '12px', alignSelf: 'flex-start' } },
     h('div', h('h2.cap', ed('Customise this report')), h('p.small.muted', { style: { margin: '4px 0 0' } }, 'Tick what to show, move it up or down, and open Options to change it. Your layout is kept in the Hub and used every reporting period until you change it.')),
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', background: 'var(--input)', border: '1px solid var(--line)', borderRadius: '6px', padding: '10px' } },
       h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, h('b', 'Layout'), pick),
       u.saving || u.copying ? null : h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
         h('button.btn', { type: 'button', onclick: () => { u.saving = true; ctx.rerender(); } }, 'Save as…'),
         h('button.btn', { type: 'button', onclick: () => { u.copying = { found: null }; ctx.rerender(); } }, 'Copy from another Hub…'),
-        lay.saved[lay.name] ? h('button.btn', { type: 'button', onclick: () => { const nm = lay.name; save((L) => { delete L.saved[nm]; L.name = 'Standard'; L.blocks = standard(std).concat(L.blocks.filter((b) => b.kind)); }).then(() => toast(`Deleted the layout "${nm}". The report is back to the standard layout, with your own blocks kept.`)); } }, 'Delete this layout') : null),
+        lay.saved[lay.name] ? h('button.btn', { type: 'button', onclick: () => { u.saving = 'rename'; ctx.rerender(); } }, 'Rename') : null,
+        lay.saved[lay.name] ? h('button.btn', { type: 'button', onclick: async () => { const nm = lay.name; if (!(await askYes('Delete this layout?', `"${nm}" is removed from this Hub. The report goes back to the standard layout, with your own blocks kept.`, 'Delete it'))) return; save((L) => { delete L.saved[nm]; L.name = 'Standard'; L.blocks = standard(std).concat(L.blocks.filter((b) => b.kind)); }).then(() => toast(`Deleted the layout "${nm}". The report is back to the standard layout, with your own blocks kept.`)); } }, 'Delete this layout') : null),
       saving, copying),
     list,
     h('div', { style: { borderTop: '1px solid var(--line)', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' } },
@@ -318,7 +327,7 @@ function tableForm(ctx, u, add) {
   const d = u.draft || (u.draft = { table: regs.some((r) => r.key === 'tblTPC') ? 'tblTPC' : regs[0].key, filter: 'open', cols: [] });
   if (!store.has(d.table)) { store.need([d.table]).then(() => ctx.rerender()).catch(() => {}); return h('p.small.muted', 'Loading the register…'); }
   if (!d.cols.length) { const c = cols(store, d.table); d.cols = [c.id, c.live, c.status, c.due].filter(Boolean); }   // start from the usual columns
-  const fl = filtersFor(store, d.table); if (!fl.some((x) => x[0] === d.filter)) d.filter = fl[1] ? fl[1][0] : 'all';
+  const fl = filtersFor(store, d.table); if (!fl.some((x) => x[0] === d.filter)) d.filter = 'all';
   return h('div.rb-addform', { style: { border: '1px solid var(--line-strong, #aab8c9)', borderRadius: '6px', background: 'var(--input)', padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px' } },
     h('label.small', { style: { display: 'flex', flexDirection: 'column', gap: '3px', fontWeight: 600 } }, 'Register',
       h('select', { onchange: (e) => { u.draft = { table: e.target.value, filter: 'open', cols: [] }; ctx.rerender(); } }, regs.map((r) => h('option', { value: r.key, selected: r.key === d.table || null }, r.name)))),
@@ -396,7 +405,7 @@ export function previewPage(ctx, rep, sheet, title) {
   sheet.querySelectorAll('.no-print').forEach((e) => e.remove());
   // page breaks: measured once the page is on screen (blocks are never split)
   // laid out at the paper's own width and scaled down to fit a narrow panel, so the pages are the pages that print (XF-075)
-  requestAnimationFrame(() => { const lost = fitTables(paper); fitPaper(paper, P.w); if (rep === 'exec') fewestPages(paper, P.h - 2 * MARGIN, P.w); markBreaks(paper, P.h - 2 * MARGIN, P.w); if (lost.length) { const w = paper.parentNode.querySelector('.rb-lost'); if (w) { w.hidden = false; w.textContent = `Too wide for the page even at the smallest size, so its right-hand columns are cut off: ${lost.join('; ')}. Take out some columns (Customise this report, Options).`; } } });
+  requestAnimationFrame(() => { const lost = fitTables(paper); fitPaper(paper, P.w); fewestPages(paper, P.h - 2 * MARGIN, P.w); markBreaks(paper, P.h - 2 * MARGIN, P.w); if (lost.length) { const w = paper.parentNode.querySelector('.rb-lost'); if (w) { w.hidden = false; w.textContent = `Too wide for the page even at the smallest size, so its right-hand columns are cut off: ${lost.join('; ')}. Take out some columns (Customise this report, Options).`; } } });
   const bar = h('div.card.no-print', { style: { display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', marginBottom: '12px' } },
     h('button.btn', { type: 'button', onclick: () => { u.preview = false; ctx.rerender(); } }, '← Back to the report'),
     h('b', { style: { flex: '1 1 200px', color: 'var(--navy)' } }, `PDF preview: ${title}`),
@@ -423,7 +432,7 @@ function fitPaper(paper, w) {
   const room = paper.parentNode ? paper.parentNode.clientWidth : w;
   paper.style.zoom = room && room < w ? String(Math.max(0.3, Math.floor(room / w * 1000) / 1000)) : '';
 }
-/** The executive summary is meant to be short: its blocks are set a little smaller (never under 75%) when that saves a page (P2-109). */
+/** A report is meant to be short: its blocks are set a little smaller (never under 75%) when that saves a page (P2-109). */
 function fewestPages(paper, usable, w) {
   const flow = paper.querySelector('.rb-flow'); if (!flow) return;
   let best = null;
@@ -448,6 +457,9 @@ function markBreaks(paper, usable, w) {
       el.parentNode.insertBefore(mk, el);
       pageEnd = (rect(el).top - top0) + usable;
     }
+    // a block taller than the page runs on over the next ones (P2-169)
+    const over = rect(el).bottom - top0 - pageEnd;
+    if (over > 1) { const more = Math.ceil(over / usable); page += more; pageEnd += more * usable; }
   }
   const lab = paper.parentNode && paper.parentNode.querySelector('.rb-pages'); if (lab) lab.textContent = plural(page, 'page');
   return page;

@@ -1,12 +1,12 @@
 // Workstream report: each lead's monthly status, entered into their section of the Workstream Reports sheet
 // (from there it flows into Consolidated WS Reporting and the RAID logs). The programme's team (SMO, IMO, PMO...) sets the reporting date here.
-import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle } from '../util.js?v=0.17.1.20261222212918';
-import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.1.20261222212918';
-import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.1.20261222212918';
-import { openReportImport } from '../wrimport.js?v=0.17.1.20261222212918';
-import { howToReport } from '../connected.js?v=0.17.1.20261222212918';
-import { reportsStale, startPeriod } from '../rollreports.js?v=0.17.1.20261222212918';
-import { planLate } from '../counts.js?v=0.17.1.20261222212918';
+import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle } from '../util.js?v=0.17.2.20261223000959';
+import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.2.20261223000959';
+import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.2.20261223000959';
+import { openReportImport } from '../wrimport.js?v=0.17.2.20261223000959';
+import { howToReport } from '../connected.js?v=0.17.2.20261223000959';
+import { reportsStale, startPeriod, reportedIn } from '../rollreports.js?v=0.17.2.20261223000959';
+import { planLate } from '../counts.js?v=0.17.2.20261223000959';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35;
@@ -38,8 +38,10 @@ export default {
       store.readRange(SHEET, `C${SEC0}:C${SEC0 + SECH * 30}`).then((v) => { ui.summ = v.map((r) => r[0]); ui.summLoading = false; ctx.rerender(); })
         .catch(() => { ui.summ = []; ui.summLoading = false; });
     }
+    // an earlier month: who had reported then, as noted when that month was saved (N-R4-01)
+    const sheetP0 = Number(n.WR_Period) || 0, back = sheetP0 && RD && periodStart(RD) < periodStart(sheetP0), was = back ? reportedIn(store, RD) : null;
     const stale = reportsStale(store);   // the sheet still holds the period before: nothing is in yet for this one (XF-055)
-    const done = (w) => !stale && !!(ui.summ && String(ui.summ[SECH * (w.k - 1) + 6] || '').trim());
+    const done = (w) => (was ? was.has(w.code) : !stale && !!(ui.summ && String(ui.summ[SECH * (w.k - 1) + 6] || '').trim()));
     if (ctx.arg && ctx.arg.ws && !ctx.arg.used) { ctx.arg.used = true; ui.ws = ctx.arg.ws; }
     if (!list.find((w) => w.code === ui.ws)) ui.ws = (list.find((w) => !done(w)) || list[0] || {}).code;
     const sel = list.find((w) => w.code === ui.ws);
@@ -97,7 +99,7 @@ function factsCard(ctx, w, go) {
       row('Plan items late', late, () => go('plan', { ws: w.code, late: true }), late ? 'var(--r-fg)' : null),
       row('Open issues', iss, () => go('raid', { ws: w.code, tab: 'ISS', openOnly: true })),
       row('Red risks', red, () => go('raid', { ws: w.code, tab: 'RSK', openOnly: true, redOnly: true }), red ? 'var(--r-fg)' : null),
-      row('Next exit', next ? fmtDate(next) : '–', () => { const r = live.find((x) => Number(x.get('Forecast exit date')) === next); go('register', r ? { id: r.get('TSA ID') } : { filter: 'open', ws: w.code }); })),
+      row('Next exit', next ? fmtDate(next) : '–', () => { const r = live.find((x) => Number(x.get('Forecast exit date')) === next); go('register', r ? { filter: 'on:' + next, ws: w.code } : { filter: 'open', ws: w.code }); })),
     h('div.panel-foot', h('span.small.muted', 'Worked out by the Hub; select one to see the items behind it.')));
 }
 

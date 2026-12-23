@@ -2,10 +2,10 @@
 // One model for every way in: the panel's Request a change screen, the standalone form file (crimport.js), and later the
 // Teams tab and web page (P8). A request is a plain object; requestRecord() turns it into a Change Requests row with status New.
 // Nothing here knows where the data lives: it works through the Store, whatever its source.
-import { h, ed, fmtDate, asOf, dateBox, isoToSerial, fieldBox, theTeam, parseDate as parseTyped } from './util.js?v=0.17.1.20261222212918';
-import { impactOf } from './datechange.js?v=0.17.1.20261222212918';
-import { closest } from './importer.js?v=0.17.1.20261222212918';
-import { planNodes, knockOn, assess } from './planimpact.js?v=0.17.1.20261222212918';
+import { h, ed, fmtDate, asOf, dateBox, dateProblem, isoToSerial, fieldBox, theTeam, parseDate as parseTyped } from './util.js?v=0.17.2.20261223000959';
+import { impactOf } from './datechange.js?v=0.17.2.20261223000959';
+import { closest } from './importer.js?v=0.17.2.20261223000959';
+import { planNodes, knockOn, assess } from './planimpact.js?v=0.17.2.20261223000959';
 
 /** The knock-on of moving a plan item to finish on `toDate`: the items downstream that move with it, and any service
  *  exits it now threatens (Tim, test 38: the form showed none). Returns text lines. */
@@ -112,11 +112,12 @@ export function requestRecord(store, req, chk = checkRequest(store, req)) {
   const what = String(req.what || '').trim() + (req.service && !svc ? ` (service: ${req.service})` : '');
   const subject = plan ? `${plan.get('Activity ID')} ${plan.get('Activity')}` : svc ? svc.get('Service name') : what.slice(0, 60);
   const row = {
-    'Request type': type, 'TSA ID': svc ? svc.get('TSA ID') : plan ? plan.get('TSA ID') || '' : '', Title: `${type}: ${subject}`.slice(0, 120),
+    'Request type': type, 'TSA ID': svc ? svc.get('TSA ID') : plan ? plan.get('TSA ID') || '' : '', Title: (dated || !what ? `${type}: ${subject}` : `${svc ? svc.get('Service name') + ': ' : ''}${what.replace(/\s+/g, ' ')}`).slice(0, 120),
     'Raised on': req.raised || asOf(store.names), Status: 'New'
   };
   if (plan) row['Item ID'] = plan.get('Activity ID');
-  if ((type === 'Extend' || type === 'Early exit') && toDate) row['Proposed exit date'] = toDate;
+  if ((type === 'Extend' || type === 'Early exit') && toDate) { row['Proposed exit date'] = toDate; if (fromDate && has('Exit date before change')) row['Exit date before change'] = fromDate; }
+  if (has('Raised by') && (store.names.L_People || []).map(String).includes(String(req.name || '').trim())) row['Raised by'] = String(req.name).trim();
   const form = [['Requested by', String(req.name || '').trim()], ['Requester email', String(req.email || '').trim()], ['What should change', what],
     ['Change from', fromTxt], ['Change to', toTxt], ['Reason for the change', String(req.why || '').trim()], ["Impact (requester's view)", String(req.impact || '').trim()],
     ['Received through', req.via || 'Panel']];
@@ -171,7 +172,7 @@ export function requestForm(store, opts = {}) {
   const collect = () => {
     const k = kind.value, dated = k === KIND_DATES || k === KIND_PLAN;
     return { name: name.value, email: email.value, kind: k, service: service.value, item: k === KIND_PLAN ? item.value : '',
-      what: what.value, from: dated ? '' : fromTxt.value, to: dated ? isoToSerial(toDate.value) || '' : toTxt.value,
+      what: what.value, from: dated ? '' : fromTxt.value, to: dated ? (toDate.bad ? toDate.typed : isoToSerial(toDate.value) || '') : toTxt.value,
       why: why.value, impact: impact.value, via: opts.via || 'Panel', raised: asOf(store.names) };
   };
   // Live: which fields show, and what the request will be recorded as (Tim's rule: worked-out values update as you type)
@@ -195,6 +196,7 @@ export function requestForm(store, opts = {}) {
       lines.push(h('div.small', `${plan.get('Activity')}: ${fmtDate(chk.fromDate)} → ${fmtDate(chk.toDate)}.`));
       planKnockOn(store, plan, chk.toDate).forEach((l) => lines.push(h('div.small', l)));
     }
+    if (dated && toDate.bad) lines.push(h('div.small', { style: { color: 'var(--r-fg)', fontWeight: 600 } }, dateProblem(toDate.typed)));   // never the impact of the date before (C1-104, XF-015)
     if (chk.toDate) chk.errors.filter((e) => /date/.test(e)).forEach((e) => lines.push(h('div.small', { style: { color: 'var(--r-fg)', fontWeight: 600 } }, e)));
     chk.warnings.forEach((w) => lines.push(h('div.small', { style: { color: 'var(--a-fg)' } }, w)));
     live.replaceChildren(...(lines.length ? lines : [h('div', 'Pick the kind of change to start.')]));

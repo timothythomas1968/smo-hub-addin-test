@@ -2,14 +2,14 @@
 // change") and it lists the places in the Hub that cover it: how-to steps, panel screens, sheets and sections of the guides,
 // each with a button to go there. The index is src/data/help.json, built by tools/make_help.py. Nothing leaves the
 // computer: the index comes with the add-in's own files and the search runs here.
-import { h, ed, toast } from './util.js?v=0.17.1.20261222212918';
-import { modelCheckBox } from './modelcheck.js?v=0.17.1.20261222212918';
-import { VERSION } from './app.js?v=0.17.1.20261222212918';
+import { h, ed, toast } from './util.js?v=0.17.2.20261223000959';
+import { modelCheckBox } from './modelcheck.js?v=0.17.2.20261223000959';
+import { VERSION } from './app.js?v=0.17.2.20261223000959';
 
 let INDEX = null;
 async function index() {
   if (!INDEX) {
-    const res = await fetch('data/help.json?v=0.17.1.20261222212918');
+    const res = await fetch('data/help.json?v=0.17.2.20261223000959');
     if (!res.ok) throw new Error('the help index is missing from the add-in\'s files');
     INDEX = (await res.json()).items.map((x) => ({ ...x, hay: norm(`${x.title} ${x.kw || ''} ${x.text} ${x.sheet || ''} ${x.screenLabel || ''}`), t: norm(x.title) }));
   }
@@ -70,7 +70,7 @@ export async function openHelp(ctx) {
   // the list takes the room left over, so About and the version stay in view on a short screen (Tim, 14 Dec 2026)
   const list = h('div', { role: 'list', style: { display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '12px', flex: '1 1 auto', minHeight: '120px', overflowY: 'auto' } });
   const box = h('input', { type: 'search', placeholder: ed('What do you want to do? For example: process a date change'), 'aria-label': 'Search help', style: { width: '100%', fontSize: '15px', padding: '8px 10px' } });
-  const close = () => back.remove();
+  const from = document.activeElement, close = () => { back.remove(); if (from && from.isConnected) from.focus(); };
   const goScreen = (k) => { close(); ctx.go(k); };
   const goSheet = (sheet) => { close(); ctx.store.showRange(ed(sheet), 'A1').then(() => toast(`${ed(sheet)} is open in the workbook.`)).catch((e) => toast(e.message, true)); };
   const card = (x) => h('div.card', { role: 'listitem', style: { padding: '10px 12px' } },

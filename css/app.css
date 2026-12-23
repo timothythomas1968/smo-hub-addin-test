@@ -529,3 +529,21 @@ button.m-cal-what { cursor: pointer; }
 .plan-row:focus-visible, tr.pick:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 
 .card.sel { box-shadow: 0 0 0 2px var(--navy); }
+
+/* a wide table in a narrow panel: each row becomes a small card with its headings (N-R1-01) */
+@media (max-width: 640px) {
+  table.stack-narrow, table.stack-narrow tbody { display: block; width: 100%; min-width: 0; }
+  table.stack-narrow thead { display: none; }
+  table.stack-narrow tr { display: block; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  table.stack-narrow td { display: flex; gap: 8px; max-width: none !important; padding: 2px 0; border: 0; white-space: normal; }
+  table.stack-narrow td::before { content: attr(data-label); flex: 0 0 64px; color: var(--muted); font-weight: 600; }
+}
+
+#print-root .pack-ws { break-inside: avoid; page-break-inside: avoid; }
+#print-root h2, #print-root h3, #print-root .pack-cap { break-after: avoid; page-break-after: avoid; }
+#print-root tr { break-inside: avoid; page-break-inside: avoid; }
+/* a message never covers the title of an open dialog in a narrow panel (N-R4-11) */
+@media (max-width: 640px) { .modal-back ~ .toast { top: auto; bottom: 14px; } }
+/* keyboard users can go straight to the screen (X1-113) */
+.skip-link { position: absolute; left: -9999px; top: 0; z-index: 100; background: #fff; color: var(--link); padding: 10px 16px; font-weight: 600; }
+.skip-link:focus { left: 8px; top: 8px; }

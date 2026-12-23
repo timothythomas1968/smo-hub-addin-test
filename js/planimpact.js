@@ -37,7 +37,7 @@ export function planNodes(recs) {
 }
 
 /** The knock-on of moving item `id` to [start, finish]. Successors keep their duration and start the day after their latest
- *  predecessor finishes, but only when that pushes them later. Finished items and TSA exit rows (the contract dates) never move.
+ *  predecessor finishes, but only when that pushes them later (the same day, where they were planned to start on it). Finished items and TSA exit rows (the contract dates) never move.
  *  Returns a Map id -> {from: {s, f}, to: {s, f}} of every item whose dates change, the item itself first. */
 export function knockOn(nodes, id, start, finish) {
   const moves = new Map();
@@ -56,7 +56,9 @@ export function knockOn(nodes, id, start, finish) {
   while (queue.length && guard++ < 5000) {
     const sid = queue.shift(), n = nodes.get(sid);
     if (!n || n.done || n.type === 'TSA exit') continue;
-    const need = Math.max(...n.preds.map((p) => (nodes.get(p) ? now(nodes.get(p)).f + 1 : 0)));
+    // only a predecessor whose finish has moved pushes; a task planned to start on the day its predecessor finishes keeps doing so,
+    // or every link would add a day (N-R5-01)
+    const need = Math.max(...n.preds.map((p) => { const pn = nodes.get(p); if (!pn) return 0; const f1 = now(pn).f; return f1 === pn.finish ? 0 : f1 + (n.start === pn.finish ? 0 : 1); }));
     const cur = now(n);
     if (need > cur.s) {
       const d = n.finish - n.start;

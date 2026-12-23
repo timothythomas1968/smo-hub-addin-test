@@ -2,8 +2,8 @@
 // closed, how many close soon, and how many are past their exit date. Home, the TSA register, the governance
 // pack (and later the executive summary, Teams and Finance) all use these, so the numbers always agree.
 // Counts run from today (asOf), not the reporting date. The workbook holds the same rules (Today, TSA Status).
-import { fmtDate, periodStart } from './util.js?v=0.17.1.20261222212918';
-import { reportsStale } from './rollreports.js?v=0.17.1.20261222212918';
+import { fmtDate, periodStart } from './util.js?v=0.17.2.20261223000959';
+import { reportsStale, reportedIn } from './rollreports.js?v=0.17.2.20261223000959';
 
 export const CLOSED = new Set(['Exited', 'Terminated']);
 export const isOpen = (r) => !CLOSED.has(r.get('Status'));
@@ -22,7 +22,7 @@ export function countTests(T) {
     open: isOpen,
     closed: (r) => !isOpen(r),
     soon: (r) => isOpen(r) && fc(r) >= T && fc(r) <= T + 90,
-    overdue: (r) => isOpen(r) && fc(r) > 0 && fc(r) < T
+    overdue: (r) => isOpen(r) && fc(r) > 0 && fc(r) < T && !(Number(r.get('Actual exit date')) > 0)
   };
 }
 
@@ -33,6 +33,13 @@ export function serviceCounts(records, T) {
   return out;
 }
 
+/** Which way the fees go (N-R2-03). Forward services run from seller to buyer: the buyer pays for them, the seller is paid. */
+export function feeSides(store) {
+  const seller = store.names.Perspective === 'Seller';
+  return seller ? { seller, fwd: 'TSA fees we receive', rev: 'reverse fees we pay', fwdHow: 'we receive', revHow: 'we pay', revWho: 'provided to us', revLong: 'services the other party provides to us' }
+    : { seller, fwd: 'TSA fees we pay', rev: 'reverse fees we receive', fwdHow: 'we pay', revHow: 'we receive', revWho: 'we provide', revLong: 'services we provide to the other party' };
+}
+
 /** "as at 5 Oct 2026" wording for footnotes. */
 export const asAtText = (T) => `Counts as at ${fmtDate(T)}.`;
 
@@ -41,7 +48,8 @@ export const asAtText = (T) => `Counts as at ${fmtDate(T)}.`;
  *  workstream, suggested from the registers when no report has come in, so it cannot be used to count reports. */
 export function reportsIn(store) {
   const n = store.names, codes = (n.WRS_WS || []).map(String), sums = reportsStale(store) ? [] : n.WRS_Sum || [];   // reports still there from the period before are not this period's (XF-055)
-  const inSet = new Set(codes.filter((c, i) => c && String(sums[i] ?? '').trim()));
+  const back = Number(n.WR_Period) && Number(n.RD) && periodStart(n.RD) < periodStart(n.WR_Period);   // looking back at an earlier month (N-R4-01)
+  const inSet = back ? reportedIn(store, Number(n.RD)) : new Set(codes.filter((c, i) => c && String(sums[i] ?? '').trim()));
   const active = store.records('tblWorkstreams').filter((r) => r.get('Active (Y/N)') === 'Y').map((r) => r.get('Code'));
   return { active, in: active.filter((c) => inSet.has(c)), waiting: active.filter((c) => !inSet.has(c)), has: (c) => inSet.has(c) };
 }

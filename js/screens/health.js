@@ -1,11 +1,11 @@
 // Home's one-page health check: ten cards, each a number, a small chart and the few items that need attention.
 // Everything is worked out live from the workbook: alerts from today (asOf), reporting items from the reporting date (RD). Cards for parts of the Hub
 // a programme does not use (the Use_ set-up answers, or a tier without that sheet) are left out.
-import { markupRule } from '../findata.js?v=0.17.1.20261222212918';
-import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.1.20261222212918';
-import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.1.20261222212918';
-import { readinessOf } from '../readiness.js?v=0.17.1.20261222212918';
-import { reportsIn, planLate } from '../counts.js?v=0.17.1.20261222212918';
+import { markupRule } from '../findata.js?v=0.17.2.20261223000959';
+import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.2.20261223000959';
+import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.2.20261223000959';
+import { readinessOf } from '../readiness.js?v=0.17.2.20261223000959';
+import { reportsIn, planLate, feeSides } from '../counts.js?v=0.17.2.20261223000959';
 
 export const HEALTH_TABLES = ['tblREG', 'tblTPC', 'tblOBL', 'tblActions', 'tblSLA', 'tblStatus', 'tblWorkstreams', 'tblDataReq', 'tblWO',
   'tblDay1', 'tblFirst100', 'tblPlan', 'tblChange', 'tblInvoices', 'tblCostLines', 'tblReadiness', 'tblPeople', 'tblTSA'];
@@ -66,7 +66,7 @@ export function healthCheck(ctx) {
   const tsa = store.records('tblTSA');
   const noFin = !!(store.src.snap && store.src.snap.withheld && store.src.snap.withheld.finance);   // Finance not published (leads' page)
   if (tsa.length && !noFin) {
-    const y0 = yearOf(T), MK = markupRule(store);   // with the extension mark-ups, as the sheet's Home and the Cost Tracker (9 Dec 2026)
+    const SD = feeSides(store), y0 = yearOf(T), MK = markupRule(store);   // with the extension mark-ups, as the sheet's Home and the Cost Tracker (9 Dec 2026)
     const feeIn = (year, dir) => tsa.filter((r) => r.get('Direction') === dir).reduce((sum, r) => {
       const fee = num(r.get('Monthly fee (reporting currency)')), s = monthStart(num(r.get('Service start')) || num(n.CloseDate));
       const end = monthStart(num(r.get('Actual exit date')) || num(r.get('Forecast exit date')));
@@ -80,14 +80,14 @@ export function healthCheck(ctx) {
     const cap = num(n.FeeCap), fc = num(n.FEE_FwdFcTot);
     const over = cap && fc > cap;
     cards.push(card({
-      title: 'Spend this year and next', big: mshort(fwd0 + fwd1, sym), bigSub: `TSA fees we pay, ${y0} and ${y0 + 1}`,
+      title: SD.seller ? 'TSA fees this year and next' : 'Spend this year and next', big: mshort(fwd0 + fwd1, sym), bigSub: `${SD.fwd}, ${y0} and ${y0 + 1}`,
       tone: over ? 'red' : cap && fc > cap * 0.9 ? 'amber' : 'ok',
-      chart: columns([{ label: String(y0), bars: [{ v: fwd0, c: COL.navy, label: 'TSA fees we pay' }, { v: rev0, c: COL.soft, label: 'reverse fees we receive' }] },
-        { label: String(y0 + 1), bars: [{ v: fwd1, c: COL.navy, label: 'TSA fees we pay' }, { v: rev1, c: COL.soft, label: 'reverse fees we receive' }] }],
+      chart: columns([{ label: String(y0), bars: [{ v: fwd0, c: COL.navy, label: SD.fwd }, { v: rev0, c: COL.soft, label: SD.rev }] },
+        { label: String(y0 + 1), bars: [{ v: fwd1, c: COL.navy, label: SD.fwd }, { v: rev1, c: COL.soft, label: SD.rev }] }],
       { width: 190, height: 110, fmt: (v) => mshort(v, sym), label: 'TSA fees by year' }),
       items: [
         cap ? { when: 'Fee cap', what: h('span', `${mshort(fc, sym)} forecast of ${mshort(cap, sym)} `, meter(fc, cap, { width: 110, height: 8, label: 'Forecast against the fee cap' })) } : null,
-        { when: 'Reverse', what: `${mshort(rev0, sym)} in ${y0}, ${mshort(rev1, sym)} in ${y0 + 1} (we provide)` },
+        { when: 'Reverse', what: `${mshort(rev0, sym)} in ${y0}, ${mshort(rev1, sym)} in ${y0 + 1} (${SD.revWho})` },
         oneOff ? { when: 'One-off', what: `${mshort(oneOff, sym)} separation costs, our share at completion` } : null].filter(Boolean),
       open: () => go('pack'), openLabel: 'Governance pack'
     }));
@@ -208,7 +208,7 @@ export function healthCheck(ctx) {
     if (noFee) gaps.push({ when: 'Services', what: `${plural(noFee, 'service')} with no monthly fee and no fee basis note` });
     if (noOwner) gaps.push({ when: 'Services', what: `${plural(noOwner, 'service')} missing a service owner` });
     if (noExit) gaps.push({ when: 'Services', what: `${plural(noExit, 'service')} with no exit date` });
-    const ppl = store.records('tblPeople'), noMail = ppl.filter((r) => !r.get('Email')).length;
+    const ppl = store.records('tblPeople'), noMail = ppl.filter((r) => r.get('Name') && !r.get('Email')).length;
     if (noMail) gaps.push({ when: 'People', what: `${plural(noMail, 'person', 'people')} with no email address` });
     const noLead = wsRows.filter((r) => !r.get('Buyer lead') && !r.get('Seller lead') && r.get('Code') !== 'GOV').length;
     if (noLead) gaps.push({ when: 'Workstreams', what: `${plural(noLead, 'workstream')} with no lead` });

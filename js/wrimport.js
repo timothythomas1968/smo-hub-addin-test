@@ -4,10 +4,10 @@
 // new risks, issues and decisions appear as they would after a paste. Several files can be picked at once.
 // The cells read are the report file's Export block A3:H30 (workbook/builder/wr_file_part.py); the paste area is L:S of each
 // section, from row s+5 (wr_part.py PASTE_OFF = 10). Keep the three in step.
-import { startPeriod } from './rollreports.js?v=0.17.1.20261222212918';
-import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.17.1.20261222212918';
-import { fromBlock } from './wrblock.js?v=0.17.1.20261222212918';
-import { open as openBook } from './xlsxread.js?v=0.17.1.20261222212918';
+import { startPeriod } from './rollreports.js?v=0.17.2.20261223000959';
+import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.17.2.20261223000959';
+import { fromBlock } from './wrblock.js?v=0.17.2.20261223000959';
+import { open as openBook } from './xlsxread.js?v=0.17.2.20261223000959';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35, ROWS = 28, COLS = 'ABCDEFGH';
@@ -27,7 +27,7 @@ export async function readReport(file) {
   const code = String(block[0][0] || '').trim();
   if (!code) {
     const any = block.some((r) => r.some((v) => String(v).trim()));
-    return { error: any ? 'the workstream is not filled in on the report' : 'the file has no saved values. Ask the lead to open it in Excel, fill it in and save it, then import it again' };
+    return { error: any ? 'no workstream came through. Either none is chosen on the report, or the form was filled in without Excel, so its hidden Export sheet was never worked out. Ask the lead to open it in Excel, check the workstream, save it and send it again' : 'the file has no saved values. Ask the lead to open it in Excel, fill it in and save it, then import it again' };
   }
   return { code, month: Number(block[0][2]) || 0, block };
 }
@@ -118,12 +118,12 @@ export function openReportImport(ctx, onDone, opts = {}) {
   const fileName = h('span.small.muted', 'No files chosen yet');
   const list = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } });
   const subList = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } });
-  const go = h('button.btn.btn-primary', { type: 'button', disabled: true }, 'Bring them in');
+  const go = h('button.btn.btn-primary', { type: 'button', disabled: true }, 'Bring in');
   let ready = [];          // report files: {code, s, block}
   let subs = [];           // submissions: {sub, on (ticked), why (not allowed)}
   let C = null;            // connected.js, once loaded
   const count = () => ready.length + subs.filter((x) => x.on && !x.why).length;
-  const refresh = () => { const k = count(); go.disabled = !k; go.textContent = k ? `Bring in ${k}` : 'Bring them in'; };
+  const refresh = () => { const k = count(); go.disabled = !k; go.textContent = k ? `Bring in ${k}` : 'Bring in'; };
 
   input.addEventListener('change', async () => {
     fileName.textContent = input.files.length ? [...input.files].map((f) => f.name).join(', ') : 'No files chosen yet';
@@ -169,7 +169,7 @@ export function openReportImport(ctx, onDone, opts = {}) {
   }
 
   async function loadSubs() {
-    C = await import('./connected.js?v=0.17.1.20261222212918');
+    C = await import('./connected.js?v=0.17.2.20261223000959');
     if (!C.isSetUp(C.connectConfig(store))) { subList.replaceChildren(); subSec.hidden = true; return; }
     subSec.hidden = false;
     subList.replaceChildren(h('div.loading', h('div.spinner'), 'Checking what leads have sent…'));

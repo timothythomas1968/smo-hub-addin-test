@@ -1,15 +1,17 @@
 // Exit plan: the Plan & Gantt register drawn as a Gantt chart, grouped by service, with an edit panel.
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.17.1.20261222212918';
-import { buildForm } from '../form.js?v=0.17.1.20261222212918';
-import { openPlanChange } from '../daterules.js?v=0.17.1.20261222212918';
-import { openPlanImport } from '../planimport.js?v=0.17.1.20261222212918';
-import { planLate } from '../counts.js?v=0.17.1.20261222212918';
-import { openDateChange } from '../datechange.js?v=0.17.1.20261222212918';
-import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.1.20261222212918';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.17.2.20261223000959';
+import { buildForm } from '../form.js?v=0.17.2.20261223000959';
+import { openPlanChange } from '../daterules.js?v=0.17.2.20261223000959';
+import { openPlanImport } from '../planimport.js?v=0.17.2.20261223000959';
+import { planLate } from '../counts.js?v=0.17.2.20261223000959';
+import { openDateChange } from '../datechange.js?v=0.17.2.20261223000959';
+import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.2.20261223000959';
 
 const T = 'tblPlan';
+const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ui = { ws: '', q: '', open: null, sel: null, lateOnly: false, critOnly: false, horizon: 12, exited: false };
 
+const plan0 = {};
 export default {
   tables: [T, 'tblTSA', 'tblWorkstreams'],
   use: 'Use_SP',   // the exit plan is optional: some programmes plan in another tool (Tim, 11 Nov 2026)
@@ -30,7 +32,7 @@ export default {
     const late = (r) => planLate(r, RD);
     // Predecessors (finish-to-start): a successor goes red when a predecessor now finishes after it starts (evaluation G)
     const byAct = Object.fromEntries(all.map((r) => [r.get('Activity ID'), r]));
-    const predsOf = (r) => ['Predecessor 1', 'Predecessor 2'].map((c) => byAct[r.get(c)]).filter(Boolean);
+    const predsOf = (r) => ['Predecessor 1', 'Predecessor 2'].map((c) => (r.get(c) ? byAct[r.get(c)] : null)).filter(Boolean);   // an empty link is no link (N-R2-02)
     const clash = (r) => r.get('Status') !== 'Complete' && predsOf(r).some((p) => Number(p.get('Planned finish')) > Number(r.get('Planned start')));
     const crit = (r) => /^(Y|Yes)$/i.test(String(r.get('Critical path')));
     // group by service, in plan order
@@ -45,7 +47,7 @@ export default {
     const shown = groups.filter((g) => {
       const t = tsa[g.id];
       if (ui.ws && (t ? t.get('Workstream') : g.rows[0].get('Workstream')) !== ui.ws) return false;
-      if (q && !(g.id.toLowerCase().includes(q) || String(t ? t.get('Service name') : '').toLowerCase().includes(q) || g.rows.some((r) => String(r.get('Activity')).toLowerCase().includes(q) || String(r.get('Owner')).toLowerCase().includes(q)))) return false;
+      if (q && !(g.id.toLowerCase().includes(q) || String(t ? t.get('Service name') : '').toLowerCase().includes(q) || g.rows.some((r) => String(r.get('Activity')).toLowerCase().includes(q) || String(r.get('Activity ID')).toLowerCase().includes(q) || String(r.get('Owner')).toLowerCase().includes(q)))) return false;
       if (ui.lateOnly && !g.rows.some(late)) return false;
       if (ui.critOnly && !g.rows.some(crit)) return false;
       if (!ui.exited && t && ['Exited', 'Terminated'].includes(t.get('Status'))) return false;
@@ -71,6 +73,8 @@ export default {
     const TODAY = RD;   // today (the workbook's Today)
     const todayLine = () => (TODAY < t0 || TODAY > t1 ? null : h('div', { title: `Today, ${fmtDate(TODAY)}`, style: { position: 'absolute', top: 0, bottom: 0, left: pct(TODAY) + '%', width: '2px', background: 'var(--blue)', opacity: 0.6 } }));
     const go = (p) => { Object.assign(ui, p); ctx.rerender(); };
+    const esc = (e) => { if (!document.querySelector('.drawer')) { document.removeEventListener('keydown', esc); return; } if (e.key === 'Escape' && !document.querySelector('.modal-back, .mini-cal')) { const x = document.querySelector('.drawer-x'); if (x) x.click(); } };
+    if (ui.sel != null) { document.removeEventListener('keydown', plan0.esc); plan0.esc = esc; document.addEventListener('keydown', esc); setTimeout(() => { const d = document.querySelector('.drawer'); if (d && (document.activeElement === document.body || document.activeElement.classList.contains('plan-row'))) { d.tabIndex = -1; d.focus({ preventScroll: true }); } }, 300); }   // the drawer takes the keyboard, and Esc closes it (X1-113)
 
     const rowEls = [];
     shown.forEach((g) => {
@@ -108,9 +112,9 @@ export default {
     const wsSel = h('select.search', { 'aria-label': 'Workstream', style: { flex: '0 1 220px' } }, h('option', { value: '' }, 'All workstreams'),
       [...new Set(groups.map((g) => tsa[g.id]?.get('Workstream') || g.rows[0].get('Workstream')).filter(Boolean))].map((w) => h('option', { value: w }, wsName[w] || w)));
     wsSel.value = ui.ws; wsSel.addEventListener('change', () => go({ ws: wsSel.value, open: null }));
-    const search = h('input.search', { id: 'plan-q', type: 'search', placeholder: 'Search services, activities or owners', value: ui.q });
+    const search = h('input.search', { id: 'plan-q', type: 'search', placeholder: 'Search services, activities, IDs or owners', value: ui.q });
     search.addEventListener('input', () => { ui.q = search.value; ui.open = null; const pos = search.selectionStart; ctx.rerender(); setTimeout(() => { const n = document.getElementById('plan-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }); });
-    const nLateAll = all.filter(late).length;
+    const nLateAll = all.filter(late).length, wsOf = (r) => (tsa[r.get('TSA ID')] || r).get('Workstream'), nLateWs = all.filter((r) => late(r) && (!ui.ws || wsOf(r) === ui.ws)).length;
     const selRec = all.find((r) => r.i === ui.sel);
 
     // Stats at the top (0.10 item 4): tasks and milestones complete, late, and clashes with predecessors
@@ -136,7 +140,7 @@ export default {
         lead ? null : h('button.btn', { type: 'button', onclick: () => openPlanImport(ctx, 'plan'), title: 'Bring in your own exit plan from Excel or a .csv file' }, 'Import a plan')),
       stats,
       h('div.filters', search, wsSel,
-        h('button.fchip', { type: 'button', 'aria-pressed': String(ui.lateOnly), onclick: () => go({ lateOnly: !ui.lateOnly, open: null }) }, 'Late items only', h('span.n', String(nLateAll))),
+        h('button.fchip', { type: 'button', 'aria-pressed': String(ui.lateOnly), onclick: () => go({ lateOnly: !ui.lateOnly, open: null }) }, 'Late items only', h('span.n', String(nLateWs))),
         h('button.fchip', { type: 'button', 'aria-pressed': String(ui.critOnly), title: 'Only activities flagged as on the critical path', onclick: () => go({ critOnly: !ui.critOnly, open: ui.critOnly ? null : new Set(groups.filter((g) => g.rows.some(crit)).map((g) => g.id)) }) }, 'Critical path', h('span.n', String(all.filter(crit).length))),
         h('button.fchip', { type: 'button', 'aria-pressed': String(ui.exited), onclick: () => go({ exited: !ui.exited, open: null }) }, 'Include exited services'),
         [6, 12, 24].map((m) => h('button.fchip', { type: 'button', 'aria-pressed': String(ui.horizon === m), onclick: () => go({ horizon: m }) }, `${m} months`)),
@@ -212,7 +216,7 @@ function leadPanel(ctx, r) {
       if (!r.get('Reported status') && pick.value === 'Not started' && !(Number(r.get('% complete')) > 0) && !Number(r.get('Actual finish'))) { toast(`Nothing to send: ${r.get('Activity ID')} is already Not started.`); return; }   // C1-114
       Object.keys(ch).forEach((k) => { if (!has(k)) delete ch[k]; });
       if (!(await store.save(T, r.i, ch))) { toast(`Nothing to send: ${r.get('Activity ID')} is already ${pick.value}.`); return; }
-      toast(`Sent: ${r.get('Activity ID')} is now ${pick.value}. ${theTeam()}'s Hub takes it in the next time the panel runs.`, false, { label: 'OK', fn: () => {} });
+      toast(`Sent: ${r.get('Activity ID')} is now ${pick.value}. ${cap1(theTeam())}'s Hub takes it in the next time the panel runs.`, false, { label: 'OK', fn: () => {} });
       ui.sel = null; ctx.rerender();
     } catch (e) { toast('Could not send: ' + (e.message || e), true); }
   };
@@ -236,7 +240,7 @@ function leadPanel(ctx, r) {
 function editPanel(ctx, r) {
   const { store } = ctx;
   const exitRow = r.get('Type') === 'TSA exit';   // its dates belong to the TSA register (P3-168, XF-102)
-  const form = buildForm(store, T, r, [{ h: 'Activity', full: true, area: true, rows: 2 }, 'Type', 'Owner', 'Party', ...(exitRow ? [{ h: 'Planned start', readonly: true }, { h: 'Planned finish', readonly: true, note: 'The service\'s planned exit date: change it with Process a date change' }] : ['Planned start', 'Planned finish']), '% complete', 'Actual start', 'Actual finish', 'Status',
+  const form = buildForm(store, T, r, [{ h: 'Activity', full: true, area: true, rows: 2 }, exitRow ? { h: 'Type', readonly: true, note: 'The service\'s exit: this row follows the TSA register' } : 'Type', 'Owner', 'Party', ...(exitRow ? [{ h: 'Planned start', readonly: true }, { h: 'Planned finish', readonly: true, note: 'The service\'s planned exit date: change it with Process a date change' }] : ['Planned start', 'Planned finish']), '% complete', 'Actual start', 'Actual finish', 'Status',
     'Baseline start', 'Baseline finish', 'Slippage (days)', 'Critical path', 'Predecessor 1', 'Predecessor 2', 'Predecessor check', 'Depends on', 'Dependency', 'Comments']);
   // A new planned date goes through the plan change rules (brief 4.8): the impact preview decides whether it needs a
   // change request. Other fields save straight away. TSA exit rows follow the TSA register (Process a date change).

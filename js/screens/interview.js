@@ -1,10 +1,10 @@
 // Readiness interviews: up to four interviews per service, recorded on the Readiness Interview sheet
 // (one 17-row block per service, in TSA register order). Exit Readiness picks up the latest automatically.
-import { h, fmtDate, toast, plural, isoToSerial, serialToIso, theTeam, asOf, fieldBox, dateBox } from '../util.js?v=0.17.1.20261222212918';
-import { personLabel } from '../form.js?v=0.17.1.20261222212918';
-import { colName } from '../data.js?v=0.17.1.20261222212918';
-import { todaySerial } from './checklist.js?v=0.17.1.20261222212918';
-import { readinessOf } from '../readiness.js?v=0.17.1.20261222212918';
+import { h, fmtDate, toast, plural, isoToSerial, serialToIso, theTeam, asOf, fieldBox, dateBox } from '../util.js?v=0.17.2.20261223000959';
+import { personLabel } from '../form.js?v=0.17.2.20261223000959';
+import { colName } from '../data.js?v=0.17.2.20261223000959';
+import { todaySerial } from './checklist.js?v=0.17.2.20261223000959';
+import { readinessOf } from '../readiness.js?v=0.17.2.20261223000959';
 
 const SHEET = 'Readiness Interview';
 const B0 = 22, BH = 17;
@@ -65,9 +65,9 @@ export default {
         h('button.tile', { type: 'button', class: 'amber', onclick: () => go({ filter: 'red' }) }, h('span.tile-label', 'Red or amber'), h('span.tile-value', String(svc.filter(filters.red[1]).length)), h('span.tile-sub', 'at the latest interview')),
         h('div.tile.green', h('span.tile-label', 'Signed off as ready'), h('span.tile-value', String(nReady)))),
       h('div.row-wrap',
-        h('div', { style: { flex: '1 1 280px', maxWidth: '380px', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 } },
+        h('div.ri-list', { style: { flex: '1 1 280px', maxWidth: '380px', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 } },
           h('div.filters', Object.entries(filters).map(([k, [label, fn]]) => h('button.fchip', { type: 'button', 'aria-pressed': String(ui.filter === k), onclick: () => go({ filter: k }) }, label, h('span.n', String(svc.filter(fn).length))))),
-          list.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: 'calc(100vh - 220px)', overflowY: 'auto', paddingRight: '2px' } }, list.map((s) => h('button.item', { type: 'button', class: s.id === ui.sel ? 'sel' : null, onclick: () => go({ sel: s.id, round: null }),
+          list.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: 'calc(100vh - 220px)', overflowY: 'auto', paddingRight: '2px' } }, list.map((s) => h('button.item', { type: 'button', class: s.id === ui.sel ? 'sel' : null, onclick: () => { go({ sel: s.id, round: null }); setTimeout(() => { const l = document.querySelector('.ri-list'), m = l && l.nextElementSibling; if (!m || m.getBoundingClientRect().top < l.getBoundingClientRect().bottom - 4) return; if (!m.querySelector('.to-list')) m.prepend(h('button.link-btn.to-list', { type: 'button', style: { padding: '10px 16px 0' }, onclick: () => l.scrollIntoView({ block: 'start', behavior: 'smooth' }) }, '↑ Back to the list')); m.scrollIntoView({ block: 'start' }); }, 400); },
             style: { padding: '10px 12px', textAlign: 'left', cursor: 'pointer', gap: '10px', flexWrap: 'nowrap' } },
             h('span.item-text', h('span', { style: { fontSize: '12px', fontWeight: 700, color: 'var(--link)' } }, s.id), h('span.item-title', { style: { fontSize: '13px' } }, s.r.get('Service name')),
               h('span.item-meta', { style: s.overdue && !s.waived ? { color: 'var(--r-fg)', fontWeight: 600 } : null },

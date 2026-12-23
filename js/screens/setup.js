@@ -1,7 +1,7 @@
 // Set-up wizard: the Start Here questions, the people in each role, the services marked in the Library,
 // and the letterhead, in five steps. Every answer is written straight to the workbook cell the sheets use.
-import { h, fmtDate, toast, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName } from '../util.js?v=0.17.1.20261222212918';
-import { buildForm, personLabel } from '../form.js?v=0.17.1.20261222212918';
+import { h, fmtDate, toast, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName } from '../util.js?v=0.17.2.20261223000959';
+import { buildForm, personLabel } from '../form.js?v=0.17.2.20261223000959';
 
 const STEPS = [
   ['deal', 'The deal', ['About the programme', 'Key dates', 'Money']],
@@ -59,7 +59,7 @@ function build(ctx) {
   const named = new Set(STEPS.flatMap((x) => x[2] || []));
   ui.qs.forEach((g) => { if (!named.has(g.group)) { STEPS[1][2].push(g.group); named.add(g.group); } });
   const extCount = Number(V.ExtCount) || 0;
-  const relevant = (q) => !(/^Ext(Months|Pct)(\d)$/.test(q.name) && Number(q.name.slice(-1)) > Math.max(1, extCount));
+  const relevant = (q) => !(/^Ext(Months|Pct)(\d)$/.test(q.name) && Number(q.name.slice(-1)) > extCount);
   const stepQs = (i) => (STEPS[i][2] || []).flatMap((g) => (groups[g] || []).filter(relevant));
   const answered = (qs) => qs.filter((q) => !blank(V[q.name])).length;
   const people = store.records('tblPeople');
@@ -72,28 +72,30 @@ function build(ctx) {
   const reqMissing = ui.qs.flatMap((g) => g.qs).filter((q) => q.required && relevant(q) && blank(V[q.name]));
 
   const nParts = stepQs(2).filter((q) => String(V[q.name] ?? 'Y').toUpperCase() !== 'N').length;
-  const counts = [`${answered(stepQs(0))} of ${stepQs(0).length}`, `${answered(stepQs(1))} of ${stepQs(1).length}`, `${nParts} of ${stepQs(2).length} in use`, `${wsActive} in use`, `${people.filter((r) => r.get('Name')).length} named`, `${marked} marked`, reqMissing.length ? `${reqMissing.length} to do` : 'ready'];
+  // an optional question left empty does not make a step look unfinished
+  const cnt = (i) => { const qs = stepQs(i), a = answered(qs), opt = qs.filter((q) => !q.required && blank(V[q.name])).length; return `${a} of ${qs.length}${opt ? ` · ${opt} optional left` : ''}`; };
+  const counts = [cnt(0), cnt(1), `${nParts} of ${stepQs(2).length} in use`, `${wsActive} in use`, `${people.filter((r) => r.get('Name')).length} named`, `${marked} marked`, reqMissing.length + (unnamed ? 1 : 0) + (marked ? 0 : 1) ? `${reqMissing.length + (unnamed ? 1 : 0) + (marked ? 0 : 1)} to do` : 'ready'];
   const totalQ = stepQs(0).length + stepQs(1).length, doneQ = answered(stepQs(0)) + answered(stepQs(1));
   const pct = Math.round((doneQ + (marked ? 1 : 0) + (unnamed ? 0 : 1)) / (totalQ + 2) * 100);
   // Leaving a step by any route (a step above, Back, Fix, Save and continue) saves what was typed first (P1-138)
   ctx.store.qText = Object.fromEntries(ui.qs.flatMap((g) => g.qs).map((q) => [q.name, [q.q, q.fmt]]));   // the change log names the question (XF-044, XF-109)
-  const go = async (i) => {
+  const go = async (i, q) => {
     if (blockBadDate(document.getElementById('main')) || blockBadNumber(document.getElementById('main'))) return;
     const emptied = ui.qs.flatMap((g) => g.qs).filter((q) => q.required && q.name in ui.edits && blank(ui.edits[q.name]) && !blank(V[q.name]));
     if (!(await saveEdits(ctx))) return;
     if (emptied.length) toast(`Saved, but ${emptied.length === 1 ? 'a required answer is' : 'required answers are'} now empty: ${emptied.map((q) => q.q).join(' · ')}`, true);   // XF-046
-    ui.step = i; ctx.rerender(); window.scrollTo(0, 0);
+    ui.step = i; ui.find = q || null; ctx.rerender(); window.scrollTo(0, 0);
   };
 
   const progress = h('div.card', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
     h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' } },
       h('b', { style: { color: 'var(--navy)' } }, `Set-up ${pct}% complete`),
       h('div.bar', { style: { flex: '1 1 200px' } }, h('div', { style: { width: pct + '%' } })),
-      h('span.small.muted', (store.names.QReq ? `${Number(store.names.QDone) || 0} of ${Number(store.names.QReq) || 0} answered · ` : '') + (reqMissing.length ? `${plural(reqMissing.length, 'required answer')} still to give` : 'All required answers given'))),
+      h('span.small.muted', (store.names.QReq ? `${Math.min(Number(store.names.QDone) || 0, Number(store.names.QReq) - reqMissing.length)} of ${Number(store.names.QReq) || 0} answered · ` : '') + (reqMissing.length ? `${plural(reqMissing.length, 'required answer')} still to give` : 'All required answers given'))),
     h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' } },
       STEPS.map(([, label], i) => h('button', { type: 'button', onclick: () => go(i), 'aria-current': i === ui.step ? 'step' : null,
         style: { textAlign: 'left', cursor: 'pointer', borderRadius: '8px', padding: '8px 10px', border: `2px solid ${i === ui.step ? 'var(--navy)' : 'var(--line)'}`, background: i === ui.step ? 'var(--selected)' : '#fff' } },
-        h('div', { style: { fontWeight: 700, fontSize: '13px', color: 'var(--navy)' } }, `${i + 1}. ${label}`), h('div.small.muted', counts[i])))));
+        h('div', { style: { fontWeight: 700, fontSize: '13px', color: 'var(--navy)' } }, `${i + 1}. ${label}`), h('div.small.muted', { 'data-count': i }, counts[i])))));
 
   let body;
   const k = STEPS[ui.step][0];
@@ -134,6 +136,12 @@ async function saveEdits(ctx) {
     } catch (e) { toast('Could not raise the change request: ' + (e.message || e), true); return false; }
     pairs = pairs.filter(([k]) => !terms.some(([t]) => t === k));
     if (!pairs.length) return true;
+  }
+  // the frequency and the day the period ends have to agree (N-R2-05)
+  const at = (k) => (k in ui.edits ? ui.edits[k] : ui.vals[k]), fr = String(at('RepFreq') || ''), dy = String(at('RepDay') || '');
+  if (pairs.some(([k]) => k === 'RepFreq' || k === 'RepDay') && fr && dy) {
+    const weekday = /day$/i.test(dy) && !/^last/i.test(dy), mon = /^Monthly$/i.test(fr);
+    if (mon === weekday) { toast(mon ? `Reports are monthly, so each period ends at the month-end or on the last working day, not on a ${dy}. Change one of the two answers.` : `Reports are ${fr.toLowerCase()}, so each period ends on a day of the week, not at the ${dy.toLowerCase()}. Change one of the two answers.`, true); return false; }
   }
   try {
     await ctx.store.writeNames(pairs);
@@ -195,21 +203,22 @@ function questionsStep(ctx, groupNames, groups, relevant) {
       el = h('input', { type: 'number', 'aria-label': q.q, step: q.fmt === 'int' ? '1' : 'any', min: String(rg[0]), max: rg[1] == null ? null : String(rg[1]), value: blank(cur) ? '' : String(cur), style: inp() });
       el.addEventListener('input', () => { set(el.value === '' ? '' : Number(el.value)); checkTerm(); });
       // How many extensions: show that many extension questions straight away (evaluation C)
-      if (q.name === 'ExtCount') el.addEventListener('change', () => { showExt(el.value); saveEdits(ctx); });
+      if (q.name === 'ExtCount') el.addEventListener('change', () => { if (blockBadNumber(row)) return; showExt(el.value); saveEdits(ctx); });
     } else {
       el = h('input', { type: 'text', value: blank(cur) ? '' : String(cur), style: inp() });
       el.addEventListener('input', () => set(el.value.trim()));
     }
     const missing = q.required && blank(cur);
+    if (ui.find === q.name) setTimeout(() => { ui.find = null; const b = document.querySelector(`[data-q="${q.name}"]`); if (!b) return; b.scrollIntoView({ block: 'center' }); const f = b.querySelector('input:not([type=date]), select'); if (f) f.focus({ preventScroll: true }); }, 60);   // Fix goes to the question itself (P1-133)
     row = h('div', { 'data-q': q.name, 'data-unsaved': q.name in ui.edits ? '1' : null, style: { display: relevant(q) ? 'grid' : 'none', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(160px, 1fr)', gap: '6px 16px', padding: '10px 0', borderTop: '1px solid var(--line-soft)', alignItems: 'start' } },
-      h('div', h('div', { style: { fontWeight: 600, fontSize: '13px', color: missing ? 'var(--ink)' : 'var(--heading)' } }, q.q, q.required ? null : h('span.small.muted', ' (optional)')),
+      h('div', missing ? h('span.chip.Amber', { style: { marginBottom: '4px' } }, 'Still to answer') : null, h('div', { style: { fontWeight: 600, fontSize: '13px', color: missing ? 'var(--ink)' : 'var(--heading)' } }, q.q, q.required ? null : h('span.small.muted', ' (optional)')),
         h('div.small.muted', [q.help, q.example ? `Example: ${q.example}.` : ''].filter(Boolean).join(' '),
           q.ai ? [' Your AI assistant can find this in the deal agreements: ', h('button.link-btn', { type: 'button', onclick: () => store.showRange('AI Prompts', 'A1').catch((e) => toast(e.message, true)) }, 'AI Prompts sheet ›')] : null)),
       h('div', el, q.name === 'DefTerm' || q.name === 'LongStop' ? h('div.small.term-warn', { style: { color: 'var(--r-fg)', marginTop: '4px' } }) : null, q.name === 'RepCcy' ? addCurrency(ctx) : null));
     return row;
   };
   // how many extensions: that many extension questions show, without redrawing the page
-  const showExt = (v) => document.querySelectorAll('[data-q]').forEach((x) => { const m = /^Ext(?:Months|Pct)(\d)$/.exec(x.getAttribute('data-q')); if (m) x.style.display = Number(m[1]) > Math.max(1, Number(v) || 0) ? 'none' : 'grid'; });
+  const showExt = (v) => document.querySelectorAll('[data-q]').forEach((x) => { const m = /^Ext(?:Months|Pct)(\d)$/.exec(x.getAttribute('data-q')); if (m) x.style.display = Number(m[1]) > (Number(v) || 0) ? 'none' : 'grid'; });
   return h('div.card', groupNames.map((g) => [h('div.sec', { style: { marginTop: 0, borderTop: 0 } }, ed(g)), (groups[g] || []).map(qEl)]));
 }
 
@@ -244,12 +253,27 @@ function workstreamsStep(ctx) {
   const toggle = async (r, on) => {
     // written by name: since v0.11 the answer lives on Start Here (Your workstreams), and Lists shows it
     // ticks are saved one after another and the page is not redrawn, so quick ticking keeps every one (STB-003)
-    try { await store.writeNameItem('WS_Active', r.i, on ? 'Y' : 'N'); } catch (e) { const cb = document.getElementById('ws-' + r.i); if (cb) cb.checked = !on; toast('Could not save: ' + (e.message || e), true); }
+    try { await store.writeNameItem('WS_Active', r.i, on ? 'Y' : 'N'); const c = document.querySelector('[data-count="3"]'); if (c) c.textContent = `${document.querySelectorAll('input[id^="ws-"]:checked').length} in use`; } catch (e) { const cb = document.getElementById('ws-' + r.i); if (cb) cb.checked = !on; toast('Could not save: ' + (e.message || e), true); }
   };
   // the guides promise a rename here (P1-128, P1-169): the code stays, so nothing that uses it breaks
   const rename = (r, btn) => {
-    const box = h('input', { type: 'text', value: r.get('Name'), 'aria-label': `New name for ${r.get('Code')}`, style: { ...inp(), width: '260px' } });
-    const done = async () => { const v = box.value.trim(); if (!v || v === r.get('Name')) { ctx.rerender(); return; } try { await store.save(T, r.i, { Name: v }); toast(`${r.get('Code')} is now called ${v}`); } catch (e) { toast('Could not rename: ' + (e.message || e), true); } ctx.rerender(); };
+    const box = h('input', { type: 'text', maxlength: '60', value: r.get('Name'), 'aria-label': `New name for ${r.get('Code')}`, style: { ...inp(), width: '260px' } });
+    const done = async () => {
+      const v = box.value.trim(), old = String(r.get('Name')); if (!v || v === old) { ctx.rerender(); return; }
+      const low = v.toLowerCase();   // one name, one workstream (N-R3-01)
+      const twin = rows.find((x) => x.i !== r.i && (String(x.get('Name')).trim().toLowerCase() === low || String(x.get('Code')).toLowerCase() === low));
+      if (twin || low === ed('Programme').toLowerCase()) { toast(twin ? `${twin.get('Code')} is already called ${twin.get('Name')}. Give this one a different name.` : `"${v}" is what the Hub calls the whole programme. Give the workstream a different name.`, true); box.focus(); return; }
+      try {
+        await store.save(T, r.i, { Name: v });
+        // the people whose workstream was typed by name move with it (N-R3-02)
+        await store.need(['tblPeople']);
+        const P = store.t.tblPeople, wc = P.idx['Workstream or function'];
+        const ppl = wc == null ? [] : P.rows.filter((x) => !x.f[wc] && String(x.v[wc] ?? '').trim().toLowerCase() === old.trim().toLowerCase());
+        if (ppl.length) await store.saveMany('tblPeople', ppl.map((x) => ({ i: x.i, changes: { 'Workstream or function': v } })));
+        toast(`${r.get('Code')} is now called ${v}${ppl.length ? `. ${plural(ppl.length, 'row')} on People moved with it` : ''}`);
+      } catch (e) { toast('Could not rename: ' + (e.message || e), true); }
+      ctx.rerender();
+    };
     box.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(); if (e.key === 'Escape') ctx.rerender(); });
     btn.replaceWith(h('span', { style: { display: 'flex', gap: '6px', flex: '0 1 auto' } }, box, h('button.btn.btn-sm', { type: 'button', onclick: done }, 'Save'))); box.focus(); box.select();
   };
@@ -258,6 +282,7 @@ function workstreamsStep(ctx) {
   const add = async () => {
     const c = codeIn.value.trim().toUpperCase(), nm = nameIn.value.trim();
     if (!c || !nm) { toast('Type a short code and a name', true); return; }
+    if (rows.some((r) => String(r.get('Name')).trim().toLowerCase() === nm.toLowerCase())) { toast(`${nm} is already a workstream`, true); return; }
     if (rows.some((r) => String(r.get('Code')).toUpperCase() === c)) { toast(`${c} is already a workstream`, true); return; }
     try { const i = await store.add(T, { Code: c, Name: nm }); await store.writeNameItem('WS_Active', i, 'Y'); await store.need([T]); toast(`${c} added`); ctx.rerender(); } catch (e) { toast('Could not add: ' + (e.message || e), true); }
   };
@@ -333,7 +358,7 @@ function servicesStep(ctx, lib, USE) {
     // taking a mark away from a service that is on the register, with its fees and dates, asks first (P1-131)
     if (!v && marks[r.i] && !r.__sure) {
       await store.need(['tblTSA']).catch(() => {});
-      const live = store.has('tblTSA') && store.records('tblTSA').find((x) => String(x.get('Service name')).trim().toLowerCase() === String(r.get('Service')).trim().toLowerCase());
+      const live = store.has('tblTSA') && store.records('tblTSA').find((x) => (x.get('Library ID') && String(x.get('Library ID')) === String(r.get('Library ID'))) || String(x.get('Service name')).trim().toLowerCase() === String(r.get('Service')).trim().toLowerCase());
       if (live) {
         const back = h('div.modal-back', h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Take this service off?' }, h('h2', `Mark ${r.get('Service')} as not used?`),
           h('p', `It is on the TSA register as ${live.get('TSA ID')}. Marking it Not used takes it off the register's list, and anything typed against it (fees, dates, owners) no longer belongs to a service. If the service has ended, leave it marked and enter its actual exit date instead.`),
@@ -349,6 +374,7 @@ function servicesStep(ctx, lib, USE) {
       line.style.background = x ? 'var(--row-pick)' : '#fff';
       line.querySelectorAll('button[data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === x)));
       const nEl = document.querySelector('[data-marked]'); if (nEl) nEl.textContent = String(document.querySelectorAll('[data-lib] button[data-v]:not([data-v=""])[aria-pressed="true"]').length + hiddenMarked);
+      const cEl = document.querySelector('[data-count="5"]'); if (cEl && nEl) cEl.textContent = `${nEl.textContent} marked`;
     };
     const was = marks[r.i]; marks[r.i] = v; paint(v);
     try { await store.save('tblLibrary', r.i, { [USE]: v }, { force: true }); } catch (e) { marks[r.i] = was; paint(was); toast('Could not save: ' + (e.message || e), true); }
@@ -389,14 +415,14 @@ function reviewStep(ctx, reqMissing, unnamed, marked, go) {
     try { await store.src.setSetting('logo', await readLogo(f)); toast('Logo saved with the workbook'); ctx.rerender(); }
     catch (e) { toast(e.message, true); logoIn.value = ''; }
   });
-  const item = (ok, title, sub, step) => h('div', { style: { display: 'flex', gap: '10px', padding: '8px 0', borderTop: '1px solid var(--line-soft)', alignItems: 'flex-start' } },
+  const item = (ok, title, sub, step, q) => h('div', { style: { display: 'flex', gap: '10px', padding: '8px 0', borderTop: '1px solid var(--line-soft)', alignItems: 'flex-start' } },
     h('span', { style: { fontWeight: 700, color: ok ? 'var(--g-fg)' : 'var(--a-fg)', width: '16px' } }, ok ? '✓' : '!'),
     h('div', { style: { flex: '1 1 auto' } }, h('div', { style: { fontWeight: 600 } }, title), h('div.small.muted', sub)),
-    step != null && !ok ? h('button.link-btn', { type: 'button', onclick: () => go(step) }, 'Fix') : null);
+    step != null && !ok ? h('button.link-btn', { type: 'button', onclick: () => go(step, q) }, 'Fix') : null);
   return h('div.row-wrap',
     h('div.card', { style: { flex: '999 1 480px' } }, h('h2.cap', { style: { marginBottom: '6px' } }, 'Review'),
-      item(!!(n.BuyerName && n.SellerName && n.CloseDate), 'The deal', `${n.SellerName || '?'} to ${n.BuyerName || '?'} · closing ${fmtDate(n.CloseDate) || 'not set'} · you are the ${String(n.Perspective || '?').toLowerCase()}`, 0),
-      item(!reqMissing.length, 'Required answers', reqMissing.length ? reqMissing.map((q) => q.q).slice(0, 4).join(' · ') + (reqMissing.length > 4 ? ` and ${reqMissing.length - 4} more` : '') : 'All given', reqMissing.length ? (STEPS.findIndex((s) => (s[2] || []).some((g) => ui.qs.find((x) => x.group === g)?.qs.some((q) => q.name === reqMissing[0].name))) || 0) : null),
+      item(!!(n.BuyerName && n.SellerName && n.CloseDate), 'The deal', `${n.SellerName || '?'} to ${n.BuyerName || '?'} · closing ${fmtDate(n.CloseDate) || 'not set'} · you are the ${String(n.Perspective || '?').toLowerCase()}`, 0, !n.CloseDate ? 'CloseDate' : !n.SellerName ? 'SellerName' : 'BuyerName'),
+      item(!reqMissing.length, 'Required answers', reqMissing.length ? reqMissing.map((q) => q.q).slice(0, 4).join(' · ') + (reqMissing.length > 4 ? ` and ${reqMissing.length - 4} more` : '') : 'All given', reqMissing.length ? (STEPS.findIndex((s) => (s[2] || []).some((g) => ui.qs.find((x) => x.group === g)?.qs.some((q) => q.name === reqMissing[0].name))) || 0) : null, reqMissing.length ? reqMissing[0].name : null),
       item(!unnamed, 'People', unnamed ? `Name the ${team()} lead (the Hub owner)` : 'The Hub owner is named; other roles are optional', 4),
       item(marked > 0, 'Services', marked ? [`${plural(marked, 'service')} marked. `, h('button.link-btn', { type: 'button', onclick: () => ctx.go('register') }, 'Enter their monthly fees on the TSA register ›')] : 'No services marked yet', 5)),
     h('aside.panel', h('div.panel-head', h('span.panel-id', 'Shown on invoices and packs'), h('h2.panel-title', 'Your letterhead')),

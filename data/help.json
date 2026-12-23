@@ -604,17 +604,44 @@
 "kw": "errors checks warnings data quality fix"
 },
 {
+"title": "Undo a change",
+"text": "The panel has no undo for a saved change. Change log shows what it was before: go back to the item and type the old value. For changes typed on a sheet, use Excel's own Undo, or its Version history if the Hub is in SharePoint or OneDrive.",
+"kind": "How to",
+"screen": "changelog",
+"screenLabel": "Change log",
+"sheet": "Change Log",
+"kw": "undo go back mistake revert restore old value"
+},
+{
+"title": "Update from a new version of the panel",
+"text": "Your IT installs each new version of the panel in its own folder; nothing in your Hub changes. The version is at the foot of the menu, and Help, About TransitionSuite shows where the panel runs from.",
+"kind": "How to",
+"screen": null,
+"screenLabel": null,
+"sheet": null,
+"kw": "new version update upgrade install release deploy the add-in deploy"
+},
+{
+"title": "Holidays and days nobody works",
+"text": "The Hub counts calendar days for deadlines and Monday to Friday for working days; it does not know public holidays. If a deadline or a meeting falls on one, move it: drag it on Calendar, or use Move a date on the Calendar sheet.",
+"kind": "How to",
+"screen": "dates",
+"screenLabel": "Calendar",
+"sheet": "Calendar",
+"kw": "holiday public holiday bank holiday vacation leave christmas"
+},
+{
 "title": "Change log",
 "text": "Change log: every change the panel has made, who made it and when.",
 "kind": "How to",
 "screen": "changelog",
 "screenLabel": "Change log",
 "sheet": "Change Log",
-"kw": "audit log history who changed"
+"kw": "audit log history who changed who changed this undo what was it before previous value restore"
 },
 {
 "title": "See what the Hub stores, and clear it before sharing",
-"text": "Set-up › Settings stored: everything the panel keeps in the workbook (the Panel settings table and the hidden add-in settings). To share a copy: save a copy of the Hub, open it, choose Clear before sharing, which removes the hidden copies; then clear the Panel settings table on the Lists sheet (Show it on the sheet) and remove the logo in the set-up wizard. Share the copy, never the Hub itself.",
+"text": "Set-up › Settings stored: everything the panel keeps in the workbook (the Panel settings table and the hidden add-in settings). To share a copy: save a copy of the Hub, open it, choose Clear before sharing, which removes the hidden copies; then clear the Panel settings table on the Lists sheet (Show it on the sheet opens it), and choose Remove the logo. Stop opening the panel takes away the switch that opens the panel; it does no harm if you leave it. Share the copy, never the Hub itself.",
 "kind": "How to",
 "screen": "settings",
 "screenLabel": "Settings stored",
@@ -1172,19 +1199,19 @@
 },
 {
 "title": "Before you start",
-"text": "- Open the Hub, then the panel: Home tab › TransitionSuite. The menu on the left has five groups: Every month, Reports, Registers, Plans and Set-up. Choose a group's name to fold it away. - Need more room? Choose ⤢ Full window in the panel's title bar, or drag the panel's edge wider. - Today and the reporting month are different. Alerts (what's overdue or due soon) count from today. Reports and pa…",
+"text": "- Open the Hub, then the panel: Home tab › TransitionSuite. The menu on the left has five groups: Every month, Reports, Registers, Plans and Set-up. Choose a group's name to fold it away. The group of the screen you are on stays open. - Need more room? Choose ⤢ Full window in the panel's title bar, or drag the panel's edge wider. - Today and the reporting month are different. Alerts (what's overdu…",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
 {
-"title": "Move to the new reporting month",
-"text": "Choose the reporting month in the panel's title bar (or Change on step 1 of Home's workflow) and pick the last day of the new month. Every sheet, report and pack follows it. If you move back a month, the panel warns you first, then shows that month's reports from the stored history.",
+"title": "Move to the new reporting date",
+"text": "Choose the reporting date in the panel's title bar (or Change on step 1 of Home's workflow) and pick the last day of the new month. Every sheet, report and pack follows it. If you move back a month, the panel warns you first, then shows that month's reports from the stored history.",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
 {
 "title": "Check the calendar for the coming weeks",
-"text": "Every month › Calendar. It shows contract dates, notice deadlines, forum meetings, actions and decisions. Choose a day to see what falls on it. Download (.ics) saves the dates as a calendar file for Outlook.",
+"text": "Every month › Calendar. It shows contract dates, notice deadlines, forum meetings, actions and decisions. Choose a day to see what falls on it. To put them in Outlook, choose Copy these dates to Outlook…, then Download (.ics), and open the file it saves.",
 "kind": "Guide",
 "guide": "The month, step by step"
 },
@@ -1262,7 +1289,7 @@
 },
 {
 "title": "Prepare the governance packs",
-"text": "Every month › Governance pack. Pick the forum, choose its sections and write your commentary. - Print or save as PDF for a paper pack. - PowerPoint for slides you can edit before sending. Select an ID or a workstream in the pack to see the detail behind it. For leadership, Reports › Executive summary is a short report; choose the Board (one page) layout for a single page. Customise the executive s…",
+"text": "Every month › Governance pack. Pick the forum, choose its sections and write your commentary. - Print or save as PDF for a paper pack. - PowerPoint for slides you can edit before sending. Select an ID or a workstream in the pack to see the detail behind it. For leadership, Reports › Executive summary is a short report; choose the Board (one page) layout for a single page. Customise this report cha…",
 "kind": "Guide",
 "guide": "The month, step by step"
 },

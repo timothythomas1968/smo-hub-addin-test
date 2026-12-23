@@ -167,6 +167,7 @@
       /** The Hub publishes a snapshot as numbered parts of one JSON text. */
       async publishSnapshot(obj, list = 'TransitionSuite published') {
         const text = JSON.stringify(obj), stamp = new Date().toISOString(), n = Math.ceil(text.length / PART);
+        await siteId();   // signs in first: a closed sign-in window ends here, not in a second one (C1-031, N-R1-03)
         const old = await listItems(list, 'snapshot ').catch(() => []);
         for (let i = 0; i < n; i++) await listAdd(list, `snapshot ${stamp} part ${String(i + 1).padStart(3, '0')} of ${String(n).padStart(3, '0')}`, text.slice(i * PART, (i + 1) * PART));
         // keep only the newest snapshot: older parts are deleted once the new one is complete

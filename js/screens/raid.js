@@ -1,8 +1,8 @@
 // RAID and actions: risks, issues, decisions, assumptions and dependencies, and the action log, in one list.
-import { h, fmtDate, toast, toSerial, ed, asOf, theTeam } from '../util.js?v=0.17.1.20261222212918';
-import { leadUpdated, LEAD_CLOSE } from '../counts.js?v=0.17.1.20261222212918';
-import { buildForm } from '../form.js?v=0.17.1.20261222212918';
-import { LIVE } from '../live.js?v=0.17.1.20261222212918';
+import { h, fmtDate, toast, toSerial, ed, asOf, theTeam } from '../util.js?v=0.17.2.20261223000959';
+import { leadUpdated, LEAD_CLOSE } from '../counts.js?v=0.17.2.20261223000959';
+import { buildForm } from '../form.js?v=0.17.2.20261223000959';
+import { LIVE } from '../live.js?v=0.17.2.20261223000959';
 
 const TYPES = {
   RSK: { t: 'tblRisks', one: 'Risk', many: 'Risks', id: 'Risk ID', title: 'Risk', st: 'Status (adopt or remove)', raised: 'Date raised' },
@@ -49,7 +49,7 @@ export default {
     const open = (k) => items.filter((x) => x.k === k && !DONE.has(x.st) && x.st !== 'Suggested');
     const fresh = items.filter((x) => x.st === 'New').length;
     const byLeads = items.filter((x) => ['RSK', 'ISS', 'DEC'].includes(x.k) && !DONE.has(x.st) && leadUpdated(x.r, store)).length;
-    const tile = (label, value, tone, onclick) => h('button.tile', { type: 'button', class: tone, onclick }, h('span.tile-label', label), h('span.tile-value', String(value)));
+    const tile = (label, value, tone, onclick) => h('button.tile', { type: 'button', 'data-leaves': '', class: tone, onclick }, h('span.tile-label', label), h('span.tile-value', String(value)));
     const redRisks = open('RSK').filter((x) => x.r.get('Rating') === 'Red').length;
     const due30 = open('AC').filter((x) => { const d = Number(x.r.get('Due date')); return d && d <= RD + 30; }).length;
     const waiting = items.filter((x) => x.st === 'Suggested').length;
@@ -58,7 +58,7 @@ export default {
     return h('div.page',
       h('div.page-head',
         h('div', h('h1', 'RAID and actions'), h('p.lede', `Risks, issues, decisions, assumptions and dependencies, and actions. Select any item to ${lead ? 'see it in full' : 'review or edit it'}.`)),
-        h('button.btn', { type: 'button', 'aria-pressed': String(ui.showClosed), onclick: () => go({ showClosed: !ui.showClosed }) }, ui.showClosed ? 'Hide closed and removed' : 'Show closed and removed'),
+        h('button.btn', { type: 'button', 'data-leaves': '', 'aria-pressed': String(ui.showClosed), onclick: () => go({ showClosed: !ui.showClosed }) }, ui.showClosed ? 'Hide closed and removed' : 'Show closed and removed'),
         lead ? null : h('button.btn.btn-primary', { type: 'button', onclick: () => go({ adding: ui.tab === 'ALL' ? 'RSK' : ui.tab, sel: null }) }, '+ Add item')),
       h('div.tiles',
         tile('Red risks', redRisks, redRisks ? 'red' : null, () => go({ tab: 'RSK', suggestedOnly: false })),

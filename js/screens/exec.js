@@ -4,13 +4,13 @@
 // Improved for the executives (Tim, 20 Nov 2026; build waves P2): the status trend over the last six reporting periods,
 // the top risks by score, cost against the fee cap and the budget, exits in the next 90 days with their readiness,
 // extensions requested and their cost, milestones slipping, and decisions overdue.
-import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.1.20261222212918';
-import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.1.20261222212918';
-import { financeData } from '../findata.js?v=0.17.1.20261222212918';
-import { serviceCounts } from '../counts.js?v=0.17.1.20261222212918';
-import { publishBar } from '../comments.js?v=0.17.1.20261222212918';
-import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.1.20261222212918';
-import { mshort } from './health.js?v=0.17.1.20261222212918';
+import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.2.20261223000959';
+import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.2.20261223000959';
+import { financeData } from '../findata.js?v=0.17.2.20261223000959';
+import { serviceCounts, feeSides } from '../counts.js?v=0.17.2.20261223000959';
+import { publishBar } from '../comments.js?v=0.17.2.20261223000959';
+import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.2.20261223000959';
+import { mshort } from './health.js?v=0.17.2.20261223000959';
 
 
 export default {
@@ -79,7 +79,7 @@ export default {
       { key: 'tiles', title: 'At a glance', what: 'The headline tiles', bare: true, tiles: ['tile:Services exited', 'tile:Reverse services exited', 'tile:Monthly run-rate', 'tile:TSA fees', 'tile:One-off costs'],
         build: (o) => h('div.tiles', [
           kpi('Services exited', `${X.actual} of ${X.total}`, `forward services · ${X.plan} planned by now, ${X.contract} by the contract`, h('div', chip(gap === 0 ? 'On plan' : gap > 0 ? `${gap} ahead` : `${-gap} behind`, gap < 0 ? 'Red' : 'Green')), () => go('register', { filter: 'exited' })),
-          rev.length ? kpi('Reverse services exited', `${revOut} of ${rev.length}`, 'services we provide to the other party', null, () => go('register', { filter: 'exited' })) : null,
+          rev.length ? kpi('Reverse services exited', `${revOut} of ${rev.length}`, feeSides(store).revLong, null, () => go('register', { filter: 'exited' })) : null,
           noFin ? null : kpi('Monthly run-rate', s(F.runRate), `forward services, ${F.liveNow} running${F.revRate ? ` · reverse ${s(F.revRate)} a month` : ''}`, null, () => go('finance')),
           noFin ? null : kpi(`TSA fees ${y0.key}`, s(y0.fc), `forecast · current plan ${s(y0.plan)}${F.cap ? ` · fee cap ${s(F.cap)} overall` : ''}`, null, () => go('finance', { year: y0.key })),
           noFin ? null : kpi('One-off costs', s(F.oneoff.fac), `whole programme at completion · our share ${s(F.oneoff.share)} · budget ${s(F.oneoff.budget)}`, null, () => go('finance'))]
@@ -105,7 +105,7 @@ export default {
           F.oneoff.budget ? h('div', { style: { margin: '6px 0 2px' } }, meter(F.oneoff.fac, F.oneoff.budget, { width: 240, label: 'One-off costs against the budget' }), h('div.small.muted', F.oneoff.fac > F.oneoff.budget ? `${s(F.oneoff.fac - F.oneoff.budget)} over the budget of ${s(F.oneoff.budget)}` : `${s(F.oneoff.budget - F.oneoff.fac)} under the budget of ${s(F.oneoff.budget)}`)) : h('div.small.muted', 'No budget set.'))) },
       { key: 'Exits in the next 90 days', title: 'Exits in the next 90 days', what: 'Services due to exit, with their readiness', rows: 6, flex: '1 1 320px',
         build: (o) => ({ count: String(soon.length), body: h('div', soon.length ? list(soon.map((x) => rowLine(chip(fmtDate(x.fc, true), 'neutral'),
-          h('div', { style: { flex: 1 } }, h('button.drill', { type: 'button', onclick: () => go('register', { id: x.id }) }, `${x.name} (${x.id})`), h('div.small.muted', x.xrag ? `Exit readiness: ${x.xrag}` : 'Exit readiness not yet assessed')),
+          h('div', { style: { flex: 1 } }, h('button.drill', { type: 'button', onclick: () => go('register', { id: x.id }) }, `${x.name} (${x.id})`), h('div.small.muted', x.xrag ? `Exit readiness, given the time left: ${x.xrag}` : 'Exit readiness not yet assessed')),
           x.xrag ? chip(x.xrag === 'Green' ? 'Ready' : x.xrag === 'Amber' ? 'Not ready yet' : 'Not ready, exit close', x.xrag) : null)), o.rows, true) : h('p.small.muted', 'No exits in the next 90 days.')) }) },
       { key: 'Top risks', title: 'Top risks', what: 'Open risks, highest score first', rows: 5, flex: '1 1 320px',
         build: (o) => h('div', risks.length ? risks.slice(0, o.rows).map((r) => rowLine(chip(`${r.get('Score') || '–'}`, /High|Red/.test(r.get('Rating')) ? 'Red' : /Medium|Amber/.test(r.get('Rating')) ? 'Amber' : 'Green'),

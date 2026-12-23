@@ -1,9 +1,9 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.17.1.20261222212918';
-import { h, fmtDate, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.1.20261222212918';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.17.1.20261222212918';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.1.20261222212918';
-import { buildForm } from '../form.js?v=0.17.1.20261222212918';
+import { openTsaImport } from '../tsaimport.js?v=0.17.2.20261223000959';
+import { h, fmtDate, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.2.20261223000959';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.17.2.20261223000959';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.2.20261223000959';
+import { buildForm } from '../form.js?v=0.17.2.20261223000959';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);
@@ -55,6 +55,7 @@ export default {
       exited: ['Closed', CT.closed, COUNT_RULES.closed],
       rev: ['Reverse TSA', (r) => r.get('Direction') === 'Reverse']
     };
+    const on = /^on:(\d+)$/.exec(ui.filter); if (on) tests[ui.filter] = [`Exits on ${fmtDate(Number(on[1]))}`, (r) => live(r) && Number(r.get('Forecast exit date')) === Number(on[1])];   // from a workstream's Next exit (P2-004)
     if (!tests[ui.filter]) ui.filter = 'all';
     const q = ui.q.toLowerCase();
     const match = (r) => !q || ['TSA ID', 'Service name', 'Provider service owner', 'Recipient service owner', 'Workstream'].some((c) => String(r.get(c)).toLowerCase().includes(q));
@@ -142,6 +143,11 @@ function detailPanel(ctx, rec) {
       if (!id) { toast('A service needs a TSA ID: without one it drops off the register. To end a service, set its status to Exited or Terminated.', true); return; }
       if (store.records(T).some((r) => r.i !== rec.i && String(r.get('TSA ID')).trim().toLowerCase() === id.toLowerCase())) { toast(`${id} is already used by another service.`, true); return; }
       ch['TSA ID'] = id;
+    }
+    if (Number(ch['Actual exit date'])) {   // P3-020, N-R4-09
+      const ax = Number(ch['Actual exit date']), close = Number(store.names.CloseDate) || 0, today = asOf(store.names);
+      if (close && ax < close) { toast(`The actual exit date (${fmtDate(ax)}) is before closing (${fmtDate(close)}). A service can only exit after it starts.`, true); return; }
+      if (ax > today) { toast(`The actual exit date (${fmtDate(ax)}) is in the future. Type it once the service has exited; until then use Forecast exit date.`, true); return; }
     }
     if (ch['Service name'] && dupName(store, ch['Service name'], rec.i)) { toast(`Another service is already called "${ch['Service name']}". Give this one a different name.`, true); return; }
     const oldF = Number(rec.get('Forecast exit date')) || 0;

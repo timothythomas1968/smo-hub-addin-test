@@ -3,9 +3,9 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox } from './util.js?v=0.17.1.20261222212918';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.1.20261222212918';
-import { ptOn, markupRule } from './findata.js?v=0.17.1.20261222212918';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.2.20261223000959';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.2.20261223000959';
+import { ptOn, markupRule } from './findata.js?v=0.17.2.20261223000959';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -114,7 +114,7 @@ export function openDateChange(ctx, rec, proposed, opts = {}) {
   const imp = h('div.banner.info', { style: { margin: '8px 0 0' } });
   const show = () => {
     const to = isoToSerial(date.value);
-    const bad = to ? exitDateProblem(store, to) : '';
+    const bad = date.bad ? dateProblem(date.typed) : to ? exitDateProblem(store, to) : '';
     if (bad) { imp.replaceChildren(h('div', { style: { color: 'var(--r-fg)', fontWeight: 600 } }, bad)); return; }
     const i = impactOf(store, rec, planned, to);
     imp.replaceChildren(...(i.lines.length ? i.lines.map((l) => h('div', l)) : [h('div', 'Pick the new exit date to see the impact.')]),
@@ -248,23 +248,25 @@ export function openExtension(ctx) {
   const { store } = ctx;
   const n = store.names, sym = n.CcySym || '', T = asOf(n);
   const open = store.records('tblTSA').filter((r) => !['Exited', 'Terminated'].includes(r.get('Status')));
-  const months = h('input', { type: 'number', min: '1', max: '36', step: '1', value: String(Number(n.ExtMaxMonths) || 6), style: { width: '90px' }, 'aria-label': 'Months' });
+  const months = h('input', { type: 'number', min: '1', max: '60', step: '1', value: String(Number(n.ExtMaxMonths) || 6), style: { width: '90px' }, 'aria-label': 'Months' });
   const forums = (store.options({ h: 'Approval forum', t: 'I', dv: { name: 'L_Forum' } }) || []);
   const forum = h('select', { 'aria-label': 'Agreed at' }, forums.map((f) => h('option', { value: f }, f)));
   const def = forums.find((f) => /separation committee|steering/i.test(f)); if (def) forum.value = def;
   const chosen = new Set(open.filter((r) => r.get('Qualifies for extension') !== 'N').map((r) => r.i));
   const confirm = h('input', { type: 'checkbox', id: 'ext-ok' });
   const list = h('div', { style: { maxHeight: '38vh', overflowY: 'auto', border: '1px solid var(--line)', borderRadius: '8px' } });
+  const longStop = h('div.banner.warn', { style: { display: 'none' } });   // N-R4-08
   const total = h('div.small', { style: { fontWeight: 600 } });
   const draw = () => {
-    const m = Math.max(0, Math.round(Number(months.value) || 0));
-    let fees = 0;
+    const m = Math.max(0, Math.round(Number(months.value) || 0)), stop = Number(n.LongStop) || 0;
+    let fees = 0, past = 0;
     list.replaceChildren(...open.map((r) => {
       const from = Number(r.get('Planned exit date')) || Number(r.get('Initial end date')) || 0;
       const d = fromSerial(from), to = from ? Math.round(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, d.getUTCDate()) / 864e5 + 25569) : 0;
       const fee = from && m ? impactOf(store, r, from, to).fees : 0;   // with the contract's extension mark-ups (9 Dec 2026)
       const on = chosen.has(r.i), qual = r.get('Qualifies for extension') !== 'N';
       if (on) fees += fee;
+      if (on && m && stop && to > stop) past++;
       const notice = Number(r.get('On-time exit notice (days)'));
       const cb = h('input', { type: 'checkbox', checked: on, 'aria-label': r.get('TSA ID') });
       cb.addEventListener('change', () => { cb.checked ? chosen.add(r.i) : chosen.delete(r.i); draw(); });
@@ -272,6 +274,8 @@ export function openExtension(ctx) {
         h('span', { style: { flex: '1 1 auto', fontSize: '12.5px' } }, h('b', r.get('TSA ID')), ' ', r.get('Service name'), qual ? null : h('span.small', { style: { color: 'var(--a-fg)' } }, ' · not extendable under the contract'),
           h('div.small.muted', from ? `${fmtDate(from)} → ${fmtDate(to)} · ${fmtMoney(fee, sym)} more${notice ? ` · exit notice by ${fmtDate(to - notice)}` : ''}` : 'No planned exit date')));
     }));
+    longStop.style.display = past ? '' : 'none';
+    longStop.textContent = past ? `Past the long-stop date (${fmtDate(stop)}): ${plural(past, 'service')}. An exit after it needs a special approval.` : '';
     total.textContent = `${plural(chosen.size, 'service')} · about ${fmtMoney(fees, sym)} more in fees`;
   };
   months.addEventListener('input', draw);
@@ -301,7 +305,7 @@ export function openExtension(ctx) {
       h('p.small.muted', { style: { margin: 0 } }, EXTEND_HELP),
       h('div.banner.warn', h('b', 'Only apply this after management or Legal confirm the extension has been agreed. '), 'Every service you pick gets an approved change request in Change Requests, and its planned exit date moves.'),
       h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' } }, h('span.small', { style: { fontWeight: 600 } }, 'Extend by'), months, h('span.small', 'months'), h('span.small', { style: { fontWeight: 600, marginLeft: '12px' } }, 'Agreed at'), forum),
-      h('div.small', 'Services (all open services that qualify are picked):'), list, total,
+      h('div.small', 'Services (all open services that qualify are picked):'), list, total, longStop,
       h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px' } }, confirm, 'Management or Legal have confirmed the extension is agreed')),
     [h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Cancel'), go]);
   draw();

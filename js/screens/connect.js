@@ -1,8 +1,8 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam, fmtDate, localSerial, ed } from '../util.js?v=0.17.1.20261222212918';
-import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, siteAddress, settingsFromHub, PUBLISH_PARTS, publishParts } from '../connected.js?v=0.17.1.20261222212918';
-import { openReportImport } from '../wrimport.js?v=0.17.1.20261222212918';
+import { h, toast, plural, theTeam, fmtDate, localSerial, ed, askYes } from '../util.js?v=0.17.2.20261223000959';
+import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, siteAddress, settingsFromHub, PUBLISH_PARTS, publishParts } from '../connected.js?v=0.17.2.20261223000959';
+import { openReportImport } from '../wrimport.js?v=0.17.2.20261223000959';
 
 const ui = { subs: null, loading: false, error: '', busy: false, checked: 0 };
 // a time where the reader is, not in UTC
@@ -80,11 +80,20 @@ export default {
 
     const save = async () => {
       const v = Object.fromEntries(['tenant', 'client', 'site'].map((k) => [k, document.getElementById('cn-' + k).value.trim()]));
-      if (v.site) { const s = siteAddress(v.site); if (!s) { toast('The site address looks like https://yourcompany.sharepoint.com/sites/YourProject (or /teams/YourProject)', true); return; } v.site = s; }
+      const typedSite = v.site.replace(/[?#].*$/, '').replace(/\/+$/, ''); let sub = false;
+      if (v.site) { const s = siteAddress(v.site); sub = !!s && /\/(sites|teams)\/[^/]+\/(?!SitePages|Shared%20Documents|Shared Documents|Lists|_layouts|Forms)[^/]+/i.test(typedSite); if (!s) { toast('The site address looks like https://yourcompany.sharepoint.com/sites/YourProject (or /teams/YourProject)', true); return; } v.site = s; }
       const GUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-      if (!v.tenant && !v.client && !v.site) { toast('Fill in the three boxes first', true); return; }
+      if (!v.tenant && !v.client && !v.site) {   // all three cleared: the way to disconnect (XF-010)
+        if (!cfg.tenant && !cfg.client && !cfg.site) { toast('Fill in the three boxes first', true); return; }
+        if (!(await askYes('Disconnect this Hub?', 'The three boxes are empty. This Hub stops publishing, and leads keep seeing the last published copy. You can fill the boxes in again at any time.', 'Disconnect'))) { ctx.rerender(); return; }
+        await saveConnectConfig(store, Object.assign({}, v, cfg.auto === false ? { auto: false } : {})); ui.subs = null; toast('Disconnected'); ctx.rerender(); return;
+      }
       for (const [k, l] of [['tenant', 'Tenant ID'], ['client', 'Application (client) ID']]) if (v[k] && !GUID.test(v[k])) { toast(`The ${l} is 32 letters and numbers in five groups, like 1b2c3d4e-0000-0000-0000-000000000000. Copy it again from the Entra admin center.`, true); return; }
-      await saveConnectConfig(store, Object.assign({}, v, cfg.auto === false ? { auto: false } : {})); ui.subs = null; toast('Saved'); ctx.rerender();
+      const gaps = [['tenant', 'Tenant ID'], ['client', 'Application (client) ID'], ['site', 'SharePoint site address']].filter(([k]) => !v[k]).map(([, l]) => l);
+      if (gaps.length) { toast(`Still empty: ${gaps.join(' and ')}. All three are needed.`, true); return; }
+      if (v.tenant.toLowerCase() === v.client.toLowerCase()) { toast('The Tenant ID and the Application (client) ID are the same. They are two different numbers: check which one is in the wrong box.', true); return; }
+      if (sub) toast(`Saved. The address was cut back to the site, ${v.site}: TransitionSuite publishes to a site, not a sub-site or a page. If your lists are on a sub-site, ask your IT to put them on the site itself.`);
+      await saveConnectConfig(store, Object.assign({}, v, cfg.auto === false ? { auto: false } : {})); ui.subs = null; if (!sub) toast('Saved'); ctx.rerender();
     };
     const doPublish = async (btn) => {
       btn.disabled = true; btn.textContent = 'Publishing…';
@@ -145,7 +154,7 @@ export default {
 
     return h('div.page',
       h('div.page-head', h('div', h('h1', 'Connected level'),
-        h('p.lede', `For programmes on Microsoft 365 with Teams. ${theTeam().charAt(0).toUpperCase() + theTeam().slice(1)} publishes the Hub to the programme's SharePoint site; leads open their Teams tab or the web page to see the executive summary and Finance, send their workstream report and request changes. What they send waits here until you take it in.`))),
+        h('p.lede', `For programmes on Microsoft 365 with Teams. ${theTeam().charAt(0).toUpperCase() + theTeam().slice(1)} publishes the Hub to the programme's SharePoint site; leads open their Teams tab or the web page to see the executive summary (and Finance, if you publish it), send their workstream report and request changes. What they send waits here until you bring it in.`))),
       // four tiles (Tim, 14 Dec 2026): the site, the leads' web page and links, publishing, and what leads have sent
       h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(440px, 100%), 1fr))', gap: '16px', alignItems: 'start' } },
         h('section.card', { id: 'tile-site', style: { minWidth: 0 } }, h('h2.cap', '1. The programme site'),
@@ -169,14 +178,15 @@ export default {
         h('section.card', { id: 'tile-publish', style: { minWidth: 0 } }, h('h2.cap', '3. Publish the Hub'),
           h('p.small.muted', { style: { margin: '0 0 6px' } }, 'Leads see the Hub as it was when you last published.'),
           h('div.banner.info', { style: { margin: '0 0 6px' } },
-            h('strong', cfg.auto !== false ? 'Published every 5 minutes. ' : 'Automatic publishing is off. '),
+            h('strong', !ready ? 'Not connected yet. ' : cfg.auto !== false ? 'Published every 5 minutes. ' : 'Automatic publishing is off. '),
             'With Publish automatically ticked, the Hub is published every 5 minutes for as long as the panel stays open, whenever something has changed since the last publish (nothing is sent when nothing has changed). Keep the panel open: when the Hub is closed, or open without the panel, nothing is published.'),
-          h('p.small.muted', { style: { margin: '0 0 6px' } }, 'It also publishes when you open the Hub, when you set a new reporting date, after you take in reports and requests, and shortly after you type a comment on the executive summary or Finance. It never opens a sign-in window: if you need to sign in, it waits and says a publish is due. In Excel on the web, choose Publish now once each time you open the Hub. Publish now always publishes straight away.'),
+          h('p.small.muted', { style: { margin: '0 0 6px' } }, 'It also publishes when you open the Hub, when you set a new reporting date, after you bring in reports and requests, and shortly after you type a comment on the executive summary or Finance. It never opens a sign-in window: if you need to sign in, it waits and says a publish is due. In Excel on the web, choose Publish now once each time you open the Hub. Publish now always publishes straight away.'),
           // hover help on the switch (Tim, 9 Dec 2026): what it does, and when
           h('label.small', { title: AUTO_HELP, style: { display: 'flex', gap: '8px', alignItems: 'center', margin: '6px 0' } },
             h('input.cb-plain', { type: 'checkbox', checked: cfg.auto !== false || null, onchange: async (e) => { await saveConnectConfig(store, Object.assign({}, cfg, { auto: e.target.checked })); toast(e.target.checked ? 'Automatic publishing on' : 'Automatic publishing off: use Publish now'); ctx.rerender(); } }),
-            'Publish automatically', h('span.help-dot', { onclick: (e) => { e.preventDefault(); e.stopPropagation(); toast(AUTO_HELP); },   // it explains; it never changes the tick (XF-012)
+            'Publish automatically', h('span.help-dot', { role: 'button', tabindex: '0', onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }, onclick: (e) => { e.preventDefault(); e.stopPropagation(); const b = document.getElementById('auto-help'); if (b) b.hidden = !b.hidden; },   // it explains; it never changes the tick (XF-012)
               title: AUTO_HELP, 'aria-label': AUTO_HELP, style: { display: 'inline-flex', width: '16px', height: '16px', borderRadius: '50%', background: 'var(--line)', color: 'var(--ink-heading)', fontSize: '11px', fontWeight: 700, alignItems: 'center', justifyContent: 'center', cursor: 'help' } }, '?')),
+          h('div.banner.info.small', { id: 'auto-help', hidden: true, style: { margin: '0 0 6px' } }, AUTO_HELP),   // under the switch, so it covers nothing (N-R1-04)
           // what goes into the published copy (security review R4, Dec 2026): Finance off unless switched on
           h('fieldset', { style: { border: '1px solid var(--line)', borderRadius: '6px', padding: '8px 10px', margin: '8px 0' } },
             h('legend.small', { style: { fontWeight: 600, padding: '0 4px' } }, 'What leads and executives can see'),

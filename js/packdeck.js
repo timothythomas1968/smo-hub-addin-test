@@ -3,9 +3,9 @@
 // Built from the same figures as the pack on screen (pack.js records them as it draws), in direction B: a navy band, big numbers,
 // white space. Every content slide leads with its message, a sentence worked out from the figures, like a consultant's action title;
 // the evidence (cards, tables, a chart) sits below it. Everything stays native and editable: text, shapes, tables, charts.
-import { Deck, W, H } from './pptx.js?v=0.17.1.20261222212918';
-import { team, ed, unit } from './util.js?v=0.17.1.20261222212918';
-import { mshort } from './screens/health.js?v=0.17.1.20261222212918';
+import { Deck, W, H } from './pptx.js?v=0.17.2.20261223000959';
+import { team, ed, unit } from './util.js?v=0.17.2.20261223000959';
+import { mshort } from './screens/health.js?v=0.17.2.20261223000959';
 
 const NAVY = '003A70', NAVY2 = '0B4A87', INK = '212529', MUTED = '5A6573', HEAD = '3A4250', ONNAVY = 'C4D3E6', EYEBROW = '8FB8E6';
 const LINE = 'D5DCE5', SOFT = 'ECEFF3', BAND = 'F7F9FC', SEL = 'E6EEF7', BLUE = '007BFF';
@@ -157,9 +157,10 @@ export async function packDeck(model) {
   // TSA fees: the message, the years as tiles and a table, the quarters as a native chart (Edit Data in PowerPoint)
   function feesSlide(sec) {
     const f = sec.fees, m = (v) => money(v, f.sym), sh = (v) => mshort(Number(v) || 0, f.sym);
+    const WE = f.seller ? 'WE RECEIVE' : 'WE PAY';
     const yrs = f.years.filter(([, a, b]) => a || b);
-    const msg = yrs.length ? `Forward fees forecast ${yrs.map(([y, a]) => `${sh(a)} in ${y}`).join(' and ')}` + (yrs.some(([, , b]) => b) ? `; we receive ${sh(yrs.reduce((t, [, , b]) => t + (Number(b) || 0), 0))} for reverse services.` : '.') : 'No TSA fees recorded yet.';
-    const s = content(sec.src, sec.title, msg);
+    const msg = yrs.length ? `Forward fees forecast ${yrs.map(([y, a]) => `${sh(a)} in ${y}`).join(' and ')}` + (yrs.some(([, , b]) => b) ? `; ${f.seller ? 'we pay' : 'we receive'} ${sh(yrs.reduce((t, [, , b]) => t + (Number(b) || 0), 0))} for reverse services.` : '.') : 'No TSA fees recorded yet.';
+    const s = content('Invoiced, then forecast', sec.title, msg);
     const lw = 11.6;
     // one tile per year of the programme (Tim, 20 Nov 2026: up to five years): one column up to three years, then two columns
     const cols = yrs.length > 3 ? 2 : 1, tw = cols === 1 ? lw : (lw - 0.3) / 2, rows = Math.ceil(Math.min(yrs.length, 6) / cols);
@@ -167,12 +168,12 @@ export async function packDeck(model) {
       const xx = L + (i % cols) * (tw + 0.3), yy = TOP + Math.floor(i / cols) * 2.15;
       s.rect(xx, yy, tw, 1.85, { fill: 'FFFFFF', line: LINE, round: true });
       s.rect(xx, yy, 0.18, 1.85, { fill: NAVY, line: null });
-      s.text(xx + 0.6, yy + 0.2, tw - 1, 0.55, cols === 1 ? `${y} · FORWARD FEES (WE PAY)` : `${y} · WE PAY`, { size: 9, bold: true, color: MUTED });
+      s.text(xx + 0.6, yy + 0.2, tw - 1, 0.55, cols === 1 ? `${y} · FORWARD FEES (${WE})` : `${y} · ${WE}`, { size: 9, bold: true, color: MUTED });
       s.text(xx + 0.6, yy + 0.7, tw - 1, 1.0, m(a), { size: cols === 1 ? 22 : 18, bold: true, color: INK });
     });
     const ty = TOP + rows * 2.15 + 0.2;
     if (ty + 0.9 * (f.years.length + 1) < BOTTOM)
-      s.table(L, ty, [2.6, 4.5, 4.5], [['Year', 'We pay', 'We receive'], ...f.years.map(([y, a, b], i) => [y, { t: m(a), align: 'r', fill: i % 2 ? BAND : null }, { t: m(b), align: 'r', fill: i % 2 ? BAND : null }])], { size: 11, rowH: 0.8 });
+      s.table(L, ty, [2.6, 4.5, 4.5], [['Year', f.seller ? 'We receive' : 'We pay', f.seller ? 'We pay' : 'We receive'], ...f.years.map(([y, a, b], i) => [y, { t: m(a), align: 'r', fill: i % 2 ? BAND : null }, { t: m(b), align: 'r', fill: i % 2 ? BAND : null }])], { size: 11, rowH: 0.8 });
     const cx = L + lw + 0.9, cwid = R - cx;
     // by quarter while that fits (three years); a longer programme is shown by year, so the chart stays readable
     const byYear = f.quarters.length > 12;

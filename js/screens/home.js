@@ -1,9 +1,9 @@
 // Home: the month at a glance, built live from the workbook.
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.17.1.20261222212918';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate } from '../counts.js?v=0.17.1.20261222212918';
-import { readinessOf } from '../readiness.js?v=0.17.1.20261222212918';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.1.20261222212918';
-import * as C from '../connected.js?v=0.17.1.20261222212918';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.17.2.20261223000959';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate } from '../counts.js?v=0.17.2.20261223000959';
+import { readinessOf } from '../readiness.js?v=0.17.2.20261223000959';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.2.20261223000959';
+import * as C from '../connected.js?v=0.17.2.20261223000959';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's
@@ -97,7 +97,7 @@ export default {
       const mail = Object.fromEntries(store.records('tblPeople').map((r) => [r.get('Name'), r.get('Email')]));
       const leads = store.records('tblWorkstreams').filter((r) => r.get('Active (Y/N)') === 'Y').map((r) => r.get(side)).filter(Boolean);
       const to = [...new Set(leads.map((l) => mail[l]).filter(Boolean))];
-      const noWay = store.records('tblWorkstreams').filter((r) => r.get('Active (Y/N)') === 'Y' && r.get('Code') !== 'GOV' && !mail[r.get(side)]).map((r) => r.get('Code'));   // told, not left out in silence (P1-170)
+      const noWay = store.records('tblWorkstreams').filter((r) => r.get('Active (Y/N)') === 'Y' && !mail[r.get(side)]).map((r) => r.get('Code'));   // told, not left out in silence (P1-170)
       if (!to.length) { toast('No email addresses for the workstream leads yet: add them on the People sheet or in the set-up wizard', true); return; }
       const subj = `Workstream reports for ${periodLabel(RD)}`;
       // At the Connected level each lead gets their own link, opening on their workstream (Tim, 14 Dec 2026)

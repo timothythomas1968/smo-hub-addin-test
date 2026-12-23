@@ -7,3 +7,6 @@ export const SITE_DEFAULTS = {};
 // The level this build is for (security review R11, Dec 2026): 3 includes the Connected level; tools/build.py --level 2 makes a
 // build for Levels 1 and 2 with no sign-in, Graph or Teams files at all, and no Connected level screen.
 export const LEVEL = 3;
+
+// This copy's add-in ID, filled in by tools/build.py --id: a Hub opens its own add-in by itself, not another copy (autoopen.js).
+export const ADDIN_ID = 'bd363564-91bc-40c1-a3f6-31d090fce9d7';

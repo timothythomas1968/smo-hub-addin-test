@@ -2,13 +2,14 @@
 // one period of reports. Before a new period starts, the finished one is saved to the history (rows of values under the live rows on
 // Consolidated WS Reporting, as the sheet's own note says to do by hand); the first report of the new period then clears the old ones,
 // so last period's reports are never counted, or shown, as this period's.
-import { fromSerial, toSerial, periodStart, isUS } from './util.js?v=0.17.1.20261222212918';
+import { fromSerial, toSerial, periodStart, isUS } from './util.js?v=0.17.2.20261223000959';
 
 export const RSHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const T = 'tblStatus';
 const KEEP = ['Workstream', 'Period', 'Scope', 'RAG', 'Summary', 'Achievements', 'Next steps', 'Path to green', 'Escalations', 'Cost commentary', 'Shared summary', 'Entered by'];
 const mStart = (n) => { const d = fromSerial(n); return d ? toSerial(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) : 0; };
 const num = (v) => Number(v) || 0;
+const mKey = (n) => { const d = fromSerial(mStart(n)); return d ? `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}` : ''; };   // "2026-09"
 
 /** True when the reports on the sheet belong to an earlier period than the reporting date's. */
 export function reportsStale(store) {
@@ -27,12 +28,27 @@ export function statusFor(store, month) {
 }
 export const isStored = (store, month) => store.records(T).some((r) => !r.sugg('Period') && mStart(num(r.get('Period'))) === mStart(month));
 
+/** Who had reported in an earlier month, noted when it was saved to the history. A month saved before 0.17.2 has no note: those with
+ *  their own summary count. */
+export function reportedIn(store, month) {
+  const note = (store.src.getSetting('reports-in') || {})[mKey(month)];
+  if (Array.isArray(note)) return new Set(note);
+  return new Set(statusFor(store, month).filter((r) => !r.sugg('Summary') && String(r.get('Summary') || '').trim() && !/^\d+ live services?, \d+ exited\./.test(r.get('Summary'))).map((r) => String(r.get('Workstream'))));
+}
+async function noteReported(store, month) {
+  if (mStart(num(store.names.WR_Period)) !== mStart(month)) return;   // the sheet holds another month's reports
+  const codes = (store.names.WRS_WS || []).map(String), sums = store.names.WRS_Sum || [];
+  const was = store.src.getSetting('reports-in') || {}, inNow = codes.filter((c, i) => c && String(sums[i] ?? '').trim());
+  await store.src.setSetting('reports-in', { ...was, [mKey(month)]: inNow });
+}
+
 /** Save the reporting month's status to the history: every live row, as it reads now. A month saved again replaces its earlier copy
  *  (weekly and two-weekly programmes keep one entry a month, the latest). Returns how many workstreams were saved. */
 export async function saveHistory(store) {
   await store.need([T]);
   const RP = mStart(num(store.names.RD));
   const live = store.records(T).filter((r) => r.sugg('Period') && mStart(num(r.get('Period'))) === RP);
+  await noteReported(store, RP).catch(() => {});
   if (!live.length) return 0;
   const old = new Map(store.records(T).filter((r) => !r.sugg('Period') && mStart(num(r.get('Period'))) === RP).map((r) => [`${r.get('Workstream')}|${r.get('Scope') || 'Overall'}`, r.i]));
   await store.saveMany(T, live.map((r) => {

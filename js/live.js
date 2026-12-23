@@ -1,4 +1,4 @@
-import { asOf } from './util.js?v=0.17.1.20261222212918';
+import { asOf } from './util.js?v=0.17.2.20261223000959';
 // Live values in the edit forms: the same rules as the workbook formulas (workbook/builder/defs3.py),
 // so a score, status or due date changes as you type rather than only after Save.
 // calc: calculated columns (shown read-only). sugg: suggested columns, updated while the user has not typed over them.
@@ -41,7 +41,7 @@ export const LIVE = {
   tblPlan: {
     sugg: {
       'Actual start': (v) => (num(v('% complete')) > 0 ? v('Planned start') : ''),
-      'Actual finish': (v) => (num(v('% complete')) >= 1 ? v('Planned finish') : '')
+      'Actual finish': (v, store) => (num(v('% complete')) >= 1 ? Math.min(num(v('Planned finish')) || 1e9, asOf(store.names)) : '')   // never in the future (N-R5-03)
     },
     calc: {
       // A TSA exit row's status also depends on its tasks, so it only updates on Save.

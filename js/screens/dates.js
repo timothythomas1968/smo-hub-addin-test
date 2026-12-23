@@ -2,8 +2,8 @@
 // Restyled after the worksheet (Tim, 17 Nov 2026; brief 4.3): the same pastel event colours and the grey band behind the day names.
 // A day opens in a pop-up; items move by dragging them to another day, or with "Move to another date" in the pop-up,
 // by the Hub's date change rules (brief 4.4, daterules.js).
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, asOf, ed, dateBox, isoToSerial, fortnightly } from '../util.js?v=0.17.1.20261222212918';
-import { ruleFor, ruleText, moveItem, meetingMoves, calendarMoves, RULES } from '../daterules.js?v=0.17.1.20261222212918';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, asOf, ed, dateBox, isoToSerial, fortnightly } from '../util.js?v=0.17.2.20261223000959';
+import { ruleFor, ruleText, moveItem, meetingMoves, calendarMoves, RULES } from '../daterules.js?v=0.17.2.20261223000959';
 
 // [label, background, text]: keep in step with KD_COLOURS in workbook/builder/hub3_d.py (the worksheet Calendar)
 export const TYPES = {
@@ -175,7 +175,7 @@ export default {
     return h('div.page',
       h('div.page-head', h('div', h('h1', 'Calendar'),
         h('p.lede', 'Every date in the Hub: exits, notice deadlines, forums, interviews, obligations, RAID, plans and more. Select a day to see it, or drag an item to move it.'))),
-      typeTable(all, first, first + days - 1, rerender),
+      typeTable(all, first, first + days - 1, rerender, store.names),
       grid, side);
   }
 };
@@ -223,14 +223,17 @@ function dayPopup(ctx, d, list, movable) {
 }
 
 // The event types as a table with tick boxes (Tim, 2 Nov 2026): colour, name, this month and in total.
-function typeTable(all, from, to, rerender) {
+function typeTable(all, from, to, rerender, n = {}) {
+  // a part switched off in set-up has no line here (P1-125, P3-114)
+  const OFF = { obl: 'Use_OBL', obligation: 'Use_OBL', wo: 'Use_WO', workorder: 'Use_WO', plan: 'Use_SP', day1: 'Use_D1', d1: 'Use_D1', f100: 'Use_F100', reg: 'Use_REG', consent: 'Use_TPC', tpc: 'Use_TPC', data: 'Use_DR', dr: 'Use_DR', invoice: 'Use_INV', inv: 'Use_INV' };
+  const listed = Object.entries(TYPES).filter(([k]) => !(OFF[k] && n[OFF[k]] === 'N' && !all.some((e) => e.type === k)));
   const cnt = (k, inMonth) => all.filter((e) => e.type === k && (!inMonth || (e.d >= from && e.d <= to))).length;
   const allOn = Object.keys(TYPES).every((k) => !ui.off.has(k));
   return h('section.card', { style: { padding: '10px 14px' } },
     h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px' } }, h('h2.cap', { style: { flex: '1 1 auto' } }, 'Show on the calendar'),
       h('button.link-btn', { type: 'button', onclick: () => { if (allOn) Object.keys(TYPES).forEach((k) => ui.off.add(k)); else ui.off.clear(); rerender(); } }, allOn ? ed('Untick all') : ed('Tick all'))),
     h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '2px 18px' } },
-      Object.entries(TYPES).map(([k, [label, bg, fg]]) => {
+      listed.map(([k, [label, bg, fg]]) => {
         const id = 'kd-' + k;
         const cb = h('input.cb-plain', { type: 'checkbox', id, checked: !ui.off.has(k) });
         cb.addEventListener('change', () => { cb.checked ? ui.off.delete(k) : ui.off.add(k); rerender(); });

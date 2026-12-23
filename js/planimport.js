@@ -1,8 +1,8 @@
 // Import a plan (Tim, 17 Nov 2026; brief 4.7): the exit plan, the Day 1 plan or the First 100 days, from the programme
 // office's own Excel or .csv file. One import, three targets, through the general import wizard (importer.js).
-import { fmtDate, ed, plural, isUS } from './util.js?v=0.17.1.20261222212918';
-import { importWizard, parseDate, closest } from './importer.js?v=0.17.1.20261222212918';
-import { planNodes, loops } from './planimpact.js?v=0.17.1.20261222212918';
+import { fmtDate, ed, plural, isUS } from './util.js?v=0.17.2.20261223000959';
+import { importWizard, parseDate, closest } from './importer.js?v=0.17.2.20261223000959';
+import { planNodes, loops, knockOn, assess, withDates } from './planimpact.js?v=0.17.2.20261223000959';
 
 const F = (key, label, syn, extra = {}) => ({ key, label, syn, ...extra });
 const FIELDS = [
@@ -163,9 +163,20 @@ export function openPlanImport(ctx, target) {
     });
     // new rows go in as new (unhidden); matched rows as updates
     const news = list.filter((_, k) => plan[k].isNew), upds = list.filter((_, k) => !plan[k].isNew);
+    // which updated rows break the plan change rules, by name (XF-108): worked out against the plan as it was
+    const needCR = [];
+    if (target === 'plan' && upds.length) {
+      await store.need(['tblTSA']);
+      const nodes = planNodes(fresh), svc = store.records('tblTSA');
+      plan.filter((p) => !p.isNew).forEach(({ x, hubId }) => {
+        const mv = knockOn(nodes, hubId, x.start, x.finish); if (!mv.size) return;
+        const a = assess(nodes, mv, hubId, svc, store.names);
+        if (a.needsCR) needCR.push(`${hubId}: ${withDates(a.reasons[0], fmtDate)}${a.reasons.length > 1 ? ` (and ${plural(a.reasons.length - 1, 'other reason')})` : ''}`);
+      });
+    }
     if (upds.length) await store.saveMany(T.t, upds);
     for (const r of news) await store.save(T.t, r.i, r.changes, { unhide: true, force: true });
-    return `Imported ${plural(items.length, T.noun, T.many)}${mode === 'replace' ? ', in place of the template' : ''}. ${upds.length ? `${upds.length} updated, ` : ''}${news.length} added.${target === 'plan' && upds.length ? ' The updated rows took their dates straight from your file: the plan change rules and knock-on checks were not run. Check the exit plan for clashes, and raise a change request for any date that needs one.' : ''}`;
+    return `Imported ${plural(items.length, T.noun, T.many)}${mode === 'replace' ? ', in place of the template' : ''}. ${upds.length ? `${upds.length} updated, ` : ''}${news.length} added.${target === 'plan' && upds.length ? ' The updated rows took their dates straight from your file: nothing else in the plan was moved.' : ''}${needCR.length ? ` ${needCR.length === 1 ? 'This one needs' : 'These need'} a change request (Request a change): ${needCR.slice(0, 8).join(' ')}${needCR.length > 8 ? ` And ${needCR.length - 8} more.` : ''}` : target === 'plan' && upds.length ? ' None of them needs a change request.' : ''}`;
   };
 
   importWizard(ctx, {

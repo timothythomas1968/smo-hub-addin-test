@@ -5,8 +5,8 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth } from './util.js?v=0.17.1.20261222212918';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.1.20261222212918';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum } from './util.js?v=0.17.2.20261223000959';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.2.20261223000959';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -15,7 +15,7 @@ const SCALAR_NAMES = ['Today', 'RepFreq', 'RepDay', 'PlanXWS', 'PlanMSCR', 'RevP
   // this month's workflow ticks, shared with Home on the sheet (workbook v0.11)
   'QDone', 'QReq',   // set-up progress, the same cells Start Here shows
   'WF_Mark', 'WF_ToDo', 'WF_cal', 'WF_start', 'WF_cost', 'WF_inv', 'WF_ourinv', 'WF_cons', 'WF_pack', 'ConsentCap', 'TPC_OurTotal', 'ProgName', 'TeamName', 'TeamShort', 'BuyerName', 'SellerName', 'Perspective', 'HubOwner', 'SignDate', 'CloseDate', 'RepCcy', 'CcySym', 'Edition',
-  'RD', 'RP', 'LongStop', 'FEE_Start', 'MkPct1', 'MkPct2', 'MkPct3', 'MkPct4', 'MkCum1', 'MkCum2', 'MkCum3', 'FEE_MkSaved', 'InvC2S', 'InvC2B', 'PayTerms', 'DQ_Errors', 'DQ_Warnings', 'FeeCap', 'FEE_FwdFcTot', 'FEE_FwdActTot', 'FEE_Headroom', 'Use_D1', 'Use_F100', 'Use_XR', 'Use_OBL', 'Use_SP', 'Use_TPC', 'Use_DR', 'Use_WO', 'Use_INV', 'Use_SLA', 'Use_REG', 'Use_CL', 'Use_PT', 'Mod_CR', 'SpanEnd', 'SpanMonths', 'WR_Period', 'TS_Licensee', 'TS_Build', 'TS_Version'];
+  'RD', 'RP', 'LongStop', 'FEE_Start', 'MkPct1', 'MkPct2', 'MkPct3', 'MkPct4', 'MkCum1', 'MkCum2', 'MkCum3', 'FEE_MkSaved', 'InvC2S', 'InvC2B', 'PayTerms', 'DQ_Errors', 'DQ_Warnings', 'FeeCap', 'FEE_FwdFcTot', 'FEE_FwdActTot', 'FEE_Headroom', 'Use_D1', 'Use_F100', 'Use_XR', 'Use_OBL', 'Use_SP', 'Use_TPC', 'Use_DR', 'Use_WO', 'Use_INV', 'Use_SLA', 'Use_REG', 'Use_CL', 'Use_PT', 'Mod_CR', 'SpanEnd', 'SpanMonths', 'WR_Period', 'TS_Licensee', 'TS_Build', 'TS_Version', 'TS_AddinId'];
 const LIST_NAMES = ['WS_Code', 'WS_Name', 'WS_Active', 'L_People', 'TSA_ID', 'WRS_WS', 'WRS_Sum', 'TSA_NoTax', 'DCR_Key', 'DCR_Rule', 'MV_Forum', 'MV_From', 'MV_To', 'MD_Type', 'MD_Ref', 'MD_From', 'MD_New', 'MD_Pend'];
 // Columns that have no dropdown in the workbook but are easier to fill from a list.
 const FALLBACK_LISTS = { Workstream: 'WS_Code', Owner: 'L_People', 'TSA ID': 'TSA_ID' };
@@ -359,7 +359,7 @@ export class PreviewSource {
     for (let r = r1; r <= r2; r++) { const row = []; for (let c = c1; c <= c2; c++) { const v = cells[colName(c) + r]; row.push(v == null ? '' : v); } out.push(row); }
     return out;
   }
-  async writeNames(pairs) { pairs.forEach(([n, v]) => { this.snap.names[n] = v; }); }
+  async writeNames(pairs) { pairs.forEach(([n, v]) => { this.snap.names[n] = v; if (n === 'RD' && this.snap.names.WF_Mark) this.snap.names.WF_Mark = `Done ${fmtMonth(v)}`; }); }
   async writeNameItem(name, i, value) {
     const arr = this.snap.names[name] = [...(this.snap.names[name] || [])]; arr[i] = value;
     if (name === 'WS_Active') {   // the Lists table shows the answer: keep the preview's copy in step
@@ -580,8 +580,7 @@ export class Store {
   async refresh() {
     this.gen = (this.gen || 0) + 1;   // screens that cache plain-sheet ranges read them again
     Object.keys(this.t).forEach((n) => this.stale.add(n));
-    this.names = {};
-    await this.init();
+    await this.init();   // the names in use stay until the new ones are read, or a screen drawn meanwhile would lose them
   }
 
   has(name) { return !!this.t[name]; }
@@ -751,8 +750,10 @@ export class Store {
     const name0 = String(r.v[live] ?? '') || writes.map((w) => (w.col === live ? w.value : null)).find((v) => v != null && v !== '') || `row ${rowIndex + 1}`;
     // the ID first, then what it is, the sheet's own name, and dates as dates (P3-123, XF-024, XF-081)
     const idc = t.headers.findIndex((hd) => /(^|\s)ID$/.test(hd)), id = idc >= 0 && idc !== live ? String(r.v[idc] ?? '') : '';
-    const item = id && id !== name0 ? `${id}: ${name0}` : name0;
-    const say = (hd, v) => { const c = t.cols[hd]; return c && (c.f === 'date' || (c.dv && c.dv.date)) && Number(v) > 20000 ? fmtDate(Number(v)) : c && c.f === 'month' && Number(v) > 20000 ? fmtMonth(Number(v)) : c && c.f === 'pct' && v !== '' && v != null && !isNaN(Number(v)) ? `${Math.round(Number(v) * 1000) / 10}%` : short(v); };
+    // a person is named, with the role beside it: many people share one role (XF-081, N-R1-02)
+    const pn = name === 'tblPeople' && t.idx.Name != null ? String(r.v[t.idx.Name] ?? '') || String((writes.find((w) => w.col === t.idx.Name) || {}).value || '') : '';
+    const item = pn ? `${pn}${name0 && name0 !== pn ? ` (${name0})` : ''}` : id && id !== name0 ? `${id}: ${name0}` : name0;
+    const say = (hd, v) => { const c = t.cols[hd]; return c && (c.f === 'date' || (c.dv && c.dv.date)) && Number(v) > 20000 ? fmtDate(Number(v)) : c && c.f === 'month' && Number(v) > 20000 ? fmtMonth(Number(v)) : c && c.f === 'pct' && v !== '' && v != null && !isNaN(Number(v)) ? `${Math.round(Number(v) * 1000) / 10}%` : c && c.f === 'money' && v !== '' && v != null && !isNaN(Number(v)) ? fmtNum(Number(v)) : short(v); };
     return writes.map((w) => ({ where: logPlace(this.schema, name), item: short(item), field: t.headers[w.col], from: say(t.headers[w.col], r.v[w.col]), to: say(t.headers[w.col], w.value) }))
       .filter((e) => e.from !== e.to);
   }
@@ -799,13 +800,16 @@ export class Store {
   readNamesNow(list) { return this.src.readNames(list); }
   async _writeNames(pairs) {
     this.lastWrite = Date.now();
-    const before = pairs.map(([n]) => this.names[n]);
+    // an answer the panel hasn't read yet is read first, so the log has what it was (XF-044)
+    const unread = pairs.map(([n]) => n).filter((n) => !(n in this.names)), old = unread.length ? await this.src.readNames(unread).catch(() => ({})) : {};
+    const before = pairs.map(([n]) => (n in this.names ? this.names[n] : old[n]));
     await this.src.writeNames(pairs);
     this.lastWrite = Date.now();
     const say = (n, v) => { const f = (this.qText || {})[n] || []; return v !== '' && v != null && (f[1] === 'date' || /^(RD|WR_Period)$/.test(n)) && Number(v) > 20000 ? fmtDate(Number(v)) : v !== '' && v != null && f[1] === 'pct' ? `${Math.round(Number(v) * 1000) / 10}%` : String(v ?? ''); };
     const NAMED = { RD: 'Reporting date', WR_Period: 'Workstream reports are for' };
     await this.writeLog(pairs.map(([n, v], k) => { const label = NAMED[n] || (((this.qText || {})[n] || [])[0]) || n; return { where: 'Set-up answers', item: label.slice(0, 200), field: 'Answer', from: say(n, before[k]), to: say(n, v) }; }).filter((e) => e.from !== e.to));
     pairs.forEach(([n, v]) => { this.names[n] = v; });
+    if (this.src.kind !== 'excel' && this.src.snap) this.names.WF_Mark = this.src.snap.names.WF_Mark;
     Object.keys(this.t).forEach((t) => this.stale.add(t));
     this.namesRev = (this.namesRev || 0) + 1;
     // everything the workbook works out from an answer (the team's short name, the set-up count, the parts in use) is read again, so

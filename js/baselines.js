@@ -2,7 +2,7 @@
 // agrees the plan itself has changed. Nothing is overwritten: Baselines keeps every baseline (B0 is the contract as signed) and
 // Baseline History keeps the values each one held. A new baseline is saved as a Draft and becomes Current only once its
 // approving decision is Made on the Decisions log. Leads never re-baseline.
-import { h, toast, fmtDate, plural, isoToSerial, asOf, dateBox } from './util.js?v=0.17.1.20261222212918';
+import { h, toast, fmtDate, plural, isoToSerial, asOf, dateBox, askYes } from './util.js?v=0.17.2.20261223000959';
 
 const num = (v) => Number(v) || 0;
 const fwd = (store) => store.records('tblTSA').filter((r) => r.get('TSA ID') && r.get('Direction') !== 'Reverse');
@@ -129,6 +129,9 @@ export async function makeCurrent(ctx, rec) {
   const d = store.has('tblDecisions') ? store.records('tblDecisions').find((r) => r.get('Decision ID') === rec.get('Approving decision')) : null;
   if ((d ? d.get('Status') : rec.get('Decision status')) !== 'Made') { toast(`${rec.get('Approving decision') || 'Its decision'} is not Made yet. Record the decision on the Decisions log first.`, true); return; }
   const all = store.records('tblBaselines');
+  const used = all.find((r) => r.i !== rec.i && rec.get('Approving decision') && r.get('Approving decision') === rec.get('Approving decision'));   // N-R4-04
+  if (used) { toast(`${rec.get('Approving decision')} already approved ${used.get('Baseline ID') || used.get('Name')}. A new baseline needs its own decision: record one on the Decisions log and choose it here.`, true); return; }
+  if (!(await askYes('Make this the current baseline?', `Every report then measures against ${rec.get('Name')}. The current baseline is kept as Superseded.`, 'Make it current'))) return;
   const id = rec.get('Baseline ID') || 'B' + all.findIndex((r) => r.i === rec.i);
   try {
     for (const r of store.records('tblBaselines')) if (r.get('Status') === 'Current' && r.i !== rec.i) await store.save('tblBaselines', r.i, { Status: 'Superseded' });

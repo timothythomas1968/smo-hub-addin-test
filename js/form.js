@@ -1,15 +1,18 @@
 // Builds an edit form from the workbook's own column definitions (schema.json, generated from the builder).
 // Inputs (I) and suggested values (D) are editable; calculated columns (C) are shown read-only.
 // Values the workbook works out (scores, statuses, due dates) update as you type: see live.js.
-import { h, usDates, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.1.20261222212918';
-import { LIVE } from './live.js?v=0.17.1.20261222212918';
+import { h, usDates, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.2.20261223000959';
+import { LIVE } from './live.js?v=0.17.2.20261223000959';
 
-export function display(store, col, v) {
+export function display(store, col, v, rec) {
   if (v === '' || v == null) return '';
   const f = col ? col.f : 'text';
   if (f === 'date') return fmtDate(v);
   if (f === 'month') return fmtMonth(v);
-  if (f === 'money') return fmtMoney(v, store.names.CcySym || '');
+  if (f === 'money') {   // an amount in the item's own currency shows that currency (P3-092)
+    const own = rec && /invoice currency|own currency/i.test(col.h) ? String(rec.get('Currency') || '') : '';
+    return own && own !== String(store.names.RepCcy || '') ? `${fmtMoney(v, '')} ${own}` : fmtMoney(v, store.names.CcySym || '');
+  }
   if (f === 'pct') return Math.round(Number(v) * 100) + '%';
   return String(v);
 }
@@ -86,7 +89,7 @@ export function buildForm(store, table, rec, fields, opts = {}) {
 
     if (col.t === 'C' || spec.readonly) {
       wrap.replaceChild(h('span.field-label', label), lab);
-      const span = h('span.field-calc', display(store, col, raw) || '–');
+      const span = h('span.field-calc', display(store, col, raw, rec) || '–');
       const note = h('span.field-note', '');
       wrap.appendChild(span); wrap.appendChild(note);
       calcs.push({ h: spec.h, col, span, note });

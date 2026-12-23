@@ -1,18 +1,18 @@
 // The other registers (0.10 item 2): one screen design, set up per table. A searchable list with status filters,
 // and the same edit panel as the TSA register, built from the workbook's column definitions (schema.json).
 // Each has a worksheet behind it, so the workbook still works without the add-in.
-import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.1.20261222212918';
-import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.1.20261222212918';
-import { buildForm, personLabel } from '../form.js?v=0.17.1.20261222212918';
-import { LIVE } from '../live.js?v=0.17.1.20261222212918';
-import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.1.20261222212918';
-import { openReview, isNew } from '../crreview.js?v=0.17.1.20261222212918';
-import { makeServicesForm } from '../crformfile.js?v=0.17.1.20261222212918';
-import { openCRImport } from '../crimport.js?v=0.17.1.20261222212918';
-import { openReportImport } from '../wrimport.js?v=0.17.1.20261222212918';
-import * as CN from '../connected.js?v=0.17.1.20261222212918';
-import { requestLines } from '../crform.js?v=0.17.1.20261222212918';
-import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.1.20261222212918';
+import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.2.20261223000959';
+import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.2.20261223000959';
+import { buildForm, personLabel } from '../form.js?v=0.17.2.20261223000959';
+import { LIVE } from '../live.js?v=0.17.2.20261223000959';
+import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.2.20261223000959';
+import { openReview, isNew } from '../crreview.js?v=0.17.2.20261223000959';
+import { makeServicesForm } from '../crformfile.js?v=0.17.2.20261223000959';
+import { openCRImport } from '../crimport.js?v=0.17.2.20261223000959';
+import { openReportImport } from '../wrimport.js?v=0.17.2.20261223000959';
+import * as CN from '../connected.js?v=0.17.2.20261223000959';
+import { requestLines } from '../crform.js?v=0.17.2.20261223000959';
+import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.2.20261223000959';
 
 /** cfg: t (table), title, lede, id (ID column), name (title column), cols [[header, label, kind]], status (column),
  *  search [headers], use (set-up answer that switches the module on), late(r, T) for the "Overdue" filter. */
@@ -40,11 +40,11 @@ export function registerScreen(cfg) {
       statuses.forEach((s) => { tests['s:' + s] = [s, (r) => st(r) === s]; });
       if (!tests[ui.f]) ui.f = 'all';
       const q = ui.q.toLowerCase();
-      const match = (r) => !q || (cfg.search || [cfg.id, cfg.name]).some((c) => String(r.get(c)).toLowerCase().includes(q)) || cfg.cols.some(([hd, , kind]) => kind === 'month' && fmtMonth(r.get(hd)).toLowerCase().includes(q));
+      const match = (r) => !q || (cfg.search || [cfg.id, cfg.name]).some((c) => String(r.get(c)).toLowerCase().includes(q)) || cfg.cols.some(([hd, , kind]) => kind === 'month' && [fmtMonth(r.get(hd)), monthLong(r.get(hd))].some((x) => x.toLowerCase().includes(q)));
       const rows = all.filter(tests[ui.f][1]).filter(match);
       if (ui.selId != null) { const f = all.find((r) => String(r.get(cfg.id)) === String(ui.selId)); if (f) ui.sel = f.i; ui.selId = null; }
       let sel = all.find((r) => r.i === ui.sel) || null;   // selected by row: an ID is only known after the workbook recalculates
-      if (sel && !ui.adding && rows.length && !rows.includes(sel) && ui.f !== 'all') sel = null;   // hidden by the filter: show the first one shown instead
+      if (sel && !ui.adding && !rows.includes(sel)) sel = null;   // hidden by the filter: show the first one shown instead
       if (!sel && !ui.adding && rows.length) { sel = rows[0]; ui.sel = sel.i; }
       const rerender = () => ctx.rerender();
       let wsSel = null;
@@ -132,7 +132,7 @@ function leadPanel(ctx, cfg, rec) {
     if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
     // A consent agreed or refused today: record the response date too, unless one was typed
     if (/^(Agreed|Refused)$/.test(String(ch.Status || '')) && ok.includes('Date response received') && !rec.get('Date response received') && !('Date response received' in ch)) ch['Date response received'] = asOf(store.names);
-    try { if (!(await store.save(cfg.t, rec.i, ch))) { toast('Nothing changed'); return; } toast(`Sent: ${rec.get(cfg.id)}${ch.Status ? ' is now ' + ch.Status : ' updated'}. ${theTeam()}'s Hub takes it in the next time the panel runs.`, false, { label: 'OK', fn: () => {} }); ctx.rerender(); }
+    try { if (!(await store.save(cfg.t, rec.i, ch))) { toast('Nothing changed'); return; } toast(`Sent: ${rec.get(cfg.id)}${ch.Status ? ' is now ' + ch.Status : ' updated'}. ${theTeam().charAt(0).toUpperCase() + theTeam().slice(1)}'s Hub takes it in the next time the panel runs.`, false, { label: 'OK', fn: () => {} }); ctx.rerender(); }
     catch (e) { toast('Could not send: ' + (e.message || e), true); }
   };
   return h('aside.panel', { 'aria-label': 'Details' },
@@ -196,6 +196,7 @@ function addPanel(ctx, cfg, ui) {
 }
 
 const num = (v) => Number(v) || 0;
+const monthLong = (v) => { const d = Number(v) ? new Date((Number(v) - 25569) * 864e5) : null; return d ? `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getUTCMonth()]} ${d.getUTCFullYear()}` : ''; };
 const open = (r, c, done) => !done.includes(String(r.get(c)));
 
 export const PEOPLE_CFG = {

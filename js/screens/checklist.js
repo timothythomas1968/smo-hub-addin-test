@@ -1,9 +1,9 @@
 // Shared screen for the Day 1 checklist and the first 100 days plan: a long task list with
 // filters, a status you can change in the row, an edit panel, add and delete.
-import { pendingNote } from '../leadedits.js?v=0.17.1.20261222212918';
-import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.17.1.20261222212918';
-import { openPlanImport } from '../planimport.js?v=0.17.1.20261222212918';
-import { buildForm } from '../form.js?v=0.17.1.20261222212918';
+import { pendingNote } from '../leadedits.js?v=0.17.2.20261223000959';
+import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.17.2.20261223000959';
+import { openPlanImport } from '../planimport.js?v=0.17.2.20261223000959';
+import { buildForm } from '../form.js?v=0.17.2.20261223000959';
 
 export function checklist(cfg) {
   // cfg: { t, title, lede, id, dueLabel, extraTile(store, recs), lateTest(r, RD), statusTags }
@@ -176,6 +176,7 @@ export const day1 = checklist({
   t: 'tblDay1', use: 'Use_D1', title: 'Day 1 plan', id: 'D1 ID', dueLabel: 'Due',
   lede: (store) => {
     const RD = asOf(store.names), close = Number(store.names.CloseDate);
+    if (!close) return 'No closing date yet. Give it in the set-up wizard (The deal), and the due dates follow.';
     return RD < close ? `Everything that must be in place for closing on ${fmtDate(close)}: ${plural(close - RD, 'day')} to go.` : `The Day 1 checklist for closing on ${fmtDate(close)}.`;
   },
   lateTest: (r, RD) => !['Complete', 'Not required'].includes(r.get('Status')) && Number(r.get('Due date')) > 0 && Number(r.get('Due date')) < RD,
@@ -190,7 +191,7 @@ export const f100 = checklist({
   lede: (store) => {
     const RD = asOf(store.names), close = Number(store.names.CloseDate), day = RD - close;
     return 'What must be true in the first 100 days so the business is safe, secure and separate. '
-      + (day < 0 ? 'Starts at closing.' : day <= 100 ? `Day ${day} of 100.` : `The 100 days ended on ${fmtDate(close + 100)}.`);
+      + (!close ? 'No closing date yet: give it in the set-up wizard (The deal).' : day < 0 ? 'Starts at closing.' : day <= 100 ? `Day ${day} of 100.` : `The 100 days ended on ${fmtDate(close + 100)}.`);
   },
   lateTest: (r) => Number(r.get('Days late')) > 0 && !['Complete', 'Not required'].includes(r.get('Status')),
   extraTile: (store, recs) => {

@@ -1,7 +1,7 @@
 // Our invoice: the invoice we send the other party for the services we provide, built by the Our Invoice sheet.
 // Settings (month, currency, number, date, tax, payment details) and the other-charges log are edited here;
 // the invoice itself is shown as a printable page with the client's logo.
-import { h, fmtDate, fmtMonth, toast, printNode, isoToSerial, serialToIso, fromSerial, toSerial, fieldBox, dateBox, ed, readLogo, safeLogo, officeName } from '../util.js?v=0.17.1.20261222212918';
+import { h, fmtDate, fmtMonth, toast, printNode, isoToSerial, serialToIso, fromSerial, toSerial, fieldBox, dateBox, ed, readLogo, safeLogo, officeName, askYes } from '../util.js?v=0.17.2.20261223000959';
 
 const SHEET = 'Our Invoice';
 const OC0 = 20, OC1 = 119;
@@ -166,24 +166,36 @@ function build(ctx) {
   const ld = h('input', { type: 'text', placeholder: 'What the charge is for', style: inp() });
   const la = h('input', { type: 'number', step: '0.01', style: inp() });
   const lc = h('select', { style: inp() }, h('option', { value: '' }, n.RepCcy), [...new Set(store.options({ h: 'c', t: 'I', dv: { name: 'CcyCode' } }) || [])].filter((x) => x && x !== n.RepCcy).map((x) => h('option', { value: x }, x)));
+  if (ui.logEdit) { const x = log.find((y) => y.r === ui.logEdit); if (x) { lm.value = String(x.month); lr.value = x.ref; ld.value = x.desc; la.value = x.amt; lc.value = x.ccy === n.RepCcy ? '' : x.ccy; } else ui.logEdit = null; }
+  // a mistyped charge is put right here, not only on the sheet (XF-069, N-R4-12)
+  const removeCharge = async (x) => {
+    if (!(await askYes('Remove this charge?', `${fmtMonth(x.month)} · ${[x.ref, x.desc].filter(Boolean).join(' · ')} · ${money(x.amt, us)} ${x.ccy || n.RepCcy}. It comes off the log and off the invoice for that month.`, 'Remove it'))) return;
+    try { await store.writeCells(SHEET, ['J', 'K', 'L', 'M', 'N', ...(inCells ? ['O'] : [])].map((c0) => ({ addr: `${c0}${x.r}`, value: '' }))); ui.data = null; ui.logEdit = null; toast('Charge removed'); ctx.rerender(); }
+    catch (e) { toast('Could not remove it: ' + (e.message || e), true); }
+  };
   const addCharge = async () => {
     if (!ld.value.trim() || !la.value) { toast('Type a description and an amount', true); return; }
-    if (!nextRow) { toast('The charges log is full', true); return; }
+    if (Number(la.value) === 0) { toast('An amount of 0 adds nothing to the invoice. Type the amount.', true); return; }
+    if (!lr.value.trim() && !(await askYes('Add it without a reference?', 'The other party usually needs a reference (a work order or expense number) to match the charge.', 'Add without one', 'Go back'))) return;
+    if (Number(la.value) < 0 && !(await askYes('Add a credit?', `The amount is ${la.value}: it takes money off the invoice.`, 'Add the credit', 'Go back'))) return;
+    const row = ui.logEdit || nextRow;
+    if (!row) { toast('The charges log is full', true); return; }
     try {
-      await store.writeCells(SHEET, [{ addr: `J${nextRow}`, value: Number(lm.value) }, { addr: `K${nextRow}`, value: lr.value.trim() }, { addr: `L${nextRow}`, value: ld.value.trim() }, { addr: `M${nextRow}`, value: Number(la.value) }, { addr: `N${nextRow}`, value: lc.value.trim() }]);
-      ui.data = null; ui.logAdd = false; toast('Charge added'); ctx.rerender();
+      await store.writeCells(SHEET, [{ addr: `J${row}`, value: Number(lm.value) }, { addr: `K${row}`, value: lr.value.trim() }, { addr: `L${row}`, value: ld.value.trim() }, { addr: `M${row}`, value: Number(la.value) }, { addr: `N${row}`, value: lc.value.trim() }]);
+      const ed0 = ui.logEdit; ui.data = null; ui.logAdd = false; ui.logEdit = null; toast(ed0 ? 'Charge changed' : 'Charge added'); ctx.rerender();
     } catch (e) { toast('Could not add: ' + (e.message || e), true); }
   };
   const logCard = h('div.card',
     h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' } }, h('h2.cap', { style: { flex: '1 1 auto' } }, 'Other charges log'),
-      h('button.btn.btn-sm', { type: 'button', onclick: () => { ui.logAdd = !ui.logAdd; ctx.rerender(); } }, ui.logAdd ? 'Cancel' : '+ Add a charge')),
+      h('button.btn.btn-sm', { type: 'button', onclick: () => { ui.logAdd = !ui.logAdd; ui.logEdit = null; ctx.rerender(); } }, ui.logAdd ? 'Cancel' : '+ Add a charge')),
     h('p.small.muted', { style: { margin: '0 0 8px' } }, 'Work orders, pass-through and out-of-pocket charges. Charges for the chosen month and currency become lines on the invoice.'),
     ui.logAdd ? h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px', marginBottom: '10px' } },
       fld('Service month', lm), fld('Reference', lr), fld('Description', ld), fld('Amount', la), fld('Currency (blank = ' + n.RepCcy + ')', lc),
-      h('div', { style: { display: 'flex', alignItems: 'flex-end' } }, h('button.btn.btn-primary', { type: 'button', onclick: addCharge }, 'Add'))) : null,
-    log.length ? h('table.grid', h('thead', h('tr', ['Month', 'Reference', 'Description', 'Amount', 'Ccy'].map((x, i) => h('th', { style: i === 3 ? { textAlign: 'right' } : null }, x)))),
+      h('div', { style: { display: 'flex', alignItems: 'flex-end' } }, h('button.btn.btn-primary', { type: 'button', onclick: addCharge }, ui.logEdit ? 'Save' : 'Add'))) : null,
+    log.length ? h('div', { style: { overflowX: 'auto' } }, h('table.grid', h('thead', h('tr', ['Month', 'Reference', 'Description', 'Amount', 'Ccy', ''].map((x, i) => h('th', { style: i === 3 ? { textAlign: 'right' } : null }, x)))),
       h('tbody', log.map((x) => h('tr', { style: Number(x.month) === Number(c('K5')) ? null : { opacity: 0.6 } },
-        h('td.nowrap', fmtMonth(x.month)), h('td', x.ref), h('td', x.desc), h('td.num', money(x.amt, us)), h('td', x.ccy || n.RepCcy)))))
+        h('td.nowrap', fmtMonth(x.month)), h('td', x.ref), h('td', x.desc), h('td.num', money(x.amt, us)), h('td', x.ccy || n.RepCcy),
+        h('td.nowrap', h('button.link-btn', { type: 'button', 'aria-label': `Change ${x.desc}`, onclick: () => { ui.logAdd = true; ui.logEdit = x.r; ctx.rerender(); } }, 'Change'), ' ', h('button.link-btn', { type: 'button', 'aria-label': `Remove ${x.desc}`, onclick: () => removeCharge(x) }, 'Remove')))))))
       : h('p.small.muted', 'No charges yet.'));
 
   const print = () => printNode(invoice, `Invoice ${c('K7') || ''} ${fmtMonth(c('K5')) || ''}`.trim());

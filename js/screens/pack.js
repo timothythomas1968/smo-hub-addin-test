@@ -1,9 +1,9 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.1.20261222212918';
-import { packDeck } from '../packdeck.js?v=0.17.1.20261222212918';
-import { financeData } from '../findata.js?v=0.17.1.20261222212918';
-import { countTests, serviceCounts, COUNT_RULES } from '../counts.js?v=0.17.1.20261222212918';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.2.20261223000959';
+import { packDeck } from '../packdeck.js?v=0.17.2.20261223000959';
+import { financeData } from '../findata.js?v=0.17.2.20261223000959';
+import { countTests, serviceCounts, COUNT_RULES, feeSides } from '../counts.js?v=0.17.2.20261223000959';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -117,7 +117,7 @@ function buildPack(store, f, on, commentary, go) {
   let curSec = null;
   const note = (text) => { if (curSec && text) curSec.items.push({ text }); };
   const cap = (t, src) => { curSec = { title: t, src, items: [] }; model.sections.push(curSec); return capEl(t, src); };
-  const capEl = (t, src) => h('div', { style: { margin: '22px 0 8px', display: 'flex', alignItems: 'baseline', gap: '10px', borderBottom: '2px solid var(--navy)', paddingBottom: '4px' } },
+  const capEl = (t, src) => h('div.pack-cap', { style: { margin: '22px 0 8px', display: 'flex', alignItems: 'baseline', gap: '10px', borderBottom: '2px solid var(--navy)', paddingBottom: '4px' } },
     h('h3', { style: { margin: 0, fontSize: '13px', letterSpacing: '.8px', color: 'var(--navy)' } }, t.toUpperCase()), src ? h('span.small.muted', src) : null);
   const chip = (v, cls) => h('span.chip', { class: cls || v }, v);
   const table = (heads, rows, empty) => { if (curSec) curSec.items.push({ heads, rows: rows.map((r) => r.map(cellOut)), empty }); return tableEl(heads, rows, empty); };
@@ -149,7 +149,7 @@ function buildPack(store, f, on, commentary, go) {
     parts.push(cap('Workstream status', `Consolidated WS Reporting, ${fmtMonth(per)}`));
     curSec.status = cur.map((r) => ({ ws: wsName[r.get('Workstream')] || r.get('Workstream'), rag: r.get('RAG') || '', text: (shared ? r.get('Shared summary') : r.get('Summary')) || '', path: ['Amber', 'Red'].includes(r.get('RAG')) ? r.get('Path to green') || '' : '' }));
     parts.push(h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px 18px' } },
-      cur.map((r) => h('div', { style: { display: 'flex', gap: '8px', alignItems: 'flex-start', padding: '6px 0', borderBottom: '1px solid var(--line-soft)' } },
+      cur.map((r) => h('div.pack-ws', { style: { display: 'flex', gap: '8px', alignItems: 'flex-start', padding: '6px 0', borderBottom: '1px solid var(--line-soft)' } },
         h('span', { style: { width: '62px', flex: '0 0 62px' } }, chip(r.get('RAG') || '–')),
         h('div', { style: { minWidth: 0 } }, h('div', { style: { fontWeight: 600, fontSize: '12.5px' } }, drill(wsName[r.get('Workstream')] || r.get('Workstream'), 'report', { ws: r.get('Workstream') })),
           h('div.small', { style: { color: 'var(--heading)' } }, shared ? r.get('Shared summary') : r.get('Summary')),
@@ -259,7 +259,7 @@ function costSection(store, tsa, cap, rec, drill = (t) => t) {
   // the same month-by-month figures as Finance and the executive summary (findata.js): invoiced where a month is invoiced,
   // else the forecast, with mark-ups, extensions and the programme's whole span. Before 0.12.9 the pack estimated them here.
   const monthKey = (d) => d.getUTCFullYear() * 12 + d.getUTCMonth();
-  const F = financeData(store), months = {};
+  const SD = feeSides(store), F = financeData(store), months = {};
   F.burn.forEach((b) => { const d = fromSerial(b.m); if (!d || (!b.fees && !b.rev)) return; months[monthKey(d)] = { f: b.fees, r: b.rev }; });
   const keys = Object.keys(months).map(Number).sort((a, b) => a - b);
   if (!keys.length) return [cap('TSA fees', ''), h('p.small.muted', 'No fees in the register yet.')];
@@ -272,7 +272,7 @@ function costSection(store, tsa, cap, rec, drill = (t) => t) {
   });
   const fm = (v) => fmtMoney(v, sym);
   const yt = h('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' } },
-    h('thead', h('tr', ['Year', 'Forward fees we pay (invoiced, then forecast)', 'Reverse fees we receive'].map((x, i) => h('th', { style: { textAlign: i ? 'right' : 'left', color: 'var(--muted)', fontSize: '11px', padding: '4px 6px', borderBottom: '1px solid var(--line)' } }, x)))),
+    h('thead', h('tr', ['Year', `Forward fees ${SD.fwdHow} (invoiced, then forecast)`, `Reverse fees ${SD.revHow}`].map((x, i) => h('th', { style: { textAlign: i ? 'right' : 'left', color: 'var(--muted)', fontSize: '11px', padding: '4px 6px', borderBottom: '1px solid var(--line)' } }, x)))),
     h('tbody', Object.entries(years).map(([y, v]) => h('tr', [drill(y, 'finance', { year: Number(y) }), fm(v.f), fm(v.r)].map((c, i) => h('td', { style: { textAlign: i ? 'right' : 'left', padding: '6px', borderBottom: '1px solid var(--line-soft)' } }, c))))));
   // bar chart
   // by quarter while that fits (three years); a longer programme is charted by year (Tim, 20 Nov 2026: up to five years)
@@ -297,8 +297,8 @@ function costSection(store, tsa, cap, rec, drill = (t) => t) {
     el('text', { x: x + bw * 0.35, y: H - 8, 'text-anchor': 'middle', 'font-size': 10, fill: '#5A6573' }, q);
   });
   const capNode = cap('TSA fees', 'Months already invoiced at the invoiced amount, later months at the forecast. Finance\'s Forecast column is the forecast for every month, so the two can differ a little');
-  if (rec) rec({ sym, years: Object.entries(years).map(([y, v]) => [y, v.f, v.r]), quarters: qs.map(([q, v]) => [q, v.past ? v.v : 0, v.past ? 0 : v.v]) });
-  const more = h('div.small', { style: { marginTop: '6px' } }, drill('Open the full financial analysis (Finance) ›', 'finance', {}));
+  if (rec) rec({ sym, seller: SD.seller, years: Object.entries(years).map(([y, v]) => [y, v.f, v.r]), quarters: qs.map(([q, v]) => [q, v.past ? v.v : 0, v.past ? 0 : v.v]) });
+  const more = h('div.small.no-print', { style: { marginTop: '6px' } }, drill('Open the full financial analysis (Finance) ›', 'finance', {}));
   // pass-through expenses and the baseline the figures measure against (P7)
   const extra = [];
   if (F.pt.length) {
@@ -306,7 +306,7 @@ function costSection(store, tsa, cap, rec, drill = (t) => t) {
     extra.push(h('div.small', { style: { marginTop: '8px' } }, h('b', 'Pass-through on top of the fees: '),
       byY.map((y) => `${y.key} ${fmtMoney(Math.round(y.pt), sym)}`).join(' · '), ` · ${plural(F.pt.length, 'charge')}`,
       F.pt.some((p) => p.after === 'Check') ? ` · ${F.pt.filter((p) => p.after === 'Check').map((p) => p.id).join(', ')} ${F.pt.filter((p) => p.after === 'Check').length === 1 ? 'runs' : 'run'} past the exit` : ''));
-    if (rec) rec({ sym, years: Object.entries(years).map(([y, v]) => [y, v.f, v.r]), quarters: qs.map(([q, v]) => [q, v.past ? v.v : 0, v.past ? 0 : v.v]), pt: byY.map((y) => [String(y.key), Math.round(y.pt)]) });
+    if (rec) rec({ sym, seller: SD.seller, years: Object.entries(years).map(([y, v]) => [y, v.f, v.r]), quarters: qs.map(([q, v]) => [q, v.past ? v.v : 0, v.past ? 0 : v.v]), pt: byY.map((y) => [String(y.key), Math.round(y.pt)]) });
   }
   if (F.baseline && F.baseline.original) extra.push(h('div.small.muted', { style: { marginTop: '4px' } }, `Against baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}: ${F.baseline.reason || F.baseline.name}`));
   return [capNode, yt, ...extra, more,
