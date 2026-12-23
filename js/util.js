@@ -293,6 +293,7 @@ export function installGuards() {
   if (window.__tsGuards) return; window.__tsGuards = true;
   document.addEventListener('click', (e) => {
     const t = e.target && e.target.closest ? e.target : null; if (!t) return;
+    if (t.closest('.pick-pop') || (t.matches('select') && t.closest('tr.pick'))) return;   // choosing from a drop-down: its change is what counts
     const btn = t.closest('button.btn');
     if (btn && (btn.classList.contains('btn-primary') || /^(Save|Send|Add|Set|Approve|Reject|Apply|Raise)\b/.test(btn.textContent)) && [blockBadDate, blockBadNumber].some((f) => f(btn.closest('.modal, .panel') || document.getElementById('main') || document))) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     // unsaved edits: leaving by another row, a filter, Add or the menu asks first (XF-083, P1-138)
@@ -300,7 +301,7 @@ export function installGuards() {
     // whatever that button does. New screens only need data-form on the box that holds the form.
     const typedIn = [...new Set(unsaved().map((x) => x.closest('[data-form], .panel')).filter(Boolean))];
     const away = typedIn.length && !typedIn.some((s) => s.contains(t)) ? t.closest('button, a[href], [role=tab], .plan-row') : null;
-    const outside = away && !away.closest('.top-date, .icon-btn, .toast, .nav-group, .skip-link, .to-list, .mini-cal, .hint-wide, summary') ? away : null;
+    const outside = away && !away.closest('.pick-pop, .top-date, .icon-btn, .toast, .nav-group, .skip-link, .to-list, .mini-cal, .hint-wide, summary') ? away : null;
     const dim = t.matches('.drawer-back') && unsaved().length ? t : null;   // the dimmed area beside a drawer closes it
     const leave = outside || dim || t.closest('.nav-item, tr.pick, .item-main, .fchip, .tab, .drawer-x, .filters input, .filters label, input.search, .drill, [data-leaves]') || (btn && /^\+ /.test(btn.textContent) ? btn : null);
     if (leave && !leave.__go && !leave.closest('[data-stays]') && !leave.matches('.panel .tab') && !document.querySelector('.modal-back')) {
@@ -320,7 +321,7 @@ export function installGuards() {
   }, true);
   // a window with typing in it asks before Escape or a click beside it closes it; Escape also closes one the cursor is not in
   const top = () => [...document.querySelectorAll('body > .modal-back')].pop();
-  const askWindow = (m) => askLeave({ click() { m.remove(); } }, null, 'If you close this window, what you typed in it is lost.');
+  const askWindow = (m) => askLeave({ click() { if (m.__cancel) m.__cancel.click(); else m.remove(); } }, null, 'If you close this window, what you typed in it is lost.');
   document.addEventListener('click', (e) => { const m = top(); if (m && e.target === m && m.__typed) { e.preventDefault(); e.stopImmediatePropagation(); askWindow(m); } }, true);
   document.addEventListener('keydown', (e) => {
     const m = e.key === 'Escape' ? top() : null; if (!m || document.querySelector('.mini-cal')) return;
@@ -335,7 +336,8 @@ export function installGuards() {
     s.__go = true; s.click = () => { delete s.click; s.value = want; s.dispatchEvent(new Event('input', { bubbles: true })); s.__go = false; }; askLeave(s, () => { delete s.click; s.__go = false; });
   }, true);
   // a drop-down that filters the list redraws the details: ask first, and put the old choice back meanwhile (XF-025)
-  const isFilter = (s) => s && s.matches && s.matches('select.search, .filters select') && !s.closest('.panel');
+  // so does a drop-down in a list row that saves at once (Status on the Day 1 and First 100 days plans, 0.17.4 re-test)
+  const isFilter = (s) => s && s.matches && s.matches('select.search, .filters select, tr.pick select') && !s.closest('.panel, [data-form]');
   ['focusin', 'mousedown'].forEach((ev) => document.addEventListener(ev, (e) => { if (isFilter(e.target)) e.target.__was = e.target.value; if (e.target.closest && e.target.closest('.panel .field, [data-unsaved]')) lastField = e.target; }, true));
   document.addEventListener('change', (e) => {
     const s = e.target; if (!isFilter(s) || s.__go || document.querySelector('.modal-back') || !unsaved().length) return;

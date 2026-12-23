@@ -1,10 +1,10 @@
 // Readiness interviews: up to four interviews per service, recorded on the Readiness Interview sheet
 // (one 17-row block per service, in TSA register order). Exit Readiness picks up the latest automatically.
-import { h, fmtDate, toast, plural, isoToSerial, serialToIso, theTeam, asOf, fieldBox, dateBox } from '../util.js?v=0.17.4.20261223044426';
-import { personLabel } from '../form.js?v=0.17.4.20261223044426';
-import { colName } from '../data.js?v=0.17.4.20261223044426';
-import { todaySerial } from './checklist.js?v=0.17.4.20261223044426';
-import { readinessOf } from '../readiness.js?v=0.17.4.20261223044426';
+import { h, fmtDate, toast, plural, isoToSerial, serialToIso, theTeam, asOf, fieldBox, dateBox, askUnsaved } from '../util.js?v=0.17.5.20261223113104';
+import { personLabel } from '../form.js?v=0.17.5.20261223113104';
+import { colName } from '../data.js?v=0.17.5.20261223113104';
+import { todaySerial } from './checklist.js?v=0.17.5.20261223113104';
+import { readinessOf } from '../readiness.js?v=0.17.5.20261223113104';
 
 const SHEET = 'Readiness Interview';
 const B0 = 22, BH = 17;
@@ -234,7 +234,7 @@ function interviewCard(ctx, sel, waive) {
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
         h('button.btn.btn-primary', { type: 'button', onclick: save }, `Save interview ${k + 1}`),
         h('button.btn', { type: 'button', onclick: () => store.showRange(SHEET, `B${b}:I${b + 15}`).catch((e) => toast(e.message, true)) }, 'Show in the worksheet'),
-        h('button.btn', { type: 'button', style: { marginLeft: 'auto' }, onclick: () => setWaive({ ['r' + (k + 1)]: true }) }, `Click here if interview ${k + 1} is not needed`)),
+        h('button.btn', { type: 'button', style: { marginLeft: 'auto' }, onclick: async () => { if (E.dirty && !(await askUnsaved('Marking this interview as not needed clears what you typed for it.'))) return; setWaive({ ['r' + (k + 1)]: true }); } }, `Click here if interview ${k + 1} is not needed`)),
       h('span.small.muted', '"Others present" and "not needed" are kept with the workbook\'s add-in settings for now; the next workbook version gives them their own cells.'));
 
   return h('div', head, body);

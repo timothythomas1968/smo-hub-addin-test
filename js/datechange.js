@@ -3,9 +3,9 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.4.20261223044426';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.4.20261223044426';
-import { ptOn, markupRule } from './findata.js?v=0.17.4.20261223044426';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.5.20261223113104';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.5.20261223113104';
+import { ptOn, markupRule } from './findata.js?v=0.17.5.20261223113104';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -308,5 +308,6 @@ export function openExtension(ctx) {
       h('div.small', 'Services (all open services that qualify are picked):'), list, total, longStop,
       h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px' } }, confirm, 'Management or Legal have confirmed the extension is agreed')),
     [h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Cancel'), go]);
+  ['input', 'change'].forEach((ev) => back.addEventListener(ev, () => { back.__typed = true; }));   // asks before Escape or a click outside loses the choices
   draw();
 }

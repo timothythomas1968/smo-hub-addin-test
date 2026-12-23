@@ -1,11 +1,11 @@
 // Exit plan: the Plan & Gantt register drawn as a Gantt chart, grouped by service, with an edit panel.
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.17.4.20261223044426';
-import { buildForm } from '../form.js?v=0.17.4.20261223044426';
-import { openPlanChange } from '../daterules.js?v=0.17.4.20261223044426';
-import { openPlanImport } from '../planimport.js?v=0.17.4.20261223044426';
-import { planLate } from '../counts.js?v=0.17.4.20261223044426';
-import { openDateChange } from '../datechange.js?v=0.17.4.20261223044426';
-import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.4.20261223044426';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.17.5.20261223113104';
+import { buildForm } from '../form.js?v=0.17.5.20261223113104';
+import { openPlanChange } from '../daterules.js?v=0.17.5.20261223113104';
+import { openPlanImport } from '../planimport.js?v=0.17.5.20261223113104';
+import { planLate } from '../counts.js?v=0.17.5.20261223113104';
+import { openDateChange } from '../datechange.js?v=0.17.5.20261223113104';
+import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.5.20261223113104';
 
 const T = 'tblPlan';
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -254,7 +254,7 @@ function editPanel(ctx, r) {
     const late = [['Actual start', as], ['Actual finish', af]].find(([k, d]) => k in ch && d > today);
     if (late) { toast(`${late[0]}: ${fmtDate(late[1])} is after today (${fmtDate(today)}). Type the date it happened${late[0] === 'Actual finish' ? ', or change Planned finish if that is what you expect' : ''}.`, true); return; }
     if (af && as && af < as && ('Actual finish' in ch || 'Actual start' in ch)) { toast(`The actual finish (${fmtDate(af)}) is before the actual start (${fmtDate(as)}). Put one of them right.`, true); return; }
-    if (at('% complete') >= 1 && 'Actual finish' in ch && !af) { toast('A finished activity needs the date it finished. Type it, or set % complete below 100.', true); return; }
+    if (at('% complete') >= 1 && ('Actual finish' in ch || '% complete' in ch) && !af) { toast('A finished activity needs the date it finished. Type it, or set % complete below 100.', true); return; }
     const dates = {};
     if (r.get('Type') !== 'TSA exit') ['Planned start', 'Planned finish'].forEach((k) => { if (k in ch) { dates[k] = ch[k]; delete ch[k]; } });
     try {

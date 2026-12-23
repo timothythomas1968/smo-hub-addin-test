@@ -2,7 +2,7 @@
 // one period of reports. Before a new period starts, the finished one is saved to the history (rows of values under the live rows on
 // Consolidated WS Reporting, as the sheet's own note says to do by hand); the first report of the new period then clears the old ones,
 // so last period's reports are never counted, or shown, as this period's.
-import { fromSerial, toSerial, periodStart, isUS } from './util.js?v=0.17.4.20261223044426';
+import { fromSerial, toSerial, periodStart, isUS } from './util.js?v=0.17.5.20261223113104';
 
 export const RSHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const T = 'tblStatus';
@@ -19,12 +19,21 @@ export function reportsStale(store) {
 
 /** One status row per workstream for a month: the live row while it is the reporting month, the stored one afterwards. */
 export function statusFor(store, month) {
-  const m = mStart(month), live = m === mStart(num(store.names.RD)), out = new Map();
+  // the live row is the month's own only while the Workstream Reports sheet does not already hold a later month's reports
+  const m = mStart(month), live = m === mStart(num(store.names.RD)) && mStart(num(store.names.WR_Period)) <= m, out = new Map();
   store.records(T).filter((r) => (r.get('Scope') || 'Overall') === 'Overall' && mStart(num(r.get('Period'))) === m).forEach((r) => {
     const ws = r.get('Workstream'), was = out.get(ws);
     if (!was || (live ? r.sugg('Period') && !was.sugg('Period') : !r.sugg('Period'))) out.set(ws, r);
   });
   return [...out.values()];
+}
+/** Every month's status up to the reporting month, one row per workstream per month. A month that has been saved to the history is on
+ *  the sheet twice while it is still the reporting month (live and stored), so counting the rows as they stand counted every
+ *  workstream twice (0.17.4 re-test, 23 Dec 2026). Every report reads the status through here. */
+export function statusRows(store) {
+  const RD = mStart(num(store.names.RD)), per = (r) => mStart(num(r.get('Period')));
+  const months = [...new Set(store.records(T).map(per))].filter((m) => m && (!RD || m <= RD)).sort((a, b) => a - b);
+  return months.flatMap((m) => statusFor(store, m));
 }
 export const isStored = (store, month) => store.records(T).some((r) => !r.sugg('Period') && mStart(num(r.get('Period'))) === mStart(month));
 

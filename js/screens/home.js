@@ -1,9 +1,10 @@
 // Home: the month at a glance, built live from the workbook.
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail } from '../util.js?v=0.17.4.20261223044426';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate } from '../counts.js?v=0.17.4.20261223044426';
-import { readinessOf } from '../readiness.js?v=0.17.4.20261223044426';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.4.20261223044426';
-import * as C from '../connected.js?v=0.17.4.20261223044426';
+import { statusRows } from '../rollreports.js?v=0.17.5.20261223113104';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail } from '../util.js?v=0.17.5.20261223113104';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate } from '../counts.js?v=0.17.5.20261223113104';
+import { readinessOf } from '../readiness.js?v=0.17.5.20261223113104';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.5.20261223113104';
+import * as C from '../connected.js?v=0.17.5.20261223113104';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's
@@ -178,7 +179,7 @@ export default {
 
     // ---- workstream status from Consolidated WS Reporting (latest period, with trend against the one before)
     const wsName = Object.fromEntries(store.records('tblWorkstreams').map((r) => [r.get('Code'), r.get('Name')]));
-    const st = store.records('tblStatus').filter((r) => (r.get('Scope') || 'Overall') === 'Overall');
+    const st = statusRows(store);
     const periods = [...new Set(st.map((r) => Number(r.get('Period'))))].sort((a, b) => b - a);
     const cur = st.filter((r) => Number(r.get('Period')) === periods[0]);
     const prev = Object.fromEntries(st.filter((r) => Number(r.get('Period')) === periods[1]).map((r) => [r.get('Workstream'), r.get('RAG')]));

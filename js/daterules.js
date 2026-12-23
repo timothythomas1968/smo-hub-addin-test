@@ -6,8 +6,8 @@
 //   Rules            the exit plan change rules: the impact preview, then a logged forecast change or a change request
 //   CR               a Pending change request; the date moves only when the request is approved
 // Keep RULES in step with DATE_RULES in workbook/builder/lib3.py (the defaults, for workbooks that predate the table).
-import { h, toast, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.17.4.20261223044426';
-import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.17.4.20261223044426';
+import { h, toast, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.17.5.20261223113104';
+import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.17.5.20261223113104';
 
 export const RULES = {   // key: [calendar item, where the date comes from, default rule, note]
   deal: ['Closing and long-stop dates', 'Deal set-up (Start Here)', 'Fixed', 'A deal amendment, outside the Hub.'],
@@ -269,6 +269,11 @@ export function openPlanChange(ctx, id, finish, start, opts = {}) {
       verdict, warn,
       h('div.field', { style: { marginTop: '10px' } }, h('label.field-label', a.needsCR ? 'Reason (for the change forum)' : 'Reason (optional)'), reason)),
     [h('button.btn', { type: 'button', onclick: () => { back.remove(); if (opts.onCancel) opts.onCancel(); } }, 'Cancel'), go], true);
+  // Escape or a click outside is the same answer as Cancel, with the same message
+  const cancel = back.querySelector('.modal .btn:not(.btn-primary)');
+  back.__cancel = cancel;
+  back.addEventListener('click', (e) => { if (e.target === back) { e.stopImmediatePropagation(); cancel.click(); } }, true);
+  back.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); cancel.click(); } });
 }
 
 const rowsOf = (nodes, moves, fn) => [...moves].map(([k, mv]) => ({ i: nodes.get(k).i, changes: fn(mv) }));

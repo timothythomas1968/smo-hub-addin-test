@@ -1,8 +1,8 @@
 // Builds an edit form from the workbook's own column definitions (schema.json, generated from the builder).
 // Inputs (I) and suggested values (D) are editable; calculated columns (C) are shown read-only.
 // Values the workbook works out (scores, statuses, due dates) update as you type: see live.js.
-import { h, usDates, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.4.20261223044426';
-import { LIVE } from './live.js?v=0.17.4.20261223044426';
+import { h, usDates, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.5.20261223113104';
+import { LIVE } from './live.js?v=0.17.5.20261223113104';
 
 export function display(store, col, v, rec) {
   if (v === '' || v == null) return '';
@@ -53,7 +53,7 @@ export function buildForm(store, table, rec, fields, opts = {}) {
   // Recalculate the live values after any change.
   const recompute = (changedH) => {
     if (changedH && live.on && live.on[changedH]) {
-      live.on[changedH](current(changedH), (hd, v) => { const i = byH[hd]; if (i && String(i.get()) !== String(v)) { i.set(v); i.wrap.classList.add('dirty'); } }, current, store, (hd) => (byH[hd] ? byH[hd].raw : ''));
+      live.on[changedH](current(changedH), (hd, v) => { const i = byH[hd]; if (i && String(i.get()) !== String(v)) { i.set(v); i.mark(); } }, current, store, (hd) => (byH[hd] ? byH[hd].raw : ''));
     }
     for (const [hd, fn] of Object.entries(live.sugg || {})) {
       const i = byH[hd];
@@ -85,7 +85,11 @@ export function buildForm(store, table, rec, fields, opts = {}) {
     const lab = h('label.field-label', { for: id }, label, isSugg ? h('span.hint', 'suggested') : null);
     wrap.appendChild(lab);
     let get = null, set = null, el = null;
-    const markDirty = () => { wrap.classList.add('dirty'); wrap.classList.remove('is-sugg'); changed(spec.h); };
+    // what the box shows now; put back to what it was, it is not a change (0.17.4 re-test)
+    const seen = () => { return el.classList.contains('date-box') && el.bad ? 'unreadable: ' + el.typed : String(get()); };
+    const mark = () => { const same = pend === undefined && seen() === v0; wrap.classList.toggle('dirty', !same); wrap.classList.toggle('is-sugg', same && !!isSugg); };
+    const markDirty = () => { mark(); changed(spec.h); };
+    let v0 = '';
 
     if (col.t === 'C' || spec.readonly) {
       wrap.replaceChild(h('span.field-label', label), lab);
@@ -144,7 +148,8 @@ export function buildForm(store, table, rec, fields, opts = {}) {
       if ((el.tagName !== 'DIV' && el.tagName !== 'SPAN') || el.classList.contains('date-box')) { el.addEventListener('input', markDirty); el.addEventListener('change', markDirty); }
       wrap.appendChild(el);
       if (isScale) wrap.appendChild(h('span.field-note', SCALE_NOTE[spec.h] || '1 = lowest, 5 = highest'));
-      const entry = { h: spec.h, get, set, raw, wrap, sugg: isSugg || (!rec && col.t === 'D') };
+      v0 = seen();
+      const entry = { h: spec.h, get, set, raw, wrap, mark, sugg: isSugg || (!rec && col.t === 'D') };
       inputs.push(entry); byH[spec.h] = entry;
       if (pend !== undefined) wrap.classList.add('dirty');
     }

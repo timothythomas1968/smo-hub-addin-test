@@ -1,10 +1,11 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.4.20261223044426';
-import { packDeck } from '../packdeck.js?v=0.17.4.20261223044426';
-import { financeData } from '../findata.js?v=0.17.4.20261223044426';
-import { countTests, serviceCounts, COUNT_RULES, feeSides } from '../counts.js?v=0.17.4.20261223044426';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.4.20261223044426';
+import { statusRows } from '../rollreports.js?v=0.17.5.20261223113104';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.5.20261223113104';
+import { packDeck } from '../packdeck.js?v=0.17.5.20261223113104';
+import { financeData } from '../findata.js?v=0.17.5.20261223113104';
+import { countTests, serviceCounts, COUNT_RULES, feeSides } from '../counts.js?v=0.17.5.20261223113104';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.5.20261223113104';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -99,7 +100,7 @@ function buildPack(store, f, on, commentary, go) {
   const tsa = store.records('tblTSA');
   const live = tsa.filter((r) => !EXITED.has(r.get('Status')));
   const wsName = Object.fromEntries(store.records('tblWorkstreams').map((r) => [r.get('Code'), r.get('Name')]));
-  const st = store.records('tblStatus').filter((r) => (r.get('Scope') || 'Overall') === 'Overall');
+  const st = statusRows(store);
   const per = Math.max(0, ...st.map((r) => Number(r.get('Period')) || 0));
   const cur = st.filter((r) => Number(r.get('Period')) === per);
   const prog = cur.find((r) => r.get('Workstream') === ed('Programme'));
@@ -131,7 +132,7 @@ function buildPack(store, f, on, commentary, go) {
     ['Overall', prog ? prog.get('RAG') : '–', prog ? { Red: 'var(--r-fg)', Amber: 'var(--a-fg)', Green: 'var(--g-fg)' }[prog.get('RAG')] : null],
     ['Services closed', `${cnt.closed} of ${cnt.total}`],
     ['Closing in 90 days', String(cnt.soon) + (cnt.overdue ? ` (+${cnt.overdue} overdue)` : '')],
-    shared ? ['Decisions needed', String(decisions.length)] : ['Forward fees invoiced', fmtMoney(n.FEE_FwdActTot, sym)]
+    shared || n.Use_INV === 'N' ? ['Decisions needed', String(decisions.length)] : ['Forward fees invoiced', fmtMoney(n.FEE_FwdActTot, sym)]
   ];
   model.tiles = tiles.map(([l, v]) => [l, v]);
   const parts = [];

@@ -1,7 +1,7 @@
 // Set-up wizard: the Start Here questions, the people in each role, the services marked in the Library,
 // and the letterhead, in five steps. Every answer is written straight to the workbook cell the sheets use.
-import { h, fmtDate, toast, monthly, unit, reportingDates, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName, askYes } from '../util.js?v=0.17.4.20261223044426';
-import { buildForm, personLabel } from '../form.js?v=0.17.4.20261223044426';
+import { h, fmtDate, toast, monthly, unit, reportingDates, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName, askYes } from '../util.js?v=0.17.5.20261223113104';
+import { buildForm, personLabel } from '../form.js?v=0.17.5.20261223113104';
 
 const STEPS = [
   ['deal', 'The deal', ['About the programme', 'Key dates', 'Money']],
@@ -181,7 +181,12 @@ function questionsStep(ctx, groupNames, groups, relevant) {
   setTimeout(checkTerm);
   const qEl = (q) => {
     const cur = q.name in ui.edits ? ui.edits[q.name] : V[q.name];
-    const set = (v) => { ui.edits[q.name] = v; if (row) row.setAttribute('data-unsaved', '1'); };
+    // typed back to what the workbook holds is not a change; the two that save at once always count
+    const set = (v, bad) => {
+      const was = V[q.name], same = !bad && q.name in V && q.name !== 'ExtCount' && q.name !== 'Perspective' && (blank(v) ? blank(was) : !blank(was) && (String(v) === String(was).trim() || (typeof v === 'number' && Math.abs(v - Number(was)) < 1e-9)));
+      if (same) delete ui.edits[q.name]; else ui.edits[q.name] = v;
+      if (row) { if (same) row.removeAttribute('data-unsaved'); else row.setAttribute('data-unsaved', '1'); }
+    };
     let row = null;
     let el;
     if (!(q.name in V) && store.src && store.src.constructor && store.src.constructor.name === 'ExcelSource') {
@@ -200,7 +205,7 @@ function questionsStep(ctx, groupNames, groups, relevant) {
       el.addEventListener('change', () => { set(el.value); if (q.name === 'ExtCount') showExt(el.value); if (q.name === 'ExtCount' || q.name === 'Perspective') saveEdits(ctx).then(() => ctx.updateTop && ctx.updateTop()); });
     } else if (q.fmt === 'date') {
       el = dateBox(cur, { style: inp() });
-      el.addEventListener('input', () => { set(isoToSerial(el.value)); checkTerm(); });
+      el.addEventListener('input', () => { set(isoToSerial(el.value), el.bad); checkTerm(); });
     } else if (q.fmt === 'pct') {
       el = h('input', { type: 'number', step: '0.5', min: '0', max: '100', value: blank(cur) ? '' : String(Math.round(Number(cur) * 1000) / 10), style: inp() });
       el.addEventListener('input', () => set(el.value === '' ? '' : Number(el.value) / 100));

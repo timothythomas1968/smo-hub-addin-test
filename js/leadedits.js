@@ -1,4 +1,4 @@
-import { h, theTeam, fmtDate, localSerial } from './util.js?v=0.17.4.20261223044426';
+import { h, theTeam, fmtDate, localSerial } from './util.js?v=0.17.5.20261223113104';
 // What a workstream lead may change from the leads' page (Teams or the web page), and nothing else (Tim, 14 Dec 2026).
 // Leads see the plans, the TSA register, RAID and third parties read-only; they can set the status of an exit plan,
 // Day 1 or First 100 days item, and of a third-party consent. The leads' page sends each change as a submission;
