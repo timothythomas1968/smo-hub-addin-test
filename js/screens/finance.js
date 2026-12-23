@@ -1,13 +1,13 @@
 // Finance (Tim, 0.9.5 feedback): the Teams Finance report, inside the Hub. Read only, worked out live from the registers (findata.js):
 // TSA fees forecast for every year the programme runs, against the current plan or the original contract, the reverse services we
 // provide, invoiced actuals, work orders and one-off separation costs. The governance pack's fees section drills into it by year.
-import { h, fmtMoney, fmtMonth, fmtDate, ed, team, classLine, theTeam } from '../util.js?v=0.17.5.20261223113104';
-import { feeSides } from '../counts.js?v=0.17.5.20261223113104';
-import { COL, columns, stackColumns, meter } from '../charts.js?v=0.17.5.20261223113104';
-import { financeData, ptOn } from '../findata.js?v=0.17.5.20261223113104';
-import { mshort } from './health.js?v=0.17.5.20261223113104';
-import { publishBar } from '../comments.js?v=0.17.5.20261223113104';
-import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.5.20261223113104';
+import { h, fmtMoney, fmtMonth, fmtDate, ed, team, classLine, theTeam } from '../util.js?v=0.17.6.20261223130905';
+import { feeSides } from '../counts.js?v=0.17.6.20261223130905';
+import { COL, columns, stackColumns, meter } from '../charts.js?v=0.17.6.20261223130905';
+import { financeData, ptOn } from '../findata.js?v=0.17.6.20261223130905';
+import { mshort } from './health.js?v=0.17.6.20261223130905';
+import { publishBar } from '../comments.js?v=0.17.6.20261223130905';
+import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.6.20261223130905';
 
 const ui = { cmp: 'plan', year: null };
 

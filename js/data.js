@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum } from './util.js?v=0.17.5.20261223113104';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.5.20261223113104';
-import { LIVE } from './live.js?v=0.17.5.20261223113104';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.6.20261223130905';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.6.20261223130905';
+import { LIVE } from './live.js?v=0.17.6.20261223130905';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -30,6 +30,29 @@ export function looksLikeFormula(v) {
   return !/^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i.test(v.trim());
 }
 export function put(rng, v) { if (looksLikeFormula(v)) rng.numberFormat = [['@']]; rng.values = [[v]]; }
+
+/** Excel works the whole Hub out again after every cell the panel writes, which made the first save of a month take 4 to 6 minutes in
+ *  Excel on the web (0.17.5 re-test). Within one trip it now waits until the end, and works everything out once. */
+function pause(ctx) { try { if (Office.context.requirements.isSetSupported('ExcelApi', '1.6')) ctx.workbook.application.suspendApiCalculationUntilNextSync(); } catch (e) { /* older Excel: slower, not wrong */ } }
+/** Rows of a table, [{row, writes: [{col, value}]}], as blocks of cells side by side, so 130 log lines are one write and not 900. */
+export function asBlocks(rows) {
+  const out = [];
+  for (const { row, writes } of [...rows].sort((a, b) => a.row - b.row)) {
+    const w = [...writes].sort((a, b) => a.col - b.col); let run = null; const runs = [];
+    for (const x of w) { if (run && x.col === run.col + run.vals.length) run.vals.push(x.value); else { run = { col: x.col, vals: [x.value] }; runs.push(run); } }
+    for (const r of runs) {
+      const up = out.find((b) => b.col === r.col && b.rows[0].length === r.vals.length && b.row + b.rows.length === row);
+      if (up) up.rows.push(r.vals); else out.push({ row, col: r.col, rows: [r.vals] });
+    }
+  }
+  return out;
+}
+/** put() for a block: text that looks like a formula goes in as text here too. */
+function putBlock(body, b) {
+  b.rows.forEach((vals, i) => vals.forEach((v, j) => { if (looksLikeFormula(v)) body.getCell(b.row + i, b.col + j).numberFormat = [['@']]; }));
+  const first = body.getCell(b.row, b.col), wide = b.rows[0].length, tall = b.rows.length;
+  (wide === 1 && tall === 1 ? first : first.getResizedRange(tall - 1, wide - 1)).values = b.rows;
+}
 
 export function colNum(L) { let n = 0; for (const ch of L) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
 export function colName(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
@@ -123,6 +146,7 @@ export class ExcelSource {
   async write(name, row, writes, unhide) {
     return Excel.run(async (ctx) => {
       const body = ctx.workbook.tables.getItem(name).getDataBodyRange();
+      pause(ctx);
       for (const w of writes) put(body.getCell(row, w.col), w.value);
       await ctx.sync();
       if (unhide) {
@@ -144,9 +168,16 @@ export class ExcelSource {
     if (!rows.length) return;
     return Excel.run(async (ctx) => {
       const body = ctx.workbook.tables.getItem(name).getDataBodyRange();
-      for (const r of rows) for (const w of r.writes) put(body.getCell(r.row, w.col), w.value);
+      pause(ctx);
+      for (const b of asBlocks(rows)) putBlock(body, b);
       await ctx.sync();
-      if (unhide) { try { for (const r of rows) body.getRow(r.row).rowHidden = false; await ctx.sync(); } catch (e) { /* protected sheet */ } }
+      if (unhide) {
+        try {
+          pause(ctx);
+          for (const b of asBlocks(rows.map((r) => ({ row: r.row, writes: [{ col: 0, value: 0 }] })))) body.getRow(b.row).getResizedRange(b.rows.length - 1, 0).rowHidden = false;
+          await ctx.sync();
+        } catch (e) { /* protected sheet */ }
+      }
     });
   }
 
@@ -161,6 +192,7 @@ export class ExcelSource {
 
   async writeNames(pairs) {
     return Excel.run(async (ctx) => {
+      pause(ctx);
       for (const [n, v] of pairs) put(ctx.workbook.names.getItem(n).getRange(), v);
       await ctx.sync();
     });
@@ -178,6 +210,7 @@ export class ExcelSource {
   async writeCells(sheet, cells) {
     return Excel.run(async (ctx) => {
       const ws = ctx.workbook.worksheets.getItem(sheet);
+      pause(ctx);
       for (const c of cells) put(ws.getRange(c.addr), c.value);
       await ctx.sync();
     });
@@ -188,6 +221,7 @@ export class ExcelSource {
   async clearReports(sheet, secs) {
     return Excel.run(async (ctx) => {
       const ws = ctx.workbook.worksheets.getItem(sheet);
+      pause(ctx);
       for (const x of secs) { ws.getRange(x.paste).clear(Excel.ClearApplyTo.contents); for (const c of x.cells) ws.getRange(c.addr).formulas = [[c.f]]; }
       await ctx.sync();
     });
@@ -364,7 +398,12 @@ export class PreviewSource {
     for (let r = r1; r <= r2; r++) { const row = []; for (let c = c1; c <= c2; c++) { const v = cells[colName(c) + r]; row.push(v == null ? '' : v); } out.push(row); }
     return out;
   }
-  async writeNames(pairs) { pairs.forEach(([n, v]) => { this.snap.names[n] = v; if (n === 'RD' && this.snap.names.WF_Mark) this.snap.names.WF_Mark = `Done ${fmtMonth(v)}`; }); }
+  async writeNames(pairs) {
+    pairs.forEach(([n, v]) => { this.snap.names[n] = v; if (n === 'RD' && this.snap.names.WF_Mark) this.snap.names.WF_Mark = `Done ${fmtMonth(v)}`; });
+    // the live rows of Consolidated WS Reporting are for the reporting month: their Period is a formula on the sheet
+    const rd = pairs.find(([n, v]) => n === 'RD' && v), t = rd && this.snap.tables.tblStatus, c = t ? t.headers.indexOf('Period') : -1;
+    if (c >= 0) { const d = fromSerial(rd[1]), m = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 864e5 + 25569; (t.full || t.rows || []).forEach((r) => { if (r && r.f && r.f[c] && r.v[c] !== '') r.v[c] = m; }); }
+  }
   async writeNameItem(name, i, value) {
     const arr = this.snap.names[name] = [...(this.snap.names[name] || [])]; arr[i] = value;
     if (name === 'WS_Active') {   // the Lists table shows the answer: keep the preview's copy in step
@@ -379,6 +418,8 @@ export class PreviewSource {
     // Named cells the screens write directly (in Excel the name follows the cell by itself).
     const named = { 'Consolidated WS Reporting!B5': 'RD', 'Home!L1': 'RD' };
     list.forEach((c) => { const n = named[sheet + '!' + c.addr]; if (n) this.snap.names[n] = c.value; });
+    // a report's summary is what makes it "in" (WRS_Sum reads those cells on the sheet)
+    if (sheet === 'Workstream Reports' && Array.isArray(this.snap.names.WRS_Sum)) list.forEach((c) => { const m = /^C(\d+)$/.exec(c.addr), k = m ? (Number(m[1]) - 15) / 35 : -1; if (Number.isInteger(k) && k >= 0 && k < this.snap.names.WRS_Sum.length) this.snap.names.WRS_Sum[k] = c.value; });
   }
   async clearReports(sheet, secs) {
     const cells = this.snap.cells && this.snap.cells[sheet]; if (!cells) return;
@@ -615,13 +656,17 @@ export class Store {
   }
 
   /** Saves run one after another: two at once could pick the same empty row, or save against a row read before the other (STB-007). */
-  queue(fn) { const run = (this._q || Promise.resolve()).then(fn, fn); this._q = run.catch(() => {}); return run; }
+  queue(fn) {
+    this.saving = (this.saving || 0) + 1; window.__tsSaving = (window.__tsSaving || 0) + 1;
+    const run = (this._q || Promise.resolve()).then(fn, fn), done = () => { this.saving--; window.__tsSaving--; }; run.then(done, done);
+    this._q = run.catch(() => {}); return run;
+  }
   /** One column straight from the workbook, so a row is not taken, or written over, that someone else has just changed. null where the
    *  source has no such read (the preview, the leads' page). */
   async fresh(name, col) { try { return this.src.readColumn ? await this.src.readColumn(name, col) : null; } catch (e) { return null; } }
   save(name, rowIndex, changes, opts = {}) { return this.queue(() => this._save(name, rowIndex, changes, opts)); }
   add(name, values) { return this.queue(() => this._add(name, values)); }
-  saveMany(name, list) { return this.queue(() => this._saveMany(name, list)); }
+  saveMany(name, list, opts = {}) { return this.queue(() => this._saveMany(name, list, opts)); }
   clearRow(name, rowIndex) { return this.queue(() => this._clearRow(name, rowIndex)); }
   writeNameItem(name, i, value, opts) { return this.queue(() => this._writeNameItem(name, i, value, opts)); }
   writeNames(pairs) { return this.queue(() => this._writeNames(pairs)); }
@@ -676,7 +721,8 @@ export class Store {
 
   /** Several rows at once (People: Paste from Excel). list: [{i, changes}], i null for a new record in the next empty row.
    *  Writes every row, then re-reads once. Returns {added, updated}. */
-  async _saveMany(name, list) {
+  /** opts.log: what to say in the change log instead of a line per cell. */
+  async _saveMany(name, list, opts = {}) {
     await this.need([name]);
     const t = this.t[name];
     const key = t.live != null ? t.live : 0;
@@ -684,6 +730,7 @@ export class Store {
     const now = list.some((x) => x.i == null) ? await this.fresh(name, key) : null;
     const free = t.rows.filter((r) => (r.v[key] === '' || r.v[key] == null) && !taken.has(r.i) && (!now || now[r.i] === '' || now[r.i] == null)).map((r) => r.i);
     let added = 0, updated = 0;
+    const rows = [], logged = [];
     this.lastWrite = Date.now();
     for (const { i, changes } of list) {
       const isNew = i == null, row = isNew ? free.shift() : i;
@@ -696,12 +743,19 @@ export class Store {
         writes.push({ col, value: val });
       }
       if (!writes.length) continue;
-      const logged = this.logEntries(name, row, writes);
-      await this.src.write(name, row, writes, isNew);
-      await this.writeLog(logged);
-      this.lastWrite = Date.now();
+      logged.push(...this.logEntries(name, row, writes)); rows.push({ row, writes, isNew });
       if (isNew) added++; else updated++;
     }
+    // every row in a few trips, then the log in one: a trip or more each made saving a month to history take 20 to 40 seconds in
+    // Excel on the web (0.17.5 re-test)
+    if (this.src.writeRows) {
+      for (const fresh of [true, false]) {
+        const some = rows.filter((x) => x.isNew === fresh);
+        for (let i = 0; i < some.length; i += 100) { await this.src.writeRows(name, some.slice(i, i + 100), fresh); this.lastWrite = Date.now(); }
+      }
+    } else for (const x of rows) await this.src.write(name, x.row, x.writes, x.isNew);
+    await this.writeLog(opts.log && rows.length ? opts.log.map((x) => ({ where: logPlace(this.schema, name), ...x })) : logged);
+    this.lastWrite = Date.now();
     Object.keys(this.t).forEach((n) => this.stale.add(n));
     await this.need([name]);
     await this.reloadNames();

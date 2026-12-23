@@ -4,10 +4,10 @@
 // new risks, issues and decisions appear as they would after a paste. Several files can be picked at once.
 // The cells read are the report file's Export block A3:H30 (workbook/builder/wr_file_part.py); the paste area is L:S of each
 // section, from row s+5 (wr_part.py PASTE_OFF = 10). Keep the three in step.
-import { startPeriod } from './rollreports.js?v=0.17.5.20261223113104';
-import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.17.5.20261223113104';
-import { fromBlock } from './wrblock.js?v=0.17.5.20261223113104';
-import { open as openBook } from './xlsxread.js?v=0.17.5.20261223113104';
+import { startPeriod } from './rollreports.js?v=0.17.6.20261223130905';
+import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.17.6.20261223130905';
+import { fromBlock } from './wrblock.js?v=0.17.6.20261223130905';
+import { open as openBook } from './xlsxread.js?v=0.17.6.20261223130905';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35, ROWS = 28, COLS = 'ABCDEFGH';
@@ -169,7 +169,7 @@ export function openReportImport(ctx, onDone, opts = {}) {
   }
 
   async function loadSubs() {
-    C = await import('./connected.js?v=0.17.5.20261223113104');
+    C = await import('./connected.js?v=0.17.6.20261223130905');
     if (!C.isSetUp(C.connectConfig(store))) { subList.replaceChildren(); subSec.hidden = true; return; }
     subSec.hidden = false;
     subList.replaceChildren(h('div.loading', h('div.spinner'), 'Checking what leads have sent…'));

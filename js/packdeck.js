@@ -3,9 +3,9 @@
 // Built from the same figures as the pack on screen (pack.js records them as it draws), in direction B: a navy band, big numbers,
 // white space. Every content slide leads with its message, a sentence worked out from the figures, like a consultant's action title;
 // the evidence (cards, tables, a chart) sits below it. Everything stays native and editable: text, shapes, tables, charts.
-import { Deck, W, H } from './pptx.js?v=0.17.5.20261223113104';
-import { team, ed, unit } from './util.js?v=0.17.5.20261223113104';
-import { mshort } from './screens/health.js?v=0.17.5.20261223113104';
+import { Deck, W, H } from './pptx.js?v=0.17.6.20261223130905';
+import { team, ed, unit } from './util.js?v=0.17.6.20261223130905';
+import { mshort } from './screens/health.js?v=0.17.6.20261223130905';
 
 const NAVY = '003A70', NAVY2 = '0B4A87', INK = '212529', MUTED = '5A6573', HEAD = '3A4250', ONNAVY = 'C4D3E6', EYEBROW = '8FB8E6';
 const LINE = 'D5DCE5', SOFT = 'ECEFF3', BAND = 'F7F9FC', SEL = 'E6EEF7', BLUE = '007BFF';
@@ -160,7 +160,7 @@ export async function packDeck(model) {
     const WE = f.seller ? 'WE RECEIVE' : 'WE PAY';
     const yrs = f.years.filter(([, a, b]) => a || b);
     const msg = yrs.length ? `Forward fees forecast ${yrs.map(([y, a]) => `${sh(a)} in ${y}`).join(' and ')}` + (yrs.some(([, , b]) => b) ? `; ${f.seller ? 'we pay' : 'we receive'} ${sh(yrs.reduce((t, [, , b]) => t + (Number(b) || 0), 0))} for reverse services.` : '.') : 'No TSA fees recorded yet.';
-    const s = content('Months already invoiced at the invoiced amount, later months at the forecast', sec.title, msg);
+    const s = content(String(sec.src || '').split('. Finance')[0], sec.title, msg);
     const lw = 11.6;
     // one tile per year of the programme (Tim, 20 Nov 2026: up to five years): one column up to three years, then two columns
     const cols = yrs.length > 3 ? 2 : 1, tw = cols === 1 ? lw : (lw - 0.3) / 2, rows = Math.ceil(Math.min(yrs.length, 6) / cols);

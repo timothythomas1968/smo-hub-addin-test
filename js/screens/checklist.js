@@ -1,9 +1,9 @@
 // Shared screen for the Day 1 checklist and the first 100 days plan: a long task list with
 // filters, a status you can change in the row, an edit panel, add and delete.
-import { pendingNote } from '../leadedits.js?v=0.17.5.20261223113104';
-import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.17.5.20261223113104';
-import { openPlanImport } from '../planimport.js?v=0.17.5.20261223113104';
-import { buildForm } from '../form.js?v=0.17.5.20261223113104';
+import { pendingNote } from '../leadedits.js?v=0.17.6.20261223130905';
+import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.17.6.20261223130905';
+import { openPlanImport } from '../planimport.js?v=0.17.6.20261223130905';
+import { buildForm } from '../form.js?v=0.17.6.20261223130905';
 
 export function checklist(cfg) {
   // cfg: { t, title, lede, id, dueLabel, extraTile(store, recs), lateTest(r, RD), statusTags }
@@ -52,7 +52,7 @@ export function checklist(cfg) {
           if (v === 'Complete' && store.colDef(cfg.t, 'Completed on') && !r.get('Completed on')) ch['Completed on'] = asOf(store.names);
           else if (v !== 'Complete' && r.get('Completed on')) ch['Completed on'] = '';
           await store.save(cfg.t, r.i, ch);
-          if (lead) toast(`Sent: ${r.get(cfg.id) || 'the task'} is now ${v}. ${theTeam()}'s Hub takes it in the next time the panel runs.`, false, { label: 'OK', fn: () => {} });
+          if (lead) toast(`Sent: ${r.get(cfg.id) || 'the task'} is now ${v}. ${theTeam().replace(/^t/, 'T')}'s Hub takes it in the next time the panel runs.`, false, { label: 'OK', fn: () => {} });
           else toast(`${r.get(cfg.id) || 'Task'}: ${v}`);
           ctx.rerender();
         } catch (e) { toast('Could not save: ' + (e.message || e), true); }

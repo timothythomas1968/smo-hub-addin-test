@@ -2,7 +2,7 @@
 // one period of reports. Before a new period starts, the finished one is saved to the history (rows of values under the live rows on
 // Consolidated WS Reporting, as the sheet's own note says to do by hand); the first report of the new period then clears the old ones,
 // so last period's reports are never counted, or shown, as this period's.
-import { fromSerial, toSerial, periodStart, isUS } from './util.js?v=0.17.5.20261223113104';
+import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.6.20261223130905';
 
 export const RSHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const T = 'tblStatus';
@@ -65,7 +65,7 @@ export async function saveHistory(store) {
     row.Period = RP;
     const i = old.get(`${row.Workstream}|${row.Scope || 'Overall'}`);
     return { i: i == null ? null : i, changes: row };
-  }));
+  }), { log: [{ item: `Status for ${fmtMonth(RP)}`, field: 'History', from: '', to: `${live.length} rows saved` }] });   // one line in the log: a line per cell filled it in two years
   return live.length;
 }
 

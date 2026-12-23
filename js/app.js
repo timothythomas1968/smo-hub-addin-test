@@ -1,36 +1,36 @@
 // TransitionSuite add-in shell (repository and code names keep the old smo-hub names): header, navigation, routing.
-import { LEVEL, ADDIN_ID } from './siteconfig.js?v=0.17.5.20261223113104';
-import { markAutoOpen } from './autoopen.js?v=0.17.5.20261223113104';
-import { h, toast, markPlace, unsaved, askUnsaved, fmtDate, setEdition, ed, realToday, installSelectFix, installGuards, keepSplash, endSplash } from './util.js?v=0.17.5.20261223113104';
-import { ExcelSource, PreviewSource, Store } from './data.js?v=0.17.5.20261223113104';
-import { openRDDialog } from './rd.js?v=0.17.5.20261223113104';
-import home from './screens/home.js?v=0.17.5.20261223113104';
-import register from './screens/register.js?v=0.17.5.20261223113104';
-import raid from './screens/raid.js?v=0.17.5.20261223113104';
-import dates from './screens/dates.js?v=0.17.5.20261223113104';
-import interview from './screens/interview.js?v=0.17.5.20261223113104';
-import report from './screens/report.js?v=0.17.5.20261223113104';
-import invoice from './screens/invoice.js?v=0.17.5.20261223113104';
-import pack from './screens/pack.js?v=0.17.5.20261223113104';
-import plan from './screens/plan.js?v=0.17.5.20261223113104';
-import setup from './screens/setup.js?v=0.17.5.20261223113104';
-import contents from './screens/contents.js?v=0.17.5.20261223113104';
-import { tidyTabs } from './tabs.js?v=0.17.5.20261223113104';
-import { openHelp } from './help.js?v=0.17.5.20261223113104';
-import { inWindow, canOpenWindow, openFullWindow, windowOpen, notifyWindow, closeFullWindow, RelaySource, onTokenRequest } from './window.js?v=0.17.5.20261223113104';
-import { day1, f100 } from './screens/checklist.js?v=0.17.5.20261223113104';
-import consolidated from './screens/consolidated.js?v=0.17.5.20261223113104';
-import finance from './screens/finance.js?v=0.17.5.20261223113104';
-import execSummary from './screens/exec.js?v=0.17.5.20261223113104';
-import people from './screens/people.js?v=0.17.5.20261223113104';
-import request from './screens/request.js?v=0.17.5.20261223113104';
-import changelog from './screens/changelog.js?v=0.17.5.20261223113104';
-import settings from './screens/settings.js?v=0.17.5.20261223113104';
-import connect from './screens/connect.js?v=0.17.5.20261223113104';
-import dq from './screens/dq.js?v=0.17.5.20261223113104';
-import { changes, invoices, obligations, thirdparties, datareq, workorders, passthrough, baselines } from './screens/registers.js?v=0.17.5.20261223113104';
+import { LEVEL, ADDIN_ID } from './siteconfig.js?v=0.17.6.20261223130905';
+import { markAutoOpen } from './autoopen.js?v=0.17.6.20261223130905';
+import { h, toast, markPlace, unsaved, askUnsaved, fmtDate, setEdition, ed, realToday, installSelectFix, installGuards, keepSplash, endSplash } from './util.js?v=0.17.6.20261223130905';
+import { ExcelSource, PreviewSource, Store } from './data.js?v=0.17.6.20261223130905';
+import { openRDDialog } from './rd.js?v=0.17.6.20261223130905';
+import home from './screens/home.js?v=0.17.6.20261223130905';
+import register from './screens/register.js?v=0.17.6.20261223130905';
+import raid from './screens/raid.js?v=0.17.6.20261223130905';
+import dates from './screens/dates.js?v=0.17.6.20261223130905';
+import interview from './screens/interview.js?v=0.17.6.20261223130905';
+import report from './screens/report.js?v=0.17.6.20261223130905';
+import invoice from './screens/invoice.js?v=0.17.6.20261223130905';
+import pack from './screens/pack.js?v=0.17.6.20261223130905';
+import plan from './screens/plan.js?v=0.17.6.20261223130905';
+import setup from './screens/setup.js?v=0.17.6.20261223130905';
+import contents from './screens/contents.js?v=0.17.6.20261223130905';
+import { tidyTabs } from './tabs.js?v=0.17.6.20261223130905';
+import { openHelp } from './help.js?v=0.17.6.20261223130905';
+import { inWindow, canOpenWindow, openFullWindow, windowOpen, notifyWindow, closeFullWindow, RelaySource, onTokenRequest } from './window.js?v=0.17.6.20261223130905';
+import { day1, f100 } from './screens/checklist.js?v=0.17.6.20261223130905';
+import consolidated from './screens/consolidated.js?v=0.17.6.20261223130905';
+import finance from './screens/finance.js?v=0.17.6.20261223130905';
+import execSummary from './screens/exec.js?v=0.17.6.20261223130905';
+import people from './screens/people.js?v=0.17.6.20261223130905';
+import request from './screens/request.js?v=0.17.6.20261223130905';
+import changelog from './screens/changelog.js?v=0.17.6.20261223130905';
+import settings from './screens/settings.js?v=0.17.6.20261223130905';
+import connect from './screens/connect.js?v=0.17.6.20261223130905';
+import dq from './screens/dq.js?v=0.17.6.20261223130905';
+import { changes, invoices, obligations, thirdparties, datareq, workorders, passthrough, baselines } from './screens/registers.js?v=0.17.6.20261223130905';
 
-export const VERSION = '0.17.5';
+export const VERSION = '0.17.6';
 
 // The menu (0.10 item 2): the monthly routine, then the registers grouped together, then the plans.
 const NAV = [
@@ -218,10 +218,17 @@ async function render() {
   const main = document.getElementById('main');
   const seq = ++renderSeq;
   const tables = sc.mod.tables || [];
-  if (tables.some((t) => !state.store.has(t) || state.store.stale.has(t))) main.replaceChildren(loading('Reading the workbook…'));
+  // a screen chosen while a save is still running waits for it, and says so; if Excel stays silent, it says what to do (0.17.5 re-test)
+  const saving = !!state.store.saving;
+  if (saving || tables.some((t) => !state.store.has(t) || state.store.stale.has(t))) {
+    const box = loading(saving ? 'Finishing your save, then opening this screen…' : 'Reading the workbook…');
+    main.replaceChildren(box);
+    setTimeout(() => { if (box.isConnected) box.append(h('p.small.muted', { style: { flex: '1 1 100%', margin: '8px 0 0' } }, 'Excel is taking longer than usual. You can wait. If nothing changes after another minute, close this panel and open it again from the Home tab: what has already been saved is in the workbook.')); }, 30000);
+  }
   try {
     // an edit saved as its box was left (People) is finished before the next screen reads (C1-026)
-    await new Promise((ok) => setTimeout(ok, 0)); if (state.store._q) await state.store._q;
+    await new Promise((ok) => setTimeout(ok, 0)); while (state.store.saving && seq === renderSeq) await state.store._q;   // the last save in the queue, not only the one running now
+    if (seq !== renderSeq) return;
     await state.store.need(tables);
     if (seq !== renderSeq) return;
     // a part switched on or off, or a new side, changes the menu and the title bar straight away (P1-124, P1-125, XF-026)
@@ -256,7 +263,7 @@ function fullWindow() {
   if (windowOpen()) { toast(ALREADY_OPEN, true); return; }   // Tim, 2 Dec: Office's own message didn't say what was wrong
   // the full window publishes and reads Teams submissions with the panel's sign-in (it cannot open a sign-in window itself)
   onTokenRequest(async () => {
-    const C = await import('./connected.js?v=0.17.5.20261223113104');
+    const C = await import('./connected.js?v=0.17.6.20261223130905');
     const g = await C.graphClient(C.connectConfig(state.store));
     if (!(await g.trySilent()) || !g.token) throw new Error('The panel could not sign in to Microsoft 365 by itself. Choose Back to the panel and press Publish now there: it opens the sign-in window if one is needed.');
     return g.token;
@@ -296,7 +303,7 @@ async function start(inExcel) {
   const slow = setTimeout(() => { const l = document.querySelector('.loading'); if (l && /Opening TransitionSuite/.test(l.textContent)) l.append(h('p.small.muted', { style: { marginTop: '10px' } }, 'Still opening. A large Hub can take a minute. If it goes on, look for a pop-up behind Excel asking for permission, and answer it.')); }, 20000);
   void slow;
   try {
-    const schema = await (await fetch('data/schema.json?v=0.17.5.20261223113104')).json();
+    const schema = await (await fetch('data/schema.json?v=0.17.6.20261223130905')).json();
     let src;
     if (inWindow) { src = new RelaySource(); await src.connect(); }
     else if (inExcel) src = new ExcelSource();
@@ -323,10 +330,10 @@ async function start(inExcel) {
     state.inExcel = inExcel && !inWindow;
     if (state.inExcel) {
       watchWorkbook(); tidyTabs(store).catch((e) => console.warn('tidy tabs', e));
-      if (!inWindow) setTimeout(() => import('./modelcheck.js?v=0.17.5.20261223113104').then((M) => M.weeklyCheck(store)).catch((e) => console.warn('model check', e)), 8000);   // once a week, quietly
+      if (!inWindow) setTimeout(() => import('./modelcheck.js?v=0.17.6.20261223130905').then((M) => M.weeklyCheck(store)).catch((e) => console.warn('model check', e)), 8000);   // once a week, quietly
       if (!inWindow) {
         // Connected level: publish if the Hub changed since the last publish, and count what leads have sent (Tim, 4 and 14 Dec 2026)
-        import('./connected.js?v=0.17.5.20261223113104').then(async (C) => {
+        import('./connected.js?v=0.17.6.20261223130905').then(async (C) => {
           if (!C.autoOn(C.connectConfig(store))) return;
           const r = await C.autoPublishOnOpen(store);
           if (r.published || r.skipped === 'sign-in') toast(C.autoLine(r), r.skipped === 'sign-in');

@@ -1,10 +1,10 @@
 // Consolidated WS Reporting (0.10 item 5): every workstream's status for a month, side by side, with a month picker.
 // The reporting month comes from the workstream reports; earlier months are the stored history and are read-only.
 // The sheet behind it is Consolidated WS Reporting (tblStatus).
-import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.5.20261223113104';
-import { buildForm } from '../form.js?v=0.17.5.20261223113104';
-import { reportsIn } from '../counts.js?v=0.17.5.20261223113104';
-import { statusFor, isStored, saveHistory } from '../rollreports.js?v=0.17.5.20261223113104';
+import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.6.20261223130905';
+import { buildForm } from '../form.js?v=0.17.6.20261223130905';
+import { reportsIn } from '../counts.js?v=0.17.6.20261223130905';
+import { statusFor, isStored, saveHistory } from '../rollreports.js?v=0.17.6.20261223130905';
 
 const T = 'tblStatus';
 const ui = { period: null, sel: null };
@@ -20,6 +20,7 @@ export default {
     const all = store.records(T).filter((r) => (r.get('Scope') || 'Overall') === 'Overall');
     const periods = [...new Set(all.map((r) => mStart(Number(r.get('Period')))).filter(Boolean))].sort((a, b) => b - a);
     if (!periods.includes(RP)) periods.unshift(RP);
+    if (ui.rp !== RP) { ui.rp = RP; ui.period = RP; ui.sel = null; }   // a new reporting month opens on that month, not on the one just stored
     if (!ui.period || !periods.includes(ui.period)) ui.period = RP;
     const cur = statusFor(store, ui.period);
     const prevP = periods[periods.indexOf(ui.period) + 1];

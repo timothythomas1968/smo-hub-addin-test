@@ -2,8 +2,8 @@
 // closed, how many close soon, and how many are past their exit date. Home, the TSA register, the governance
 // pack (and later the executive summary, Teams and Finance) all use these, so the numbers always agree.
 // Counts run from today (asOf), not the reporting date. The workbook holds the same rules (Today, TSA Status).
-import { fmtDate, periodStart } from './util.js?v=0.17.5.20261223113104';
-import { reportsStale, reportedIn } from './rollreports.js?v=0.17.5.20261223113104';
+import { fmtDate, periodStart } from './util.js?v=0.17.6.20261223130905';
+import { reportsStale, reportedIn } from './rollreports.js?v=0.17.6.20261223130905';
 
 export const CLOSED = new Set(['Exited', 'Terminated']);
 export const isOpen = (r) => !CLOSED.has(r.get('Status'));

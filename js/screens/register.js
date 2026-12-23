@@ -1,9 +1,9 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.17.5.20261223113104';
-import { h, fmtDate, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.5.20261223113104';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.17.5.20261223113104';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.5.20261223113104';
-import { buildForm } from '../form.js?v=0.17.5.20261223113104';
+import { openTsaImport } from '../tsaimport.js?v=0.17.6.20261223130905';
+import { h, fmtDate, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.6.20261223130905';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.17.6.20261223130905';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.6.20261223130905';
+import { buildForm } from '../form.js?v=0.17.6.20261223130905';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);
@@ -213,7 +213,7 @@ function leadDetail(ctx, rec) {
     h('div.panel-body', form.el),
     h('div.panel-foot',
       h('button.btn', { type: 'button', onclick: () => ctx.go('request', { tsa: rec.get('TSA ID') }) }, 'Request a change to this service'),
-      h('span.small.muted', { style: { flex: '1 1 100%' } }, `Read-only here. ${theTeam()} keeps the register up to date in the Hub.`)));
+      h('span.small.muted', { style: { flex: '1 1 100%' } }, `Read-only here. ${theTeam().replace(/^t/, 'T')} keeps the register up to date in the Hub.`)));
 }
 
 function addPanel(ctx) {

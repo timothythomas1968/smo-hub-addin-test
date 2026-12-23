@@ -296,6 +296,7 @@ export function installGuards() {
     if (t.closest('.pick-pop') || (t.matches('select') && t.closest('tr.pick'))) return;   // choosing from a drop-down: its change is what counts
     const btn = t.closest('button.btn');
     if (btn && (btn.classList.contains('btn-primary') || /^(Save|Send|Add|Set|Approve|Reject|Apply|Raise)\b/.test(btn.textContent)) && [blockBadDate, blockBadNumber].some((f) => f(btn.closest('.modal, .panel') || document.getElementById('main') || document))) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (btn && btn.classList.contains('btn-primary') && /^(Save|Add)\b/.test(btn.textContent)) { const p = btn.closest('.panel, [data-form]'); if (p) p.__sent = true; }
     // unsaved edits: leaving by another row, a filter, Add or the menu asks first (XF-083, P1-138)
     // One rule for every form (0.17.4): typing in a [data-form] or a .panel form is asked about before any button or link outside it,
     // whatever that button does. New screens only need data-form on the box that holds the form.
@@ -314,7 +315,7 @@ export function installGuards() {
   document.addEventListener('focusin', (e) => { const x = e.target; if (x.closest && x.closest('[data-form]') && x.value !== undefined && x.__v0 === undefined) x.__v0 = x.value; }, true);
   document.addEventListener('input', (e) => {
     const x = e.target; if (!x.closest || x.matches('[type=checkbox], [type=radio], [type=file], [type=search]')) return;
-    const f = x.closest('[data-form]');
+    const f = x.closest('[data-form]'), pn = x.closest('.panel, [data-form]'); if (pn) pn.__sent = false;   // typed again after Save
     if (f && [...f.querySelectorAll('input, select, textarea')].some((y) => (y === x && y.__v0 === undefined) || (y.__v0 !== undefined && y.value !== y.__v0))) f.setAttribute('data-unsaved', '1');
     else if (f && f.getAttribute('data-unsaved') === '1') f.removeAttribute('data-unsaved');   // typed back to what it was
     const m = x.closest('.modal-back'); if (m && x.matches('textarea, input[type=text], input:not([type])') && !x.closest('.date-box')) m.__typed = x.value.trim() !== '';
@@ -363,7 +364,9 @@ export function installGuards() {
   }, true);
 }
 /** What has been typed on this screen and not saved. */
-export const unsaved = (not) => [...document.querySelectorAll('.panel .field.dirty, [data-unsaved]')].filter((x) => x.isConnected && !(not && x.contains(not)));
+export const unsaved = (not) => [...document.querySelectorAll('.panel .field.dirty, [data-unsaved]')].filter((x) => x.isConnected && !(not && x.contains(not)) && !beingSaved(x));
+/** Save has been pressed on this form and the save is still running: what was typed is on its way, so leaving loses nothing. */
+const beingSaved = (x) => { const p = window.__tsSaving > 0 && x.closest('.panel, [data-form]'); return !!(p && p.__sent); };
 /** A yes or no question: resolves true for yes. */
 export function askYes(title, text, yes, no = 'Cancel', safe = false) {   // safe: the keyboard starts on the answer that changes nothing
   return new Promise((ok) => {
@@ -536,15 +539,23 @@ export function installSelectFix(force) {
     const up = below < h0 + 8 && r.top > below;
     Object.assign(pop.style, { left: Math.max(4, Math.min(r.left, window.innerWidth - Math.max(r.width, 180) - 4)) + 'px', minWidth: r.width + 'px', maxHeight: (up ? Math.min(280, r.top - 8) : Math.min(280, below - 8)) + 'px',
       top: (up ? Math.max(4, r.top - Math.min(h0, r.top - 8)) : r.bottom + 2) + 'px' });
+    // a long name and role must not run off the right-hand edge
+    pop.style.maxWidth = (window.innerWidth - 8) + 'px';
+    pop.style.left = Math.max(4, Math.min(r.left, window.innerWidth - pop.offsetWidth - 4)) + 'px';
     const cur = pop.querySelector('[aria-selected="true"]');
     if (cur) cur.scrollIntoView({ block: 'nearest' });
   };
+  const follow = () => { if (!pop || !owner) return; [...pop.children].forEach((b, i) => b.setAttribute('aria-selected', String(i === owner.selectedIndex))); const c = pop.children[owner.selectedIndex]; if (c) c.scrollIntoView({ block: 'nearest' }); };
   document.addEventListener('mousedown', (e) => {
     const sel = e.target && e.target.closest ? e.target.closest('select') : null;
     if (sel && !sel.disabled && !sel.multiple) { e.preventDefault(); if (owner === sel) close(); else { sel.focus(); open(sel); } return; }
     if (pop && !pop.contains(e.target)) close();
   }, true);
-  document.addEventListener('keydown', (e) => { if (pop && e.key === 'Escape') { close(); e.stopPropagation(); } }, true);
+  // on window, so an open list takes the key before anything else does: Escape and Enter close it, the arrows and letters move the highlight
+  window.addEventListener('keydown', (e) => {
+    if (!pop) return;
+    if (e.key === 'Escape' || e.key === 'Enter') { close(); e.preventDefault(); e.stopImmediatePropagation(); } else if (e.key === 'Tab') close(); else setTimeout(follow);
+  }, true);
   window.addEventListener('resize', close);
   document.addEventListener('scroll', (e) => { if (pop && !pop.contains(e.target)) close(); }, true);
 }

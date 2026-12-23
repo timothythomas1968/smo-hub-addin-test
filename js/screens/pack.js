@@ -1,11 +1,11 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { statusRows } from '../rollreports.js?v=0.17.5.20261223113104';
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.5.20261223113104';
-import { packDeck } from '../packdeck.js?v=0.17.5.20261223113104';
-import { financeData } from '../findata.js?v=0.17.5.20261223113104';
-import { countTests, serviceCounts, COUNT_RULES, feeSides } from '../counts.js?v=0.17.5.20261223113104';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.5.20261223113104';
+import { statusRows } from '../rollreports.js?v=0.17.6.20261223130905';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.6.20261223130905';
+import { packDeck } from '../packdeck.js?v=0.17.6.20261223130905';
+import { financeData } from '../findata.js?v=0.17.6.20261223130905';
+import { countTests, serviceCounts, COUNT_RULES, feeSides } from '../counts.js?v=0.17.6.20261223130905';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.6.20261223130905';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -101,7 +101,7 @@ function buildPack(store, f, on, commentary, go) {
   const live = tsa.filter((r) => !EXITED.has(r.get('Status')));
   const wsName = Object.fromEntries(store.records('tblWorkstreams').map((r) => [r.get('Code'), r.get('Name')]));
   const st = statusRows(store);
-  const per = Math.max(0, ...st.map((r) => Number(r.get('Period')) || 0));
+  const per = Math.max(0, ...st.map((r) => Number(r.get('Period')) || 0)) || Number(n.RD) || 0;   // no status that early: the reporting month, not Dec 1899
   const cur = st.filter((r) => Number(r.get('Period')) === per);
   const prog = cur.find((r) => r.get('Workstream') === ed('Programme'));
   const NOW = asOf(n), CT = countTests(NOW), cnt = serviceCounts(tsa, NOW);   // the same counts as Home and the TSA register
@@ -299,7 +299,7 @@ function costSection(store, tsa, cap, rec, drill = (t) => t) {
     el('text', { x: x + bw * 0.35, y: y - 4, 'text-anchor': 'middle', 'font-size': 9.5, fill: '#212529' }, `${(v.v / unit).toFixed(1)}${uL}`);
     el('text', { x: x + bw * 0.35, y: H - 8, 'text-anchor': 'middle', 'font-size': 10, fill: '#5A6573' }, q);
   });
-  const capNode = cap('TSA fees', 'Months already invoiced at the invoiced amount, later months at the forecast. Finance\'s Forecast column is the forecast for every month, so the two can differ a little');
+  const capNode = cap('TSA fees', (n.Use_INV === 'N' ? 'Every month at the forecast' : 'Months already invoiced at the invoiced amount, later months at the forecast') + '. Finance\'s Forecast column is the forecast for every month, so the two can differ a little');
   if (rec) rec({ sym, seller: SD.seller, years: Object.entries(years).map(([y, v]) => [y, v.f, v.r]), quarters: qs.map(([q, v]) => [q, v.past ? v.v : 0, v.past ? 0 : v.v]) });
   const more = h('div.small.no-print', { style: { marginTop: '6px' } }, drill('Open the full financial analysis (Finance) ›', 'finance', {}));
   // pass-through expenses and the baseline the figures measure against (P7)
