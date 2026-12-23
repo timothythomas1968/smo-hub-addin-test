@@ -1,9 +1,9 @@
 // Request a change (P1, Tim 20 Nov 2026): anyone can ask the programme office for a change to the TSA or the exit plan.
 // The request is saved in Change Requests with status New; the programme office reviews it there (crreview.js).
 // The form itself is in crform.js, so the Teams tab and the web page (P8) can use the same one.
-import { h, toast, ed, theTeam, plural } from '../util.js?v=0.17.2.20261223000959';
-import { requestForm, saveRequest } from '../crform.js?v=0.17.2.20261223000959';
-import { openCRImport } from '../crimport.js?v=0.17.2.20261223000959';
+import { h, toast, ed, theTeam, plural } from '../util.js?v=0.17.3.20261223024830';
+import { requestForm, saveRequest } from '../crform.js?v=0.17.3.20261223024830';
+import { openCRImport } from '../crimport.js?v=0.17.3.20261223024830';
 
 const ui = { sent: null };
 
@@ -31,7 +31,9 @@ export default {
             // the Change requests register is in the Hub itself: no button to it in Teams or on the web page (Tim, 8 Dec 2026)
             ctx.connected ? null : h('button.btn', { type: 'button', onclick: () => ctx.go('changes', { id: s.id || undefined, filter: 's:New' }) }, 'See it in Change requests'))));
     }
-    const form = requestForm(store, { service: arg && arg.tsa, item: arg && arg.item, kind: arg && arg.kind });
+    const who = ctx.connected && store.src.who ? String(store.src.who) : '', p = who && store.has('tblPeople') ? store.records('tblPeople').find((r) => String(r.get('Name')).toLowerCase() === who.toLowerCase()) : null;
+    const me = { name: who, email: p ? p.get('Email') : '' };   // the page knows who is signed in
+    const form = requestForm(store, { service: arg && arg.tsa, item: arg && arg.item, kind: arg && arg.kind, name: ctx.connected ? me.name : '', email: ctx.connected ? me.email : '' });
     const send = h('button.btn.btn-primary', { type: 'button' }, 'Send the request');
     send.addEventListener('click', async () => {
       send.disabled = true;

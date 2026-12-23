@@ -92,7 +92,9 @@ export function assess(nodes, moves, changedId, tsaRecs, names = {}) {
     if (!seenTsa.has(n.tsa)) {
       seenTsa.add(n.tsa);
       const latest = Math.max(...[...moves].filter(([k]) => nodes.get(k).tsa === n.tsa).map(([, v]) => v.to.f));
-      out.tsa.push({ id: n.tsa, name: String(r.get('Service name') || ''), exit, notice, margin: exit ? exit - latest : null, over: !!exit && latest > exit });
+      // to spare: from the end of the service's whole plan, not only of the items that move
+      const end = Math.max(latest, ...[...nodes.values()].filter((x) => x.tsa === n.tsa && x.type !== 'TSA exit' && !x.done).map((x) => (moves.has(x.id) ? moves.get(x.id).to.f : x.finish)));
+      out.tsa.push({ id: n.tsa, name: String(r.get('Service name') || ''), exit, notice, margin: exit ? exit - end : null, over: !!exit && latest > exit });
     }
     if (exit && mv.to.f > exit && mv.from.f <= exit) add(`It pushes ${n.tsa} past its exit date of {d:${exit}}.`);
     if (notice && mv.to.f > notice && mv.from.f <= notice && /^(Milestone|Gate)$/.test(n.type)) out.warnings.push(`${n.id} now finishes after ${n.tsa}'s exit notice deadline ({d:${notice}}).`);
@@ -117,6 +119,8 @@ export function assess(nodes, moves, changedId, tsaRecs, names = {}) {
   // 5: the long-stop date
   const ls = num(names.LongStop);
   if (ls) moves.forEach((mv, id) => { if (mv.to.f > ls) { out.longStop = true; add(`It passes the long-stop date ({d:${ls}}), which the TSA does not allow (${id}).`); } });
+  // the item now starts before something it waits for has finished
+  me.preds.forEach((p) => { const pn = nodes.get(p), f = pn ? (moves.has(p) ? moves.get(p).to.f : pn.finish) : 0; if (pn && !pn.done && f > m0.to.s && m0.to.s !== m0.from.s) out.warnings.push(`${changedId} would start on {d:${m0.to.s}}, before ${p} (${pn.name}) finishes on {d:${f}}.`); });
   // where the critical path ends
   const crit = [...nodes.values()].filter((n) => n.crit && !n.done);
   if (crit.length) {

@@ -2,22 +2,22 @@
 // change") and it lists the places in the Hub that cover it: how-to steps, panel screens, sheets and sections of the guides,
 // each with a button to go there. The index is src/data/help.json, built by tools/make_help.py. Nothing leaves the
 // computer: the index comes with the add-in's own files and the search runs here.
-import { h, ed, toast } from './util.js?v=0.17.2.20261223000959';
-import { modelCheckBox } from './modelcheck.js?v=0.17.2.20261223000959';
-import { VERSION } from './app.js?v=0.17.2.20261223000959';
+import { h, ed, toast, unsaved, askUnsaved } from './util.js?v=0.17.3.20261223024830';
+import { modelCheckBox } from './modelcheck.js?v=0.17.3.20261223024830';
+import { VERSION } from './app.js?v=0.17.3.20261223024830';
 
 let INDEX = null;
 async function index() {
   if (!INDEX) {
-    const res = await fetch('data/help.json?v=0.17.2.20261223000959');
+    const res = await fetch('data/help.json?v=0.17.3.20261223024830');
     if (!res.ok) throw new Error('the help index is missing from the add-in\'s files');
-    INDEX = (await res.json()).items.map((x) => ({ ...x, hay: norm(`${x.title} ${x.kw || ''} ${x.text} ${x.sheet || ''} ${x.screenLabel || ''}`), t: norm(x.title) }));
+    INDEX = (await res.json()).items.map((x) => ({ ...x, hay: norm(`${x.title} ${x.kw || ''} ${x.text.slice(0, 400)} ${x.sheet || ''} ${x.screenLabel || ''}`), t: norm(x.title) }));
   }
   return INDEX;
 }
 
 const STOP = new Set(['a', 'an', 'the', 'to', 'of', 'in', 'on', 'for', 'and', 'or', 'how', 'do', 'i', 'can', 'my', 'is', 'what', 'where', 'with', 'it', 'me', 'we']);
-const norm = (s) => String(s || '').toLowerCase().replace(/ - /g, ' ').replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const norm = (s) => String(s || '').toLowerCase().replace(/ - /g, ' ').replace(/\badd-in(s?)\b/g, 'addin$1').replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const stem = (w) => (w.length > 4 ? w.replace(/ies$/, 'y').replace(/(ing|ed)$/, '').replace(/([sxz]|ch|sh)es$/, '$1').replace(/s$/, '').replace(/e$/, '') : w.replace(/s$/, ''));
 const KIND_RANK = { 'How to': 3, Screen: 2, Sheet: 1, Guide: 0 };
 
@@ -71,13 +71,25 @@ export async function openHelp(ctx) {
   const list = h('div', { role: 'list', style: { display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '12px', flex: '1 1 auto', minHeight: '120px', overflowY: 'auto' } });
   const box = h('input', { type: 'search', placeholder: ed('What do you want to do? For example: process a date change'), 'aria-label': 'Search help', style: { width: '100%', fontSize: '15px', padding: '8px 10px' } });
   const from = document.activeElement, close = () => { back.remove(); if (from && from.isConnected) from.focus(); };
-  const goScreen = (k) => { close(); ctx.go(k); };
+  const goScreen = async (k) => {
+    if (unsaved().length) {   // Help opens over a form: what is typed there is asked about first (XF-025)
+      if (!(await askUnsaved('If you go on, what you typed on this screen is lost.'))) { close(); return; }
+    }
+    close(); ctx.go(k);
+  };
   const goSheet = (sheet) => { close(); ctx.store.showRange(ed(sheet), 'A1').then(() => toast(`${ed(sheet)} is open in the workbook.`)).catch((e) => toast(e.message, true)); };
+  // a long guide step shows its start, with the rest one click away (X1-067)
+  const textOf = (x) => {
+    const long = x.text.length > 420, st = { style: { margin: '4px 0 6px' } };
+    if (!long) return h('div.small', st, ed(x.text));
+    const el = h('div.small', st, ed(x.text.slice(0, 400).replace(/\s+\S*$/, '')) + '… ', h('button.link-btn', { type: 'button', onclick: () => el.replaceChildren(ed(x.text)) }, 'Show the whole step'));
+    return el;
+  };
   const card = (x) => h('div.card', { role: 'listitem', style: { padding: '10px 12px' } },
     h('div', { style: { display: 'flex', gap: '8px', alignItems: 'baseline', flexWrap: 'wrap' } },
       h('span.pill', { style: { fontSize: '10px', fontWeight: 700, letterSpacing: '.5px', background: 'var(--selected)', color: 'var(--navy)', borderRadius: '999px', padding: '2px 8px' } }, x.kind.toUpperCase()),
       h('b', ed(x.title))),
-    h('div.small', { style: { margin: '4px 0 6px' } }, ed(x.text)),
+    textOf(x),
     h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
       x.screen ? h('button.btn', { type: 'button', onclick: () => goScreen(x.screen) }, `Open ${ed(x.screenLabel || x.title)} ▸`) : null,
       x.sheet && ctx.inExcel ? h('button.btn', { type: 'button', onclick: () => goSheet(x.sheet) }, `Go to the ${ed(x.sheet)} sheet ▸`) : null,

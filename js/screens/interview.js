@@ -1,19 +1,19 @@
 // Readiness interviews: up to four interviews per service, recorded on the Readiness Interview sheet
 // (one 17-row block per service, in TSA register order). Exit Readiness picks up the latest automatically.
-import { h, fmtDate, toast, plural, isoToSerial, serialToIso, theTeam, asOf, fieldBox, dateBox } from '../util.js?v=0.17.2.20261223000959';
-import { personLabel } from '../form.js?v=0.17.2.20261223000959';
-import { colName } from '../data.js?v=0.17.2.20261223000959';
-import { todaySerial } from './checklist.js?v=0.17.2.20261223000959';
-import { readinessOf } from '../readiness.js?v=0.17.2.20261223000959';
+import { h, fmtDate, toast, plural, isoToSerial, serialToIso, theTeam, asOf, fieldBox, dateBox } from '../util.js?v=0.17.3.20261223024830';
+import { personLabel } from '../form.js?v=0.17.3.20261223024830';
+import { colName } from '../data.js?v=0.17.3.20261223024830';
+import { todaySerial } from './checklist.js?v=0.17.3.20261223024830';
+import { readinessOf } from '../readiness.js?v=0.17.3.20261223024830';
 
 const SHEET = 'Readiness Interview';
 const B0 = 22, BH = 17;
 const EXITED = new Set(['Exited', 'Terminated']);
 const ui = { sel: null, round: null, filter: 'due', block: null, blockKey: null, script: null, edit: null, editKey: null, busy: false };
-const AREA_COLS = ['Data', 'Systems and applications', 'Knowledge transfer', 'Processes', 'People', 'Vendors', 'Other party', 'Exit plan milestones', 'Dependencies'];
+export const AREA_COLS = ['Data', 'Systems and applications', 'Knowledge transfer', 'Processes', 'People', 'Vendors', 'Other party', 'Exit plan milestones', 'Dependencies'];
 const RAGC = { Y: 'Green', Partly: 'Amber', N: 'Red' };
 
-function ragOf(ans) {
+export function ragOf(ans) {
   const v = ans.filter(Boolean);
   if (!v.length) return '';
   return v.includes('N') ? 'Red' : v.includes('Partly') ? 'Amber' : v.length === 9 ? 'Green' : 'Amber';
@@ -209,7 +209,11 @@ function interviewCard(ctx, sel, waive) {
       await store.src.setSetting('ri-others', o);
       ui.block = null; ui.editKey = null;
       toast(`Interview ${k + 1} for ${sel.id} saved to the workbook`);
-      rerender();
+      // stay where the reader was, not at the top of the list (N-R6-04)
+      const m = document.getElementById('main'), y = m ? m.scrollTop : 0, wy = window.scrollY;
+      await rerender();
+      for (let i = 0; i < 40 && document.querySelector('#main .loading'); i++) await new Promise((ok) => setTimeout(ok, 50));
+      const m2 = document.getElementById('main'); if (m2) m2.scrollTop = y; window.scrollTo(0, wy);
     } catch (e) { toast('Could not save: ' + (e.message || e), true); }
     finally { ui.busy = false; }
   };

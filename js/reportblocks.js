@@ -6,9 +6,9 @@
 // travels with the Hub and is published with it (Teams and the leads' page show the same report). Layouts can be named and saved,
 // picked again, and copied from an earlier Hub. Pictures are kept in parts in the Panel settings table ('report-pic-<report>-<id>').
 // Preview PDF shows the report as it will print, on Letter or A4, with the page breaks marked.
-import { h, ed, team, fmtDate, fmtMonth, fmtMoney, fmtNum, toast, printNode, asOf, readImage, safeLogo, plural, isUS, askYes, keepPlace } from './util.js?v=0.17.2.20261223000959';
-import { commentBox } from './comments.js?v=0.17.2.20261223000959';
-import { open as openXlsx } from './xlsxread.js?v=0.17.2.20261223000959';
+import { h, ed, team, fmtDate, fmtMonth, fmtMoney, fmtNum, toast, printNode, asOf, readImage, safeLogo, plural, isUS, askYes, keepPlace } from './util.js?v=0.17.3.20261223024830';
+import { commentBox } from './comments.js?v=0.17.3.20261223024830';
+import { open as openXlsx } from './xlsxread.js?v=0.17.3.20261223024830';
 
 const UI = {};   // per report: {edit, openKey, saving, adding, draft, preview, paper, copying}
 const ui = (rep) => (UI[rep] = UI[rep] || { edit: false, openKey: null, paper: isUS() ? 'Letter' : 'A4' });
@@ -113,8 +113,8 @@ function rowsFor(store, b) {
   if (f === 'open') rs = rs.filter(open);
   else if (f === 'overdue') rs = rs.filter((r) => open(r) && due(r) && due(r) < T).sort((a, z) => due(a) - due(z));
   else if (f === 'due30') rs = rs.filter((r) => open(r) && due(r) >= T && due(r) <= T + 30).sort((a, z) => due(a) - due(z));
-  else if (f === 'red') rs = rs.filter((r) => c.rags.some((x) => /Red|High|Not ready/i.test(r.get(x))));
-  else if (f === 'redamber') rs = rs.filter((r) => c.rags.some((x) => /Red|Amber|High|Medium|Not ready|Partly/i.test(r.get(x))));
+  else if (f === 'red') rs = rs.filter((r) => c.rags.some((x) => /Red|High|Not ready/i.test(r.get(x)) || (x === 'Overall ready' && r.get(x) === 'N')));
+  else if (f === 'redamber') rs = rs.filter((r) => c.rags.some((x) => /Red|Amber|High|Medium|Not ready|Partly/i.test(r.get(x)) || (x === 'Overall ready' && r.get(x) === 'N')));
   else if (f.startsWith('st:')) rs = rs.filter((r) => String(r.get(c.status)) === f.slice(3));
   else if (f.startsWith('ws:')) rs = rs.filter((r) => String(r.get(c.ws)) === f.slice(3));
   return rs;
@@ -134,7 +134,7 @@ function cell(store, table, hd, v, r, c) {
   if ((def.f === 'month' || own && /month$/i.test(hd)) && typeof v === 'number' && v > 30000 && v < 80000) return fmtMonth(v);
   if (def.f === 'date' || own && /\bdate$|^Due$|^Needed by$|finish$|exit$/i.test(hd) && typeof v === 'number' && v > 30000 && v < 80000) return fmtDate(v);
   // an amount in the item's own currency shows that currency, not the reporting currency's sign
-  if (def.f === 'money' && typeof v === 'number') { const own = r && c && c.ccy && !/reporting currency/i.test(hd) ? String(r.get(c.ccy) || '') : ''; return own && own !== String(store.names.RepCcy || '') ? `${fmtMoney(v, '')} ${own}` : fmtMoney(v, sym); }
+  if (def.f === 'money' && typeof v === 'number') { const own = r && c && c.ccy && !/reporting currency|^Expected in this slot$/i.test(hd) ? String(r.get(c.ccy) || '') : ''; return own && own !== String(store.names.RepCcy || '') ? `${fmtMoney(v, '')} ${own}` : fmtMoney(v, sym); }
   if (def.f === 'pct' && typeof v === 'number') return Math.round(v * 100) + '%';
   if (typeof v === 'number') return fmtNum(Math.round(v * 100) / 100);
   return String(v);
@@ -174,7 +174,7 @@ export function drawBlocks(ctx, rep, std, lay, opts = {}) {
     const bare = s && s.bare && !b.title;
     const el = bare ? h('div.rb-block', { 'data-key': b.key, style: { flex: '1 1 100%', minWidth: 0 } }, body)
       : h('section.card.rb-block', { 'data-key': b.key, style: { flex: (s && s.flex) || (b.kind === 'pic' || b.kind === 'table' ? '1 1 100%' : '1 1 320px'), minWidth: 0 } },
-        title ? h('h2.cap', title + (count && (!s || s.count !== false) ? ` · ${count}` : '') + (s && s.suffix ? ` · ${s.suffix}` : '')) : null, body);
+        title ? h('h2.cap', { style: { overflowWrap: 'anywhere' } }, title + (count && (!s || s.count !== false) ? ` · ${count}` : '') + (s && s.suffix ? ` · ${s.suffix}` : '')) : null, body);
     if (!bare && opts.comments) { const box = commentBox(ctx, opts.comments, b.key, { label: title || (s && s.title) || 'your block', placeholder: `${team()} comment on this section (optional; printed with the report)` }); if (box) el.appendChild(box); }
     flow.appendChild(el);
   });
@@ -232,8 +232,8 @@ export function customisePanel(ctx, rep, std, lay, presets) {
           h('label', { for: id, style: { flex: 1, minWidth: 0, fontWeight: 600, color: b.on ? 'var(--navy)' : 'var(--muted)' } }, title, h('span.small.muted', { style: { display: 'block', fontWeight: 400 } }, what)),
           h('button.btn.btn-sm', { type: 'button', 'aria-label': 'Move up', disabled: i === 0 || null, onclick: () => move(-1) }, '↑'),
           h('button.btn.btn-sm', { type: 'button', 'aria-label': 'Move down', disabled: i === lay.blocks.length - 1 || null, onclick: () => move(1) }, '↓'),
-          h('button.btn.btn-sm', { type: 'button', 'aria-expanded': String(isOpen), onclick: () => { u.openKey = isOpen ? null : b.key; ctx.rerender(); } }, 'Options')),
-        isOpen ? options(ctx, rep, b, i, s, save) : null);
+          h('button.btn.btn-sm', { type: 'button', 'aria-expanded': String(isOpen), onclick: () => { u.openKey = isOpen ? null : b.key; keepPlace(() => ctx.rerender()); } }, 'Options')),
+        isOpen ? options(ctx, rep, b, i, s, save, lay) : null);
     }));
 
   const add = (b) => { b.key = 'own-' + Date.now().toString(36); b.on = true; u.openKey = b.key; u.adding = false; return save((L) => { L.blocks.push(b); }); };
@@ -262,10 +262,28 @@ export function customisePanel(ctx, rep, std, lay, presets) {
       h('button.btn.btn-primary', { type: 'button', onclick: () => { u.edit = false; u.openKey = null; u.saving = false; u.adding = false; u.copying = null; ctx.rerender(); } }, 'Done')));
 }
 
-function options(ctx, rep, b, i, s, save) {
-  const { store } = ctx;
+function options(ctx, rep, b, i, s, save, lay) {
+  const { store } = ctx, u = ui(rep);
   const field = (label, el) => h('label.small', { style: { display: 'flex', flexDirection: 'column', gap: '3px', fontWeight: 600 } }, label, el);
-  const heading = h('input', { type: 'text', value: b.title || (s ? s.title : ''), onchange: (e) => save((L) => { L.blocks[i].title = s && e.target.value.trim() === s.title ? '' : e.target.value.trim(); }) });
+  // Typing shows on the report at once and is saved when the box is left. The panel is not redrawn while the cursor only moves to
+  // another box of the same block, or the next box would lose what is typed there (0.17.3).
+  const typed = (mut, paint) => {
+    let dirty = false;
+    return {
+      oninput: (e) => { const L = clone(LIVE[rep] || lay); mut(L.blocks[i], e.target.value); L.changed = true; LIVE[rep] = L; dirty = true; const el = document.querySelector(`.rb-flow .rb-block[data-key="${b.key}"]`); if (el) paint(el, e.target.value); },
+      onblur: async (e) => {
+        const li = e.target.closest('li'), L = LIVE[rep];
+        if (dirty && L) { dirty = false; u.typed = true; await store.src.setSetting(LKEY(rep), L); }
+        if (!u.typed) return;
+        await clickDone(); await new Promise((ok) => setTimeout(ok, 0));
+        const a = document.activeElement;
+        if (li && li.isConnected && a && li.contains(a) && a.matches('input[type=text], textarea')) return;
+        if (!li || !li.isConnected || LIVE[rep] !== L) return;
+        u.typed = false; delete LIVE[rep]; await keepPlace(() => ctx.rerender());
+      }
+    };
+  };
+  const heading = h('input', { type: 'text', maxlength: '120', value: b.title || (s ? s.title : ''), ...typed((x, v) => { x.title = s && v.trim() === s.title ? '' : v.trim(); }, (el, v) => { const t = el.querySelector('h2.cap'), n = document.querySelector(`.rb-panel li[data-key="${b.key}"] label`); if (t) t.textContent = v; if (n && n.firstChild) n.firstChild.textContent = v || (s ? s.title : 'Text box'); }) });
   const out = [field('Heading', heading)];
   if (s && s.rows) out.push(field('How many rows', h('select', { onchange: (e) => save((L) => { L.blocks[i].rows = Number(e.target.value); }) },
     [3, 5, 10, 20].map((n) => h('option', { value: n, selected: (Number(b.rows) || s.rows) === n || null }, `Up to ${n}`)))));
@@ -282,7 +300,7 @@ function options(ctx, rep, b, i, s, save) {
     }
   }
   if (b.kind === 'text') {
-    const ta = h('textarea', { rows: 5, style: { width: '100%' }, onchange: (e) => save((L) => { L.blocks[i].text = e.target.value; }) }); ta.value = b.text || '';
+    const ta = h('textarea', { rows: 5, style: { width: '100%' }, ...typed((x, v) => { x.text = v; }, (el, v) => { const p = el.querySelector('p'); if (p) p.textContent = v; }) }); ta.value = b.text || '';
     out.push(field('Text', ta), h('span.small.muted', 'Kept with the layout, so it shows every period until you change it. For a comment on this period only, use the comment box under a section.'));
   }
   if (b.kind === 'pic') {
@@ -298,7 +316,7 @@ function options(ctx, rep, b, i, s, save) {
       e.preventDefault(); take(it.getAsFile());
     });
     out.push(field(`Picture or chart (PNG or JPG, up to ${PIC_KB} KB)`, h('input', { type: 'file', accept: 'image/png,image/jpeg', onchange: (e) => take(e.target.files[0]) })), paste,
-      field('Caption', h('input', { type: 'text', value: b.caption || '', onchange: (e) => save((L) => { L.blocks[i].caption = e.target.value; }) })));
+      field('Caption', h('input', { type: 'text', value: b.caption || '', ...typed((x, v) => { x.caption = v; }, (el, v) => { const c = el.querySelector('figcaption'); if (c) c.textContent = v; }) })));
   }
   if (b.kind) out.push(h('button.btn', { type: 'button', style: { alignSelf: 'flex-start', color: 'var(--r-fg)' }, onclick: async () => {
     if (b.kind === 'pic') await dropPic(store, rep, b.key);

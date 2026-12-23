@@ -1,4 +1,4 @@
-import { asOf } from './util.js?v=0.17.2.20261223000959';
+import { asOf } from './util.js?v=0.17.3.20261223024830';
 // Live values in the edit forms: the same rules as the workbook formulas (workbook/builder/defs3.py),
 // so a score, status or due date changes as you type rather than only after Save.
 // calc: calculated columns (shown read-only). sugg: suggested columns, updated while the user has not typed over them.
@@ -40,8 +40,8 @@ export const LIVE = {
   },
   tblPlan: {
     sugg: {
-      'Actual start': (v) => (num(v('% complete')) > 0 ? v('Planned start') : ''),
-      'Actual finish': (v, store) => (num(v('% complete')) >= 1 ? Math.min(num(v('Planned finish')) || 1e9, asOf(store.names)) : '')   // never in the future (N-R5-03)
+      // never after today or after the actual finish (N-R5-03; the sheet's formula in defs3.py is the same)
+      'Actual start': (v, store) => (num(v('% complete')) > 0 && num(v('Planned start')) ? Math.min(num(v('Planned start')), num(v('Actual finish')) || asOf(store.names)) : '')
     },
     calc: {
       // A TSA exit row's status also depends on its tasks, so it only updates on Save.
@@ -52,7 +52,9 @@ export const LIVE = {
       'Slippage (days)': (v) => (blank(v('Planned finish')) || blank(v('Baseline finish')) ? '' : num(v('Planned finish')) - num(v('Baseline finish')))
     },
     // Tim, 2 Nov 2026: an actual finish date means the activity is done.
-    on: { 'Actual finish': (val, set) => { if (!blank(val)) set('% complete', 1); } }
+    // 100% records today as the actual finish, as the leads' page does; back below 100% takes it out again unless it was there before.
+    on: { 'Actual finish': (val, set) => { if (!blank(val)) set('% complete', 1); },
+      '% complete': (val, set, v, store, raw) => { if (num(val) >= 1) { if (blank(v('Actual finish'))) set('Actual finish', asOf(store.names)); } else if (blank(raw('Actual finish'))) set('Actual finish', ''); } }
   },
   tblPeople: {
     sugg: {   // a suggestion since 0.10: the user can type over it (Tim, 0.9.5)

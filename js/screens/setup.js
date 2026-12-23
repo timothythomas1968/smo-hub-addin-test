@@ -1,7 +1,7 @@
 // Set-up wizard: the Start Here questions, the people in each role, the services marked in the Library,
 // and the letterhead, in five steps. Every answer is written straight to the workbook cell the sheets use.
-import { h, fmtDate, toast, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName } from '../util.js?v=0.17.2.20261223000959';
-import { buildForm, personLabel } from '../form.js?v=0.17.2.20261223000959';
+import { h, fmtDate, toast, monthly, unit, reportingDates, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName } from '../util.js?v=0.17.3.20261223024830';
+import { buildForm, personLabel } from '../form.js?v=0.17.3.20261223024830';
 
 const STEPS = [
   ['deal', 'The deal', ['About the programme', 'Key dates', 'Money']],
@@ -91,7 +91,7 @@ function build(ctx) {
     h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' } },
       h('b', { style: { color: 'var(--navy)' } }, `Set-up ${pct}% complete`),
       h('div.bar', { style: { flex: '1 1 200px' } }, h('div', { style: { width: pct + '%' } })),
-      h('span.small.muted', (store.names.QReq ? `${Math.min(Number(store.names.QDone) || 0, Number(store.names.QReq) - reqMissing.length)} of ${Number(store.names.QReq) || 0} answered · ` : '') + (reqMissing.length ? `${plural(reqMissing.length, 'required answer')} still to give` : 'All required answers given'))),
+      h('span.small.muted', (store.names.QReq ? `${Math.min(Number(store.names.QDone) || 0, Number(store.names.QReq) - reqMissing.length)} of ${Number(store.names.QReq) || 0} required answered · ` : '') + (reqMissing.length ? `${plural(reqMissing.length, 'required answer')} still to give` : 'All required answers given'))),
     h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' } },
       STEPS.map(([, label], i) => h('button', { type: 'button', onclick: () => go(i), 'aria-current': i === ui.step ? 'step' : null,
         style: { textAlign: 'left', cursor: 'pointer', borderRadius: '8px', padding: '8px 10px', border: `2px solid ${i === ui.step ? 'var(--navy)' : 'var(--line)'}`, background: i === ui.step ? 'var(--selected)' : '#fff' } },
@@ -149,7 +149,10 @@ async function saveEdits(ctx) {
     // only what was saved is cleared: an answer typed while the save was running is kept for the next one (STB-003)
     pairs.forEach(([n, v]) => { ui.vals[n] = v; if (String(ui.edits[n]) === String(v)) delete ui.edits[n]; });
     if (!Object.keys(ui.edits).length) document.querySelectorAll('[data-unsaved]').forEach((x) => x.removeAttribute('data-unsaved'));
-    toast(`Saved ${plural(pairs.length, 'answer')} to Start Here`);
+    // a new cycle can leave the reporting date on a day no period ends on (N-R2-05)
+    const RD = Number(ctx.store.names.RD) || 0, off = pairs.some(([k]) => k === 'RepFreq' || k === 'RepDay') && RD && !monthly() && !reportingDates(RD, 1).includes(RD);
+    if (off) toast(`Saved. The reporting date, ${fmtDate(RD)}, is not the end of a ${unit()} any more: choose the new one.`, true, { label: 'Choose the date', fn: () => ctx.changeRD && ctx.changeRD() });
+    else toast(`Saved ${plural(pairs.length, 'answer')} to Start Here`);
     return true;
   } catch (e) { toast('Could not save: ' + (e.message || e), true); return false; }
 }
@@ -278,10 +281,11 @@ function workstreamsStep(ctx) {
     btn.replaceWith(h('span', { style: { display: 'flex', gap: '6px', flex: '0 1 auto' } }, box, h('button.btn.btn-sm', { type: 'button', onclick: done }, 'Save'))); box.focus(); box.select();
   };
   const codeIn = h('input', { type: 'text', maxlength: '6', placeholder: 'e.g. LEG', style: { ...inp(), textTransform: 'uppercase' } });
-  const nameIn = h('input', { type: 'text', placeholder: 'e.g. Legal entity and governance', style: inp() });
+  const nameIn = h('input', { type: 'text', maxlength: '60', placeholder: 'e.g. Legal entity and governance', style: inp() });
   const add = async () => {
     const c = codeIn.value.trim().toUpperCase(), nm = nameIn.value.trim();
     if (!c || !nm) { toast('Type a short code and a name', true); return; }
+    if (nm.toLowerCase() === ed('Programme').toLowerCase()) { toast(`"${nm}" is what the Hub calls the whole programme. Give the workstream a different name.`, true); return; }   // as Rename (N-R3-01)
     if (rows.some((r) => String(r.get('Name')).trim().toLowerCase() === nm.toLowerCase())) { toast(`${nm} is already a workstream`, true); return; }
     if (rows.some((r) => String(r.get('Code')).toUpperCase() === c)) { toast(`${c} is already a workstream`, true); return; }
     try { const i = await store.add(T, { Code: c, Name: nm }); await store.writeNameItem('WS_Active', i, 'Y'); await store.need([T]); toast(`${c} added`); ctx.rerender(); } catch (e) { toast('Could not add: ' + (e.message || e), true); }
@@ -302,6 +306,19 @@ function workstreamsStep(ctx) {
       h('div.panel-foot', h('button.btn.btn-primary', { type: 'button', onclick: add }, 'Add'))));
 }
 
+/** The step tiles follow a change made on the open step, without redrawing it (P1-133). */
+function paintTiles(ctx) {
+  const { store } = ctx, put = (i, t) => { const el = document.querySelector(`[data-count="${i}"]`); if (el) el.textContent = t; };
+  const P = store.t.tblPeople, lead = `${team()} lead`.toLowerCase();
+  const unnamed = P.rows.some((r) => String(r.v[P.idx.Role]).toLowerCase() === lead && r.v[P.idx.Name] === '');
+  const marked = store.records('tblLibrary').filter((r) => r.get('Include as (TSA or rTSA)')).length;
+  const extCount = Number(ui.vals.ExtCount) || 0;
+  const miss = ui.qs.flatMap((g) => g.qs).filter((q) => q.required && !(/^Ext(Months|Pct)(\d)$/.test(q.name) && Number(q.name.slice(-1)) > extCount) && blank(ui.vals[q.name])).length;
+  put(4, `${store.records('tblPeople').filter((r) => r.get('Name')).length} named`);
+  const todo = miss + (unnamed ? 1 : 0) + (marked ? 0 : 1);
+  put(6, todo ? `${todo} to do` : 'ready');
+}
+
 function peopleStep(ctx) {
   const { store } = ctx;
   const T = 'tblPeople';
@@ -319,8 +336,9 @@ function peopleStep(ctx) {
       if (nameIn.value.trim() !== rec.get('Name')) ch.Name = nameIn.value.trim();
       if (emailIn.value.trim() !== rec.get('Email')) ch.Email = emailIn.value.trim();
       if (!Object.keys(ch).length) return;
-      try { await store.save(T, r.i, ch); toast(`${rec.get('Role')}: saved`); } catch (e) { toast('Could not save: ' + (e.message || e), true); }
+      try { await store.save(T, r.i, ch); paintTiles(ctx); toast(`${rec.get('Role')}: saved`); } catch (e) { toast('Could not save: ' + (e.message || e), true); }
     };
+    if (ui.find === 'lead' && String(rec.get('Role')).toLowerCase() === `${team()} lead`.toLowerCase()) setTimeout(() => { ui.find = null; nameIn.scrollIntoView({ block: 'center' }); nameIn.focus({ preventScroll: true }); });
     nameIn.addEventListener('change', save); emailIn.addEventListener('change', save);
     return h('tr', h('td', { style: { fontWeight: 600 } }, rec.get('Role') || '–'), h('td.muted', rec.get('Organisation')), h('td.muted', rec.get('Workstream or function')), h('td', nameIn), h('td', emailIn));
   });
@@ -364,7 +382,8 @@ function servicesStep(ctx, lib, USE) {
           h('p', `It is on the TSA register as ${live.get('TSA ID')}. Marking it Not used takes it off the register's list, and anything typed against it (fees, dates, owners) no longer belongs to a service. If the service has ended, leave it marked and enter its actual exit date instead.`),
           h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Keep it'),
             h('button.btn', { type: 'button', style: { color: 'var(--r-fg)' }, onclick: () => { back.remove(); r.__sure = true; setUse(r, v); } }, 'Mark as not used'))));
-        document.body.appendChild(back); return;
+        back.addEventListener('keydown', (e) => { if (e.key === 'Escape') back.remove(); });
+        document.body.appendChild(back); back.querySelector('button').focus(); return;
       }
     }
     r.__sure = false;
@@ -377,7 +396,7 @@ function servicesStep(ctx, lib, USE) {
       const cEl = document.querySelector('[data-count="5"]'); if (cEl && nEl) cEl.textContent = `${nEl.textContent} marked`;
     };
     const was = marks[r.i]; marks[r.i] = v; paint(v);
-    try { await store.save('tblLibrary', r.i, { [USE]: v }, { force: true }); } catch (e) { marks[r.i] = was; paint(was); toast('Could not save: ' + (e.message || e), true); }
+    try { await store.save('tblLibrary', r.i, { [USE]: v }, { force: true }); paintTiles(ctx); } catch (e) { marks[r.i] = was; paint(was); toast('Could not save: ' + (e.message || e), true); }
   };
   setTimeout(() => { const box = document.getElementById('lib-list'); if (box && ui.libScroll) box.scrollTop = ui.libScroll; });
   const search = h('input.search', { id: 'lib-q', type: 'search', placeholder: 'Search the service library', value: ui.libQ });
@@ -423,7 +442,7 @@ function reviewStep(ctx, reqMissing, unnamed, marked, go) {
     h('div.card', { style: { flex: '999 1 480px' } }, h('h2.cap', { style: { marginBottom: '6px' } }, 'Review'),
       item(!!(n.BuyerName && n.SellerName && n.CloseDate), 'The deal', `${n.SellerName || '?'} to ${n.BuyerName || '?'} · closing ${fmtDate(n.CloseDate) || 'not set'} · you are the ${String(n.Perspective || '?').toLowerCase()}`, 0, !n.CloseDate ? 'CloseDate' : !n.SellerName ? 'SellerName' : 'BuyerName'),
       item(!reqMissing.length, 'Required answers', reqMissing.length ? reqMissing.map((q) => q.q).slice(0, 4).join(' · ') + (reqMissing.length > 4 ? ` and ${reqMissing.length - 4} more` : '') : 'All given', reqMissing.length ? (STEPS.findIndex((s) => (s[2] || []).some((g) => ui.qs.find((x) => x.group === g)?.qs.some((q) => q.name === reqMissing[0].name))) || 0) : null, reqMissing.length ? reqMissing[0].name : null),
-      item(!unnamed, 'People', unnamed ? `Name the ${team()} lead (the Hub owner)` : 'The Hub owner is named; other roles are optional', 4),
+      item(!unnamed, 'People', unnamed ? `Name the ${team()} lead (the Hub owner)` : 'The Hub owner is named; other roles are optional', 4, 'lead'),
       item(marked > 0, 'Services', marked ? [`${plural(marked, 'service')} marked. `, h('button.link-btn', { type: 'button', onclick: () => ctx.go('register') }, 'Enter their monthly fees on the TSA register ›')] : 'No services marked yet', 5)),
     h('aside.panel', h('div.panel-head', h('span.panel-id', 'Shown on invoices and packs'), h('h2.panel-title', 'Your letterhead')),
       h('div.panel-body', fieldBox('Office name', officeIn), fieldBox('Classification line (packs, slides, executive summary)', clsIn),

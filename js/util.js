@@ -294,20 +294,32 @@ export function installGuards() {
     const btn = t.closest('button.btn');
     if (btn && (btn.classList.contains('btn-primary') || /^(Save|Send|Add|Set|Approve|Reject|Apply|Raise)\b/.test(btn.textContent)) && [blockBadDate, blockBadNumber].some((f) => f(btn.closest('.modal, .panel') || document.getElementById('main') || document))) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     // unsaved edits: leaving by another row, a filter, Add or the menu asks first (XF-083, P1-138)
-    const leave = t.closest('.nav-item, tr.pick, .item-main, .fchip, .tab, .drawer-x, .filters input, .filters select, .filters label, input.search, select.search, [data-leaves]') || (btn && /^\+ /.test(btn.textContent) ? btn : null);
-    if (leave && !leave.__go && !leave.matches('.panel .tab') && !document.querySelector('.modal-back')) {
+    const leave = t.closest('.nav-item, tr.pick, .item-main, .fchip, .tab, .drawer-x, .filters input, .filters label, input.search, .drill, [data-leaves]') || (btn && /^\+ /.test(btn.textContent) ? btn : null);
+    if (leave && !leave.__go && !leave.closest('[data-stays]') && !leave.matches('.panel .tab') && !document.querySelector('.modal-back')) {
       if (unsaved(leave).length) { e.preventDefault(); e.stopImmediatePropagation(); askLeave(leave); return; }
     }
+    if (t.closest('.panel:not(.drawer), .card') && document.querySelector('.to-list')) { window.__toList = true; }
+    if (window.__toList) [200, 600, 1200].forEach((ms) => setTimeout(() => addToList(), ms));
     if (t.closest('tr.pick, .item-main') || (btn && /^\+ /.test(btn.textContent))) setTimeout(revealPanel, 150);
   }, true);
   // typing in a search box redraws the list and the details: ask first there too (N-R5-02)
   document.addEventListener('input', (e) => {
-    const s = e.target; if (!s.matches || !s.matches('input.search, .filters input[type=search]') || s.__go || document.querySelector('.modal-back')) return;
+    const s = e.target; if (!s.matches || !s.matches('input.search, .filters input[type=search]') || s.closest('[data-stays]') || s.__go || document.querySelector('.modal-back')) return;
     if (!unsaved().length) { s.__was = s.value; return; }
     e.stopImmediatePropagation(); const want = s.value; s.value = s.__was || '';
     s.__go = true; s.click = () => { delete s.click; s.value = want; s.dispatchEvent(new Event('input', { bubbles: true })); s.__go = false; }; askLeave(s, () => { delete s.click; s.__go = false; });
   }, true);
+  // a drop-down that filters the list redraws the details: ask first, and put the old choice back meanwhile (XF-025)
+  const isFilter = (s) => s && s.matches && s.matches('select.search, .filters select') && !s.closest('.panel');
+  ['focusin', 'mousedown'].forEach((ev) => document.addEventListener(ev, (e) => { if (isFilter(e.target)) e.target.__was = e.target.value; if (e.target.closest && e.target.closest('.panel .field, [data-unsaved]')) lastField = e.target; }, true));
+  document.addEventListener('change', (e) => {
+    const s = e.target; if (!isFilter(s) || s.__go || document.querySelector('.modal-back') || !unsaved().length) return;
+    e.stopImmediatePropagation(); const want = s.value; s.value = s.__was || '';
+    s.click = () => { delete s.click; s.value = want; s.dispatchEvent(new Event('change', { bubbles: true })); }; askLeave(s, () => { delete s.click; });
+  }, true);
   // keyboard use (X1-113): Enter or space opens a plan row, focus stays with the chosen row, and Tab stays inside an open dialog
+  // a problem message stays until it is read, but not over the button of someone who is already putting it right
+  ['input', 'change'].forEach((ev) => document.addEventListener(ev, () => document.querySelectorAll('.toast.err').forEach((x) => { if (Date.now() - (x.__at || 0) > 1200) x.remove(); }), true));
   document.addEventListener('keydown', (e) => {
     const row = e.target.closest && e.target.closest('tr.pick, .plan-row');
     if (row && row === e.target && (e.key === 'Enter' || (e.key === ' ' && row.classList.contains('plan-row')))) {
@@ -316,7 +328,7 @@ export function installGuards() {
       setTimeout(() => { const n = plan ? document.querySelector(`.plan-row[data-act="${CSS.escape(key || '')}"]`) : document.querySelector('tr.pick.sel'); if (n && document.activeElement === document.body) n.focus({ preventScroll: true }); }, 250);
     }
     if (e.key === 'Tab') {
-      const m = [...document.querySelectorAll('.modal')].pop(); if (!m) return;
+      const m = [...document.querySelectorAll('.modal')].pop() || document.querySelector('.drawer'); if (!m || document.activeElement.closest('.mini-cal')) return;
       const f = [...m.querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]')].filter((x) => !x.disabled && x.tabIndex >= 0 && x.offsetParent !== null); if (!f.length) return;
       const i = f.indexOf(document.activeElement);
       if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
@@ -326,13 +338,13 @@ export function installGuards() {
 /** What has been typed on this screen and not saved. */
 export const unsaved = (not) => [...document.querySelectorAll('.panel .field.dirty, [data-unsaved]')].filter((x) => x.isConnected && !(not && x.contains(not)));
 /** A yes or no question: resolves true for yes. */
-export function askYes(title, text, yes, no = 'Cancel') {
+export function askYes(title, text, yes, no = 'Cancel', safe = false) {   // safe: the keyboard starts on the answer that changes nothing
   return new Promise((ok) => {
     const from = document.activeElement, end = (v) => { back.remove(); if (from && from.isConnected) from.focus(); ok(v); };
     const back = h('div.modal-back', h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('h2', title), h('p', text),
       h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, h('button.btn', { type: 'button', onclick: () => end(false) }, no), h('button.btn.btn-primary', { type: 'button', onclick: () => end(true) }, yes))));
     back.addEventListener('keydown', (e) => { if (e.key === 'Escape') end(false); });
-    document.body.appendChild(back); back.querySelector('.btn-primary').focus();
+    document.body.appendChild(back); back.querySelector(safe ? '.btn:not(.btn-primary)' : '.btn-primary').focus();
   });
 }
 /** Redraw without losing the user's place: the box being typed in (with what is typed), the scroll of the page and of its lists. */
@@ -362,13 +374,26 @@ export function markPlace() {
 }
 /** Drop what was typed and not saved. */
 export function discardTyped() { document.querySelectorAll('.field.dirty').forEach((x) => x.classList.remove('dirty')); document.querySelectorAll('[data-unsaved]').forEach((x) => x.removeAttribute('data-unsaved')); document.dispatchEvent(new Event('ts-discard')); }
-function askLeave(leave, stay) {
+/** The unsaved-changes question for a step that is not a click: resolves true for "Leave without saving". */
+export function askUnsaved(why) {
+  return new Promise((ok) => askLeave({ click() { ok(true); } }, () => ok(false), why));
+}
+let lastField = null;   // the box last typed in, to go back to
+function askLeave(leave, stay, why) {
+  const keep = () => { back.remove(); if (stay) stay(); if (lastField && lastField.isConnected) lastField.focus({ preventScroll: true }); };
   const back = h('div.modal-back', h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Unsaved changes' }, h('h2', 'You have unsaved changes'),
-    h('p', 'If you go on, what you typed here is lost. To keep it, choose Keep editing, then Save.'),
+    h('p', (why || 'If you go on, what you typed here is lost.') + ' To keep it, choose Keep editing, then Save.'),
     h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } },
       h('button.btn', { type: 'button', onclick: () => { back.remove(); discardTyped(); leave.__go = true; if (leave.focus) leave.focus(); leave.click(); leave.__go = false; } }, 'Leave without saving'),
-      h('button.btn.btn-primary', { type: 'button', onclick: () => { back.remove(); if (stay) stay(); } }, 'Keep editing'))));
+      h('button.btn.btn-primary', { type: 'button', onclick: keep }, 'Keep editing'))));
+  back.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); keep(); } });
   document.body.appendChild(back); back.querySelector('.btn-primary').focus();
+}
+/** The way back to the list stays there when the details are redrawn (N-R6-04). */
+function addToList() {
+  const ri = document.querySelector('#main .ri-list'), p = ri ? ri.nextElementSibling : document.querySelector('#main .panel:not(.drawer), .page .panel:not(.drawer)'), list = p && p.previousElementSibling; if (!list || p.querySelector('.loading') || p.querySelector('.to-list')) return;
+  if (p.getBoundingClientRect().top < list.getBoundingClientRect().bottom - 4) return;   // side by side
+  p.prepend(h('button.link-btn.to-list', { type: 'button', style: { alignSelf: 'flex-start', padding: '10px 16px 0' }, onclick: () => list.scrollIntoView({ block: 'start', behavior: 'smooth' }) }, '↑ Back to the list'));
 }
 /** In a narrow panel the details open under the list: bring them into view, with a way back (X1-117, XF-040, XF-118). */
 function revealPanel() {
@@ -397,6 +422,7 @@ export function toast(msg, err, action) {
   const t = h('div.toast', { role: 'status', class: err ? 'err' : null }, msg,
     action ? h('button.toast-act', { type: 'button', onclick: () => { t.remove(); action.fn(); } }, action.label) : null,
     h('button.toast-x', { type: 'button', title: 'Close', 'aria-label': 'Close', onclick: () => t.remove() }, '×'));
+  t.__at = Date.now();
   document.body.appendChild(t);
   const words = String(msg || '').split(/\s+/).length;
   const ms = err ? 30000 : action ? 12000 : Math.min(15000, 3000 + words * 250);

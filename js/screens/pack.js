@@ -1,9 +1,9 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.2.20261223000959';
-import { packDeck } from '../packdeck.js?v=0.17.2.20261223000959';
-import { financeData } from '../findata.js?v=0.17.2.20261223000959';
-import { countTests, serviceCounts, COUNT_RULES, feeSides } from '../counts.js?v=0.17.2.20261223000959';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.3.20261223024830';
+import { packDeck } from '../packdeck.js?v=0.17.3.20261223024830';
+import { financeData } from '../findata.js?v=0.17.3.20261223024830';
+import { countTests, serviceCounts, COUNT_RULES, feeSides } from '../counts.js?v=0.17.3.20261223024830';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -118,7 +118,7 @@ function buildPack(store, f, on, commentary, go) {
   const note = (text) => { if (curSec && text) curSec.items.push({ text }); };
   const cap = (t, src) => { curSec = { title: t, src, items: [] }; model.sections.push(curSec); return capEl(t, src); };
   const capEl = (t, src) => h('div.pack-cap', { style: { margin: '22px 0 8px', display: 'flex', alignItems: 'baseline', gap: '10px', borderBottom: '2px solid var(--navy)', paddingBottom: '4px' } },
-    h('h3', { style: { margin: 0, fontSize: '13px', letterSpacing: '.8px', color: 'var(--navy)' } }, t.toUpperCase()), src ? h('span.small.muted', src) : null);
+    h('h3', { style: { margin: 0, fontSize: '13px', letterSpacing: '.8px', color: 'var(--navy)', whiteSpace: t.length < 28 ? 'nowrap' : null } }, t.toUpperCase()), src ? h('span.small.muted', src) : null);
   const chip = (v, cls) => h('span.chip', { class: cls || v }, v);
   const table = (heads, rows, empty) => { if (curSec) curSec.items.push({ heads, rows: rows.map((r) => r.map(cellOut)), empty }); return tableEl(heads, rows, empty); };
   const tableEl = (heads, rows, empty) => rows.length ? h('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' } },
@@ -159,8 +159,8 @@ function buildPack(store, f, on, commentary, go) {
   if (on('exits')) {
     parts.push(cap('Closing in the next 90 days', 'TSA register and Exit Readiness'));
     const exRow = (r) => [drill(r.get('TSA ID'), 'register', { id: r.get('TSA ID') }), r.get('Service name') + (r.get('Direction') === 'Reverse' ? ' (reverse)' : ''), fmtDate(r.get('Forecast exit date')), chip(r.get('Exit readiness RAG') || '–'), chip(r.get('Service delivery RAG') || '–')];
-    parts.push(table(['TSA ID', 'Service', 'Exit', 'Readiness', 'Delivery'], exits90.map(exRow), 'No exits in the next 90 days.'));
-    if (exitsLate.length) { parts.push(h('div.small', { style: { margin: '10px 0 4px', fontWeight: 700, color: 'var(--r-fg)' } }, 'Exit overdue: forecast exit date passed, no actual exit entered')); note('Exit overdue: forecast exit date passed, no actual exit entered'); parts.push(table(['TSA ID', 'Service', 'Exit', 'Readiness', 'Delivery'], exitsLate.map(exRow), '')); }
+    parts.push(table(['TSA ID', 'Service', 'Exit', 'Readiness for the time left', 'Delivery'], exits90.map(exRow), 'No exits in the next 90 days.'));
+    if (exitsLate.length) { parts.push(h('div.small', { style: { margin: '10px 0 4px', fontWeight: 700, color: 'var(--r-fg)' } }, 'Exit overdue: forecast exit date passed, no actual exit entered')); note('Exit overdue: forecast exit date passed, no actual exit entered'); parts.push(table(['TSA ID', 'Service', 'Exit', 'Readiness for the time left', 'Delivery'], exitsLate.map(exRow), '')); }
     parts.push(h('p.small.muted', { style: { margin: '6px 0 0' } }, `${COUNT_RULES.soon} Counted on ${fmtDate(NOW)}.`)); note(`${COUNT_RULES.soon} Counted on ${fmtDate(NOW)}.`);
   }
   if (on('raid')) {
@@ -310,7 +310,7 @@ function costSection(store, tsa, cap, rec, drill = (t) => t) {
   }
   if (F.baseline && F.baseline.original) extra.push(h('div.small.muted', { style: { marginTop: '4px' } }, `Against baseline ${F.baseline.id}${F.baseline.dec ? ` (${F.baseline.dec}${F.baseline.on ? ', ' + fmtDate(F.baseline.on) : ''})` : ''}: ${F.baseline.reason || F.baseline.name}`));
   return [capNode, yt, ...extra, more,
-    h('div', { style: { marginTop: '12px' } }, h('div.small', { style: { fontWeight: 600, marginBottom: '4px' } }, 'Forward fees by quarter: dark = to date, light = forecast'), svg)];
+    h('div', { style: { marginTop: '12px', breakInside: 'avoid' } }, h('div.small', { style: { fontWeight: 600, marginBottom: '4px' } }, 'Forward fees by quarter: dark = to date, light = forecast'), svg)];
 }
 
 function inp() { return { border: '1px solid var(--line-strong)', background: 'var(--input)', borderRadius: '6px', padding: '7px 9px', fontSize: '13px', width: '100%', minWidth: 0, resize: 'vertical' }; }

@@ -2,7 +2,7 @@
 // agrees the plan itself has changed. Nothing is overwritten: Baselines keeps every baseline (B0 is the contract as signed) and
 // Baseline History keeps the values each one held. A new baseline is saved as a Draft and becomes Current only once its
 // approving decision is Made on the Decisions log. Leads never re-baseline.
-import { h, toast, fmtDate, plural, isoToSerial, asOf, dateBox, askYes } from './util.js?v=0.17.2.20261223000959';
+import { h, toast, fmtDate, plural, isoToSerial, asOf, dateBox, askYes } from './util.js?v=0.17.3.20261223024830';
 
 const num = (v) => Number(v) || 0;
 const fwd = (store) => store.records('tblTSA').filter((r) => r.get('TSA ID') && r.get('Direction') !== 'Reverse');
@@ -69,7 +69,7 @@ export function openRebaseline(ctx) {
   const name = h('input', { type: 'text', placeholder: 'For example: Policy administration moved to June 2027' });
   const eff = dateBox(num(store.names.RD) || asOf(store.names), { 'aria-label': 'Takes effect from' });
   const dec = h('select', { 'aria-label': 'Approving decision' }, h('option', { value: '' }, 'Pick the decision'),
-    decs.map((r) => h('option', { value: r.get('Decision ID') }, `${r.get('Decision ID')} · ${r.get('Decision needed')} (${r.get('Status') || 'Open'})`)));
+    decs.filter((r) => !all.some((x) => x.get('Approving decision') === r.get('Decision ID'))).map((r) => h('option', { value: r.get('Decision ID') }, `${r.get('Decision ID')} · ${r.get('Decision needed')} (${r.get('Status') || 'Open'})`)));
   const reason = h('textarea', { rows: 3, placeholder: 'Why the plan itself changed. Shown on the reports.' });
   const cbExit = h('input.cb-plain', { type: 'checkbox', checked: mv.exits.length > 0 }), cbTask = h('input.cb-plain', { type: 'checkbox', checked: mv.tasks.length > 0 });
   const lineE = (x) => h('li', `${x.id} ${x.name}: ${fmtDate(x.was)} → ${fmtDate(x.now)}`);

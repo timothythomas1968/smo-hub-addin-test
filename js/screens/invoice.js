@@ -1,7 +1,7 @@
 // Our invoice: the invoice we send the other party for the services we provide, built by the Our Invoice sheet.
 // Settings (month, currency, number, date, tax, payment details) and the other-charges log are edited here;
 // the invoice itself is shown as a printable page with the client's logo.
-import { h, fmtDate, fmtMonth, toast, printNode, isoToSerial, serialToIso, fromSerial, toSerial, fieldBox, dateBox, ed, readLogo, safeLogo, officeName, askYes } from '../util.js?v=0.17.2.20261223000959';
+import { h, fmtDate, fmtMonth, toast, printNode, isoToSerial, serialToIso, fromSerial, toSerial, fieldBox, dateBox, ed, readLogo, safeLogo, officeName, askYes } from '../util.js?v=0.17.3.20261223024830';
 
 const SHEET = 'Our Invoice';
 const OC0 = 20, OC1 = 119;
@@ -68,6 +68,10 @@ function build(ctx) {
   const office = officeName(store);
   const logo = safeLogo(store.src.getSetting('logo'));
   const ours = buyer ? n.BuyerName : n.SellerName, theirs = buyer ? n.SellerName : n.BuyerName;
+
+  // a Hub that has changed sides: the lines on the sheet must be the services we provide (forward for the seller, reverse for the buyer)
+  const dirOf = Object.fromEntries((store.has('tblTSA') ? store.records('tblTSA') : []).map((r) => [String(r.get('TSA ID')), r.get('Direction') === 'Reverse' ? 'Reverse' : 'Forward']));
+  const wrongSide = lines.filter((l) => isService(l) && dirOf[String(l.ref)] && dirOf[String(l.ref)] !== (buyer ? 'Reverse' : 'Forward'));
 
   // ---------- settings (written to the Our Invoice sheet)
   const months = [];
@@ -168,20 +172,23 @@ function build(ctx) {
   const lc = h('select', { style: inp() }, h('option', { value: '' }, n.RepCcy), [...new Set(store.options({ h: 'c', t: 'I', dv: { name: 'CcyCode' } }) || [])].filter((x) => x && x !== n.RepCcy).map((x) => h('option', { value: x }, x)));
   if (ui.logEdit) { const x = log.find((y) => y.r === ui.logEdit); if (x) { lm.value = String(x.month); lr.value = x.ref; ld.value = x.desc; la.value = x.amt; lc.value = x.ccy === n.RepCcy ? '' : x.ccy; } else ui.logEdit = null; }
   // a mistyped charge is put right here, not only on the sheet (XF-069, N-R4-12)
+  const say = (x) => (x ? `${fmtMonth(x.month)} · ${[x.ref, x.desc].filter(Boolean).join(' · ')} · ${money(x.amt, us)} ${x.ccy || n.RepCcy}` : '');   // for the change log
   const removeCharge = async (x) => {
     if (!(await askYes('Remove this charge?', `${fmtMonth(x.month)} · ${[x.ref, x.desc].filter(Boolean).join(' · ')} · ${money(x.amt, us)} ${x.ccy || n.RepCcy}. It comes off the log and off the invoice for that month.`, 'Remove it'))) return;
-    try { await store.writeCells(SHEET, ['J', 'K', 'L', 'M', 'N', ...(inCells ? ['O'] : [])].map((c0) => ({ addr: `${c0}${x.r}`, value: '' }))); ui.data = null; ui.logEdit = null; toast('Charge removed'); ctx.rerender(); }
+    try { await store.writeCells(SHEET, ['J', 'K', 'L', 'M', 'N', ...(inCells ? ['O'] : [])].map((c0) => ({ addr: `${c0}${x.r}`, value: '' })), [{ item: x.ref || x.desc, field: 'Other charge', from: say(x), to: 'removed' }]); ui.data = null; ui.logEdit = null; toast('Charge removed'); ctx.rerender(); }
     catch (e) { toast('Could not remove it: ' + (e.message || e), true); }
   };
   const addCharge = async () => {
     if (!ld.value.trim() || !la.value) { toast('Type a description and an amount', true); return; }
+    if (Number(la.value) !== 0 && Math.abs(Number(la.value)) < 0.01) { toast('The smallest amount an invoice can carry is 0.01.', true); return; }
     if (Number(la.value) === 0) { toast('An amount of 0 adds nothing to the invoice. Type the amount.', true); return; }
     if (!lr.value.trim() && !(await askYes('Add it without a reference?', 'The other party usually needs a reference (a work order or expense number) to match the charge.', 'Add without one', 'Go back'))) return;
     if (Number(la.value) < 0 && !(await askYes('Add a credit?', `The amount is ${la.value}: it takes money off the invoice.`, 'Add the credit', 'Go back'))) return;
     const row = ui.logEdit || nextRow;
     if (!row) { toast('The charges log is full', true); return; }
     try {
-      await store.writeCells(SHEET, [{ addr: `J${row}`, value: Number(lm.value) }, { addr: `K${row}`, value: lr.value.trim() }, { addr: `L${row}`, value: ld.value.trim() }, { addr: `M${row}`, value: Number(la.value) }, { addr: `N${row}`, value: lc.value.trim() }]);
+      await store.writeCells(SHEET, [{ addr: `J${row}`, value: Number(lm.value) }, { addr: `K${row}`, value: lr.value.trim() }, { addr: `L${row}`, value: ld.value.trim() }, { addr: `M${row}`, value: Number(la.value) }, { addr: `N${row}`, value: lc.value.trim() }],
+        [{ item: lr.value.trim() || ld.value.trim(), field: 'Other charge', from: ui.logEdit ? say(log.find((y) => y.r === ui.logEdit)) : '', to: say({ month: Number(lm.value), ref: lr.value.trim(), desc: ld.value.trim(), amt: Number(la.value), ccy: lc.value.trim() }) }]);
       const ed0 = ui.logEdit; ui.data = null; ui.logAdd = false; ui.logEdit = null; toast(ed0 ? 'Charge changed' : 'Charge added'); ctx.rerender();
     } catch (e) { toast('Could not add: ' + (e.message || e), true); }
   };
@@ -192,9 +199,9 @@ function build(ctx) {
     ui.logAdd ? h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px', marginBottom: '10px' } },
       fld('Service month', lm), fld('Reference', lr), fld('Description', ld), fld('Amount', la), fld('Currency (blank = ' + n.RepCcy + ')', lc),
       h('div', { style: { display: 'flex', alignItems: 'flex-end' } }, h('button.btn.btn-primary', { type: 'button', onclick: addCharge }, ui.logEdit ? 'Save' : 'Add'))) : null,
-    log.length ? h('div', { style: { overflowX: 'auto' } }, h('table.grid', h('thead', h('tr', ['Month', 'Reference', 'Description', 'Amount', 'Ccy', ''].map((x, i) => h('th', { style: i === 3 ? { textAlign: 'right' } : null }, x)))),
+    log.length ? h('div', { style: { overflowX: 'auto' } }, h('table.grid.stack-narrow', h('thead', h('tr', ['Month', 'Reference', 'Description', 'Amount', 'Ccy', ''].map((x, i) => h('th', { style: i === 3 ? { textAlign: 'right' } : null }, x)))),
       h('tbody', log.map((x) => h('tr', { style: Number(x.month) === Number(c('K5')) ? null : { opacity: 0.6 } },
-        h('td.nowrap', fmtMonth(x.month)), h('td', x.ref), h('td', x.desc), h('td.num', money(x.amt, us)), h('td', x.ccy || n.RepCcy),
+        h('td.nowrap', { 'data-label': 'Month' }, fmtMonth(x.month)), h('td', { 'data-label': 'Ref' }, x.ref), h('td', { 'data-label': 'For' }, x.desc), h('td.num', { 'data-label': 'Amount' }, money(x.amt, us)), h('td', { 'data-label': 'Currency' }, x.ccy || n.RepCcy),
         h('td.nowrap', h('button.link-btn', { type: 'button', 'aria-label': `Change ${x.desc}`, onclick: () => { ui.logAdd = true; ui.logEdit = x.r; ctx.rerender(); } }, 'Change'), ' ', h('button.link-btn', { type: 'button', 'aria-label': `Remove ${x.desc}`, onclick: () => removeCharge(x) }, 'Remove')))))))
       : h('p.small.muted', 'No charges yet.'));
 
@@ -207,6 +214,7 @@ function build(ctx) {
         : `The invoice for the services we provide to ${n.BuyerName || 'the buyer'}, built from the TSA register for the chosen month. Only the lines in use are shown.`)),
       h('button.btn', { type: 'button', onclick: () => store.showRange(SHEET, 'B1:H40').catch((e) => toast(e.message, true)) }, 'Show the invoice sheet'),
       h('button.btn.btn-primary', { type: 'button', onclick: print }, 'Print or save as PDF')),
+    wrongSide.length ? h('div.banner.warn', { style: { margin: '12px 0 0' } }, h('b', 'This invoice does not match the side you are on. '), `Its lines (${wrongSide.slice(0, 3).map((l) => l.ref).join(', ')}${wrongSide.length > 3 ? '…' : ''}) are services ${theirs || 'the other party'} provides, not ours. The Our Invoice sheet has not caught up with the change on Start Here: choose Refresh from the workbook, then check the invoice number and the payment details before you send anything.`) : null,
     h('div.row-wrap', { style: { marginTop: '18px' } },
       h('div', { style: { flex: '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '18px' } }, h('div.print-area', invoice), taxBox, logCard),
       settings));

@@ -6,8 +6,8 @@
 //   Rules            the exit plan change rules: the impact preview, then a logged forecast change or a change request
 //   CR               a Pending change request; the date moves only when the request is approved
 // Keep RULES in step with DATE_RULES in workbook/builder/lib3.py (the defaults, for workbooks that predate the table).
-import { h, toast, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.17.2.20261223000959';
-import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.17.2.20261223000959';
+import { h, toast, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.17.3.20261223024830';
+import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.17.3.20261223024830';
 
 export const RULES = {   // key: [calendar item, where the date comes from, default rule, note]
   deal: ['Closing and long-stop dates', 'Deal set-up (Start Here)', 'Fixed', 'A deal amendment, outside the Hub.'],
@@ -244,7 +244,7 @@ export function openPlanChange(ctx, id, finish, start, opts = {}) {
   if (cr) reason.value = [cr.get('Requested by') ? `Asked by ${cr.get('Requested by')}.` : '', cr.get('Reason for the change') || ''].filter(Boolean).join(' ');
   const groups = Object.entries(a.byWs).map(([ws, list]) => h('div', { style: { marginTop: '6px' } },
     h('b.small', `${ws}${ws === me.ws ? '' : ' (another workstream)'}`),
-    h('ul.small', { style: { margin: '2px 0 0', paddingLeft: '18px' } }, list.map((x) => h('li', `${x.id} ${x.n.name}: ${fmtDate(x.from.f)} → ${fmtDate(x.to.f)}`)))));
+    h('ul.small', { style: { margin: '2px 0 0', paddingLeft: '18px' } }, list.map((x) => h('li', `${x.id} ${x.n.name}: ${x.from.f === x.to.f ? `starts ${fmtDate(x.from.s)} → ${fmtDate(x.to.s)}` : `${fmtDate(x.from.f)} → ${fmtDate(x.to.f)}`}`)))));
   const tsaList = a.tsa.length ? h('div.small', { style: { marginTop: '8px' } }, h('b', 'TSA services affected'),
     h('ul', { style: { margin: '2px 0 0', paddingLeft: '18px' } }, a.tsa.map((t) => h('li', { style: t.over ? { color: 'var(--r-fg)', fontWeight: 600 } : null },
       `${t.id} ${t.name}: exit ${fmtDate(t.exit)}, ${t.margin == null ? '' : t.margin >= 0 ? `${plural(t.margin, 'day')} to spare` : `${plural(-t.margin, 'day')} late`}`)))) : null;
@@ -278,7 +278,7 @@ export async function applyPlanMoves(store, nodes, moves, id, reason, cr) {
   await store.saveMany('tblPlan', rowsOf(nodes, moves, (mv) => ({ 'Planned start': mv.to.s, 'Planned finish': mv.to.f })));
   const me = nodes.get(id), mv = moves.get(id);
   await store.need(['tblChange']);
-  const impact = `${reason ? reason + ' ' : ''}${id} moves from ${fmtDate(mv.from.f)} to ${fmtDate(mv.to.f)}${moves.size > 1 ? `, with ${plural(moves.size - 1, 'item')} downstream` : ''}. No change request needed.`;
+  const impact = `${reason ? reason + ' ' : ''}${id} ${mv.from.f === mv.to.f ? `now starts ${fmtDate(mv.to.s)} (was ${fmtDate(mv.from.s)}); its finish stays ${fmtDate(mv.to.f)}` : `moves from ${fmtDate(mv.from.f)} to ${fmtDate(mv.to.f)}`}${moves.size > 1 ? `, with ${plural(moves.size - 1, 'item')} downstream` : ''}. No change request needed.`;
   if (cr) {   // a request from the form that the plan rules allow: done, and closed with the reason
     await store.save('tblChange', cr.i, { 'Item ID': id, 'Impact summary': impact, Status: 'Implemented', Decision: 'Within the plan change rules: no approval needed', 'Decision date': asOf(store.names) });
     return `Saved. ${moves.size > 1 ? `${plural(moves.size, 'item')} moved` : 'The item moved'}; ${cr.get('CR ID') || 'the request'} is closed as implemented (no approval needed).`;

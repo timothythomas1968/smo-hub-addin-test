@@ -1,9 +1,9 @@
 // Home: the month at a glance, built live from the workbook.
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.17.2.20261223000959';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate } from '../counts.js?v=0.17.2.20261223000959';
-import { readinessOf } from '../readiness.js?v=0.17.2.20261223000959';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.2.20261223000959';
-import * as C from '../connected.js?v=0.17.2.20261223000959';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel } from '../util.js?v=0.17.3.20261223024830';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate } from '../counts.js?v=0.17.3.20261223024830';
+import { readinessOf } from '../readiness.js?v=0.17.3.20261223024830';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.3.20261223024830';
+import * as C from '../connected.js?v=0.17.3.20261223024830';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's
@@ -21,7 +21,7 @@ const STEP_TIPS = {
   drwo: 'Data Requests: requests and work orders due or overdue. Follow up with the other party.',
   cost: 'TSA Cost Tracker: check this month\'s fees, changes and credits are in and look right.',
   inv: 'Invoices Log: record the invoices received and check them against the TSA fees. Lines outside the threshold are flagged.',
-  ourinv: 'Our Invoice: the invoice for the reverse services we provide. Check the month and send it.',
+  ourinv: 'Our Invoice: the invoice for the services we provide. Check the month and send it.',
   dq: 'Data Quality: fix the errors before the packs, so the numbers in them are right.',
   cons: 'Consolidated WS Reporting: built automatically from the workstream reports. Add the programme commentary, then save the month to history.',
   pack: 'Prepare each forum\'s governance pack. It draws on the consolidated report, the registers and the finance figures.'
@@ -96,8 +96,8 @@ export default {
       const side = n.Perspective === 'Seller' ? 'Seller lead' : 'Buyer lead';
       const mail = Object.fromEntries(store.records('tblPeople').map((r) => [r.get('Name'), r.get('Email')]));
       const leads = store.records('tblWorkstreams').filter((r) => r.get('Active (Y/N)') === 'Y').map((r) => r.get(side)).filter(Boolean);
-      const to = [...new Set(leads.map((l) => mail[l]).filter(Boolean))];
-      const noWay = store.records('tblWorkstreams').filter((r) => r.get('Active (Y/N)') === 'Y' && !mail[r.get(side)]).map((r) => r.get('Code'));   // told, not left out in silence (P1-170)
+      const to = [...new Set(leads.map((l) => mail[l]).filter((m) => /^\S+@\S+\.\S+$/.test(String(m || '').trim())))];
+      const noWay = store.records('tblWorkstreams').filter((r) => r.get('Active (Y/N)') === 'Y' && !/^\S+@\S+\.\S+$/.test(String(mail[r.get(side)] || '').trim())).map((r) => r.get('Code'));   // told, not left out in silence (P1-170)
       if (!to.length) { toast('No email addresses for the workstream leads yet: add them on the People sheet or in the set-up wizard', true); return; }
       const subj = `Workstream reports for ${periodLabel(RD)}`;
       // At the Connected level each lead gets their own link, opening on their workstream (Tim, 14 Dec 2026)
@@ -106,12 +106,12 @@ export default {
         ? ed(`Hello all,\n\nPlease send your workstream report for ${periodLabel(RD)} by the usual date. Open the TransitionSuite tab in Teams, or your own link below in your browser, and send your report from My workstream report.\n\n`) + own + ed('\n\nThank you.')
         : ed(`Hello all,\n\nPlease send your workstream report for ${periodLabel(RD)} by the usual date. To do that, `) + C.howToReport(store) + ed('.\n\nThank you.');
       window.open(`mailto:?bcc=${encodeURIComponent(to.join(';'))}&subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`, '_blank');
-      if (noWay.length) toast(`The email leaves out ${noWay.join(', ')}: no lead, or no email address for the lead. Add them on People or the Workstreams list.`, true);
+      if (noWay.length) toast(`The email leaves out ${noWay.join(', ')}: no lead, or no email address that works for the lead. Add them on People or the Workstreams list.`, true);
       setTick('start', true).then(() => ctx.rerender());
     };
     // The 15 steps in four phases, the same as the worksheet Home's workflow (evaluation K: the two Homes stay consistent).
     // Steps tick themselves from the data where they can; the rest are ticked by hand. Steps for parts of the Hub not in use are left out.
-    const use = (k) => n[k] !== 'N';
+    const use = (k) => n[k] !== 'N', sellerSide = n.Perspective === 'Seller';
     const M0 = (() => { const d = new Date((RD - 25569) * 86400000); return Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 86400000) + 25569; })();
     const wsActive = store.records('tblWorkstreams').filter((r) => r.get('Active (Y/N)') === 'Y').map((r) => r.get('Code'));
     const rin = reportsIn(store);
@@ -123,7 +123,7 @@ export default {
     const drOn = has('tblDataReq') && use('Use_DR'), woOn = has('tblWO') && use('Use_WO');
     const drLate = (drOn ? store.records('tblDataReq').filter((r) => !/^(Delivered|Cancelled|Canceled|Withdrawn|Closed)/i.test(r.get('Status')) && Number(r.get('Due date')) && Number(r.get('Due date')) < T).length : 0)
       + (woOn ? store.records('tblWO').filter((r) => !/^(Complete|Cancelled|Canceled|Rejected|Closed)/i.test(r.get('Status')) && Number(r.get('Target completion')) && Number(r.get('Target completion')) < T).length : 0);
-    const planLate = store.records('tblPlan').filter((r) => isPlanLate(r, asOf(store.names))).length;
+    const planLate = n.Use_SP === 'N' ? 0 : store.records('tblPlan').filter((r) => isPlanLate(r, asOf(store.names))).length;
     const sheet = (name) => () => store.showRange(name, 'A1').catch((e) => toast(e.message, true));
     // [key, step, due note, status, done (null: ticked by hand), open, button label]: the sheet's wording, due notes and status words
     const dueIn = (k) => `Due ${fmtDate(RD + k, true)}`;
@@ -137,14 +137,14 @@ export default {
       ['Collect and update', [
         ['rep', 'Bring the reports in and check them', dueIn(7), `${repIn} of ${wsActive.length} in`, repIn >= wsActive.length, () => go('report')],
         ['raid', 'Review new risks, issues and overdue actions', dueIn(8), raidWaiting ? `${raidWaiting} waiting` : word(!overdue, `${overdue} overdue`), raidWaiting === 0 && overdue === 0, () => go('raid', fromReports ? { newOnly: true } : byLeads ? { leadOnly: true } : { suggested: true })],
-        ['int', 'Update plan progress and readiness interviews', dueIn(9), planLate ? `${planLate} late` : word(!interviewsDue, `${interviewsDue} due`), planLate === 0 && interviewsDue === 0, () => go(interviewsDue && !planLate ? 'interview' : 'plan')],
+        ['int', n.Use_SP === 'N' ? 'Hold the readiness interviews due' : 'Update plan progress and readiness interviews', dueIn(9), planLate ? `${planLate} late` : word(!interviewsDue, `${interviewsDue} due`), planLate === 0 && interviewsDue === 0, () => go(interviewsDue && !planLate ? 'interview' : 'plan')],
         crWaiting == null ? null : ['cr', 'Process date changes and change requests', dueIn(13), word(!crWaiting, `${crWaiting} waiting`), crWaiting === 0, () => go('changes')],
         tpcOut == null ? null : ['tpc', 'Chase vendor consents', dueIn(9), word(!tpcOut, `${tpcOut} outstanding`), tpcOut === 0, () => go('thirdparties')],
-        drOn || woOn ? ['drwo', 'Follow up data requests and work orders', dueIn(9), word(!drLate, `${drLate} overdue`), drLate === 0, () => go(drOn ? 'datareq' : 'workorders')] : null]],
+        drOn || woOn ? ['drwo', drOn && woOn ? 'Follow up data requests and work orders' : drOn ? 'Follow up data requests' : 'Follow up work orders', dueIn(9), word(!drLate, `${drLate} overdue`), drLate === 0, () => go(drOn ? 'datareq' : 'workorders')] : null]],
       ['Check the money', [
         ['cost', 'Check the TSA cost tracker is up to date', dueIn(10), null, null, sheet('TSA Cost Tracker'), 'Open sheet'],
-        use('Use_INV') ? ['inv', 'Check the invoices received against the TSA fees', dueIn(10), null, null, () => go('invoices')] : null,
-        ['ourinv', 'Send our invoice for the reverse services', dueIn(12), null, null, () => go('invoice')]]],
+        use('Use_INV') ? ['inv', sellerSide ? 'Check the invoices received against the reverse fees' : 'Check the invoices received against the TSA fees', dueIn(10), null, null, () => go('invoices')] : null,
+        ['ourinv', sellerSide ? 'Send our invoice for the TSA services' : 'Send our invoice for the reverse services', dueIn(12), null, null, () => go('invoice')]]],
       ['Report', [
         ['dq', 'Clear data quality errors', 'Before packs', word(!dqE, `${dqE} ${dqE === 1 ? 'error' : 'errors'}`), dqE === 0, sheet('Data Quality'), 'Open sheet'],
         ['cons', 'Review the consolidated report and save the month', dueIn(13), null, null, () => go('consolidated')],
@@ -229,7 +229,7 @@ export default {
     // ---- milestones in the next 30 days, from the plan
     const plan = store.records('tblPlan').filter((r) => ['Milestone', 'Gate'].includes(r.get('Type')) && r.get('Status') !== 'Complete');
     const miles = plan.map((r) => ({ r, d: Number(r.get('Planned finish')) || 0 })).filter((x) => x.d && x.d <= T + 30).sort((a, b) => a.d - b.d);
-    const milesCard = h('div.card',
+    const milesCard = n.Use_SP === 'N' ? null : h('div.card',
       h('div', { style: { display: 'flex', alignItems: 'center', marginBottom: '6px' } }, h('h2.cap', { style: { flex: '1 1 auto' } }, 'Milestones in the next 30 days'),
         h('button.link-btn', { type: 'button', onclick: () => go('plan') }, 'Exit plan')),
       miles.length ? miles.slice(0, 8).map(({ r, d }) => {

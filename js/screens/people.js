@@ -2,8 +2,8 @@
 // Click a cell and type; Tab moves along, Enter moves down. Each row saves when you leave it (only the cells you changed).
 // The empty row at the bottom adds a person. "Paste from Excel" adds or updates several people at once, after a preview.
 // The full edit panel (stakeholder analysis, forums) is one click away for the rarely used columns.
-import { h, toast, ed } from '../util.js?v=0.17.2.20261223000959';
-import { PEOPLE_CFG, editPanel, removeRecord, OWNED } from './registers.js?v=0.17.2.20261223000959';
+import { h, toast, ed, askUnsaved } from '../util.js?v=0.17.3.20261223024830';
+import { PEOPLE_CFG, editPanel, removeRecord, OWNED } from './registers.js?v=0.17.3.20261223024830';
 
 const T = 'tblPeople';
 // [header, label, kind, width]
@@ -74,11 +74,13 @@ export default {
       const saveRow = async () => {
         const ch = {};
         Object.entries(cells).forEach(([hd, c]) => { if (c.dirty) ch[hd] = c.el.value.trim(); });
+        if (!ch.Name && !rec) tr.removeAttribute('data-unsaved');   // the name was taken out again: nothing to keep
         if (!Object.keys(ch).length) return;
         if (!rec) {
           if (!ch.Name) return;
-          if (!ch.Role) { mark.textContent = 'Add a role to keep this person'; mark.className = 'pgrid-mark warn'; return; }
+          if (!ch.Role) { mark.textContent = 'Add a role to keep this person'; mark.className = 'pgrid-mark warn'; toast(`${ch.Name} is not saved yet: pick or type a role in the same row. The Hub only counts people who have one.`, true); tr.setAttribute('data-unsaved', '1'); return; }
         }
+        tr.removeAttribute('data-unsaved');
         saving = true; mark.textContent = 'Saving…'; mark.className = 'pgrid-mark';
         try {
           if (rec) {
@@ -147,12 +149,14 @@ export default {
     tbody.appendChild(makeRow(null));
 
     const details = (rec) => {
-      const back = h('div.modal-back', { onclick: (e) => { if (e.target === back) back.remove(); } });
+      // typing not saved in the details is asked about before they close (XF-083)
+      const shut = async () => { if (back.querySelector('.field.dirty') && !(await askUnsaved('If you close this, what you typed is lost.'))) return; back.remove(); };
+      const back = h('div.modal-back', { onclick: (e) => { if (e.target === back) shut(); } });
       const ctx2 = { ...ctx, rerender: async () => { back.remove(); await ctx.rerender(); } };
       const panel = editPanel(ctx2, PEOPLE_CFG, {}, rec);
       back.appendChild(h('div.modal.modal-wide', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Person details' },
-        h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, h('button.link-btn', { type: 'button', 'aria-label': 'Close', onclick: () => back.remove() }, '× Close')), panel));
-      back.addEventListener('keydown', (e) => { if (e.key === 'Escape') back.remove(); });
+        h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, h('button.link-btn', { type: 'button', 'aria-label': 'Close', onclick: shut }, '× Close')), panel));
+      back.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
       document.body.appendChild(back);
     };
 
@@ -161,7 +165,7 @@ export default {
         h('div', h('h1', 'People'), h('p.lede', ed('Everyone on the programme. Click a cell and type: each row saves when you leave it. Type in the last row to add someone.'))),
         h('button.btn', { type: 'button', onclick: () => store.show(T, null).catch((e) => toast(e.message, true)) }, 'Show in the worksheet'),
         h('button.btn.btn-primary', { type: 'button', onclick: () => pasteDialog(ctx) }, 'Paste from Excel')),
-      h('div.filters', search, chips),
+      h('div.filters', { 'data-stays': '' }, search, chips),   // rows are hidden, not redrawn: nothing typed is lost, so nothing to ask
       dupNote, lists,
       h('div.tbl-wrap.pgrid-wrap',
         h('table.grid.pgrid',

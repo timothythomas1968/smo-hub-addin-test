@@ -4,17 +4,18 @@
 // Improved for the executives (Tim, 20 Nov 2026; build waves P2): the status trend over the last six reporting periods,
 // the top risks by score, cost against the fee cap and the budget, exits in the next 90 days with their readiness,
 // extensions requested and their cost, milestones slipping, and decisions overdue.
-import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.2.20261223000959';
-import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.2.20261223000959';
-import { financeData } from '../findata.js?v=0.17.2.20261223000959';
-import { serviceCounts, feeSides } from '../counts.js?v=0.17.2.20261223000959';
-import { publishBar } from '../comments.js?v=0.17.2.20261223000959';
-import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.2.20261223000959';
-import { mshort } from './health.js?v=0.17.2.20261223000959';
+import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.3.20261223024830';
+import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.3.20261223024830';
+import { financeData } from '../findata.js?v=0.17.3.20261223024830';
+import { serviceCounts, feeSides } from '../counts.js?v=0.17.3.20261223024830';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.3.20261223024830';
+import { publishBar } from '../comments.js?v=0.17.3.20261223024830';
+import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.3.20261223024830';
+import { mshort } from './health.js?v=0.17.3.20261223024830';
 
 
 export default {
-  tables: ['tblTSA', 'tblInvoices', 'tblWO', 'tblCostLines', 'tblStatus', 'tblWorkstreams', 'tblDecisions', 'tblRisks', 'tblChange', 'tblPlan', 'tblPassThrough', 'tblBaselines'],
+  tables: ['tblTSA', 'tblInvoices', 'tblWO', 'tblCostLines', 'tblStatus', 'tblWorkstreams', 'tblDecisions', 'tblRisks', 'tblChange', 'tblPlan', 'tblPassThrough', 'tblBaselines', 'tblReadiness'],
   render(ctx) {
     const { store, go } = ctx;
     const n = store.names, sym = n.CcySym || '', T = asOf(n);
@@ -36,12 +37,14 @@ export default {
     const openDec = store.records('tblDecisions').filter((r) => r.get('Status') === 'Open').sort((a, b) => (Number(a.get('Needed by')) || 9e9) - (Number(b.get('Needed by')) || 9e9));
     const decLate = openDec.filter((r) => Number(r.get('Needed by')) && Number(r.get('Needed by')) < T);
     const has = (t) => (store.has ? store.has(t) : true);
+    // what the last readiness interview said, beside the colour that allows for the time left (XF-079)
+    const ivRag = Object.fromEntries((has('tblReadiness') ? store.records('tblReadiness') : []).map((r) => [r.get('TSA ID'), ragOf(AREA_COLS.map((a) => r.get(a)))]));
     // status trend: the last six reporting periods, one row per workstream (the programme first)
     const periods = [...new Set(st.map((r) => Number(r.get('Period')) || 0).filter(Boolean))].sort((a, b) => a - b).slice(-6);
     const trendRows = [...new Set(st.map((r) => r.get('Workstream')))].sort((a, b) => (a === ed('Programme') ? -1 : b === ed('Programme') ? 1 : String(a).localeCompare(String(b))));
     const ragAt = (ws, p) => (st.find((r) => r.get('Workstream') === ws && Number(r.get('Period')) === p) || { get: () => '' }).get('RAG');
     // top risks by score: open or in progress
-    const risks = has('tblRisks') ? store.records('tblRisks').filter((r) => /^(Open|In progress)$/.test(r.get('Status (adopt or remove)'))).sort((a, b) => (Number(b.get('Score')) || 0) - (Number(a.get('Score')) || 0)).slice(0, 5) : [];
+    const risks = has('tblRisks') ? store.records('tblRisks').filter((r) => /^(Open|In progress)$/.test(r.get('Status (adopt or remove)'))).sort((a, b) => (Number(b.get('Score')) || 0) - (Number(a.get('Score')) || 0)) : [];
     // cost against the fee cap and the budget
     const feeTotal = F.years.reduce((a, y) => a + y.fees, 0), feeToDate = F.burn.filter((b) => b.m <= F.RD).reduce((a, b) => a + b.fees, 0);
     // exits in the next 90 days, with their readiness
@@ -105,7 +108,7 @@ export default {
           F.oneoff.budget ? h('div', { style: { margin: '6px 0 2px' } }, meter(F.oneoff.fac, F.oneoff.budget, { width: 240, label: 'One-off costs against the budget' }), h('div.small.muted', F.oneoff.fac > F.oneoff.budget ? `${s(F.oneoff.fac - F.oneoff.budget)} over the budget of ${s(F.oneoff.budget)}` : `${s(F.oneoff.budget - F.oneoff.fac)} under the budget of ${s(F.oneoff.budget)}`)) : h('div.small.muted', 'No budget set.'))) },
       { key: 'Exits in the next 90 days', title: 'Exits in the next 90 days', what: 'Services due to exit, with their readiness', rows: 6, flex: '1 1 320px',
         build: (o) => ({ count: String(soon.length), body: h('div', soon.length ? list(soon.map((x) => rowLine(chip(fmtDate(x.fc, true), 'neutral'),
-          h('div', { style: { flex: 1 } }, h('button.drill', { type: 'button', onclick: () => go('register', { id: x.id }) }, `${x.name} (${x.id})`), h('div.small.muted', x.xrag ? `Exit readiness, given the time left: ${x.xrag}` : 'Exit readiness not yet assessed')),
+          h('div', { style: { flex: 1 } }, h('button.drill', { type: 'button', onclick: () => go('register', { id: x.id }) }, `${x.name} (${x.id})`), h('div.small.muted', x.xrag ? `Exit readiness, given the time left: ${x.xrag}${ivRag[x.id] ? ` · at the last interview: ${ivRag[x.id]}` : ''}` : 'Exit readiness not yet assessed')),
           x.xrag ? chip(x.xrag === 'Green' ? 'Ready' : x.xrag === 'Amber' ? 'Not ready yet' : 'Not ready, exit close', x.xrag) : null)), o.rows, true) : h('p.small.muted', 'No exits in the next 90 days.')) }) },
       { key: 'Top risks', title: 'Top risks', what: 'Open risks, highest score first', rows: 5, flex: '1 1 320px',
         build: (o) => h('div', risks.length ? risks.slice(0, o.rows).map((r) => rowLine(chip(`${r.get('Score') || '–'}`, /High|Red/.test(r.get('Rating')) ? 'Red' : /Medium|Amber/.test(r.get('Rating')) ? 'Amber' : 'Green'),

@@ -1,8 +1,8 @@
 // Builds an edit form from the workbook's own column definitions (schema.json, generated from the builder).
 // Inputs (I) and suggested values (D) are editable; calculated columns (C) are shown read-only.
 // Values the workbook works out (scores, statuses, due dates) update as you type: see live.js.
-import { h, usDates, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.2.20261223000959';
-import { LIVE } from './live.js?v=0.17.2.20261223000959';
+import { h, usDates, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.3.20261223024830';
+import { LIVE } from './live.js?v=0.17.3.20261223024830';
 
 export function display(store, col, v, rec) {
   if (v === '' || v == null) return '';
@@ -10,7 +10,7 @@ export function display(store, col, v, rec) {
   if (f === 'date') return fmtDate(v);
   if (f === 'month') return fmtMonth(v);
   if (f === 'money') {   // an amount in the item's own currency shows that currency (P3-092)
-    const own = rec && /invoice currency|own currency/i.test(col.h) ? String(rec.get('Currency') || '') : '';
+    const own = rec && (/invoice currency|own currency/i.test(col.h) || (col.h === 'Variance' && rec.get('Their invoice number') !== undefined)) ? String(rec.get('Currency') || '') : '';
     return own && own !== String(store.names.RepCcy || '') ? `${fmtMoney(v, '')} ${own}` : fmtMoney(v, store.names.CcySym || '');
   }
   if (f === 'pct') return Math.round(Number(v) * 100) + '%';
@@ -53,7 +53,7 @@ export function buildForm(store, table, rec, fields, opts = {}) {
   // Recalculate the live values after any change.
   const recompute = (changedH) => {
     if (changedH && live.on && live.on[changedH]) {
-      live.on[changedH](current(changedH), (hd, v) => { const i = byH[hd]; if (i && String(i.get()) !== String(v)) { i.set(v); i.wrap.classList.add('dirty'); } });
+      live.on[changedH](current(changedH), (hd, v) => { const i = byH[hd]; if (i && String(i.get()) !== String(v)) { i.set(v); i.wrap.classList.add('dirty'); } }, current, store, (hd) => (byH[hd] ? byH[hd].raw : ''));
     }
     for (const [hd, fn] of Object.entries(live.sugg || {})) {
       const i = byH[hd];

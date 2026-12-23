@@ -1,8 +1,8 @@
 // Import a plan (Tim, 17 Nov 2026; brief 4.7): the exit plan, the Day 1 plan or the First 100 days, from the programme
 // office's own Excel or .csv file. One import, three targets, through the general import wizard (importer.js).
-import { fmtDate, ed, plural, isUS } from './util.js?v=0.17.2.20261223000959';
-import { importWizard, parseDate, closest } from './importer.js?v=0.17.2.20261223000959';
-import { planNodes, loops, knockOn, assess, withDates } from './planimpact.js?v=0.17.2.20261223000959';
+import { fmtDate, ed, plural, isUS } from './util.js?v=0.17.3.20261223024830';
+import { importWizard, parseDate, closest } from './importer.js?v=0.17.3.20261223024830';
+import { planNodes, loops, knockOn, assess, withDates } from './planimpact.js?v=0.17.3.20261223024830';
 
 const F = (key, label, syn, extra = {}) => ({ key, label, syn, ...extra });
 const FIELDS = [
@@ -171,7 +171,7 @@ export function openPlanImport(ctx, target) {
       plan.filter((p) => !p.isNew).forEach(({ x, hubId }) => {
         const mv = knockOn(nodes, hubId, x.start, x.finish); if (!mv.size) return;
         const a = assess(nodes, mv, hubId, svc, store.names);
-        if (a.needsCR) needCR.push(`${hubId}: ${withDates(a.reasons[0], fmtDate)}${a.reasons.length > 1 ? ` (and ${plural(a.reasons.length - 1, 'other reason')})` : ''}`);
+        if (a.needsCR) needCR.push(`${hubId} ${nodes.get(hubId) ? nodes.get(hubId).name : ''}: ${withDates(a.reasons[0], fmtDate)}${a.reasons.length > 1 ? ` (and ${plural(a.reasons.length - 1, 'other reason')})` : ''}`);
       });
     }
     if (upds.length) await store.saveMany(T.t, upds);

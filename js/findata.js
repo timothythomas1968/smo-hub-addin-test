@@ -5,7 +5,7 @@
 // Fees are the monthly fee in the reporting currency, with the extension mark-ups from Start Here after a service's initial
 // term, as on the TSA Cost Tracker (Tim, 9 Dec 2026; before 0.13.6 the panel left them out). Months inside an approved
 // extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests) use that rate instead.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.17.2.20261223000959';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.17.3.20261223024830';
 
 const num = (v) => Number(v) || 0;
 const mdiff = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (x.getUTCFullYear() - y.getUTCFullYear()) * 12 + x.getUTCMonth() - y.getUTCMonth(); };
@@ -48,7 +48,6 @@ export const ptOn = (store) => store.has('tblPassThrough') && String(store.names
 export function financeData(store) {
   const n = store.names, T = asOf(n), RD = num(n.RD), close = num(n.CloseDate);
   const tsa = store.records('tblTSA').filter((r) => r.get('TSA ID'));
-  const ours = n.Perspective === 'Seller' ? 'Seller' : 'Buyer';
   const rec = tsa.map((r) => ({
     id: r.get('TSA ID'), name: r.get('Service name'), dir: r.get('Direction') || 'Forward', status: r.get('Status'),
     fee: num(r.get('Monthly fee (reporting currency)')), mks: num(r.get('Mark-up starts')), start: mStart(num(r.get('Service start')) || close),
@@ -62,11 +61,12 @@ export function financeData(store) {
   const months = [];
   for (let m = m0; m <= m1 && months.length < 72; m = addM(m, 1)) months.push(m);
   const running = (x, m, key) => x.start && x.start <= m && (x.actual || x[key] || 9e9) > m;
-  // invoiced (actual) forward fees by service month: billed in the reporting currency less other charges
+  // invoiced (actual) forward fees by service month, from the seller's invoices whichever side this Hub is on (0.17.3: a seller's
+  // Hub took the buyer's invoices, the reverse services, for them): billed in the reporting currency less other charges
   const act = {};
   if (store.has('tblInvoices')) store.records('tblInvoices').forEach((r) => {
     const m = mStart(num(r.get('Service month'))), billed = num(r.get('Billed (reporting currency)'));
-    if (!m || !billed || r.get('Issued by') === ours) return;
+    if (!m || !billed || r.get('Issued by') === 'Buyer') return;
     act[m] = (act[m] || 0) + billed - num(r.get('Other charges billed'));
   });
   // work orders (approved or quoted, not rejected or cancelled) by target month

@@ -5,8 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum } from './util.js?v=0.17.2.20261223000959';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.2.20261223000959';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum } from './util.js?v=0.17.3.20261223024830';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.3.20261223024830';
+import { LIVE } from './live.js?v=0.17.3.20261223024830';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -349,6 +350,10 @@ export class PreviewSource {
   async write(name, row, writes) {
     const r = this.snap.tables[name].full[row];
     for (const w of writes) { r.v[w.col] = w.value; r.f[w.col] = false; }
+    // the workbook works these out again by itself; the preview does it for the plan and the RAID with the edit form's rules (live.js)
+    const L = /^tbl(Plan|Actions|Risks|Issues|Decisions)$/.test(name) && LIVE[name], H = this.snap.tables[name].headers; if (!L) return;
+    const at = (hd) => { const i = H.indexOf(hd); return i >= 0 ? i : H.indexOf(ed(hd)); }, v = (hd) => { const i = at(hd); return i < 0 ? '' : r.v[i]; }, st = { names: this.snap.names };
+    for (const [hd, fn] of [...Object.entries(L.sugg || {}), ...Object.entries(L.calc || {})]) { const i = at(hd); if (i < 0 || !r.f[i]) continue; const x = fn(v, st); if (x !== undefined) r.v[i] = x; }
   }
   async readRange(sheet, addr) {
     const cells = (this.snap.cells || {})[sheet] || {};
@@ -620,7 +625,7 @@ export class Store {
   clearRow(name, rowIndex) { return this.queue(() => this._clearRow(name, rowIndex)); }
   writeNameItem(name, i, value, opts) { return this.queue(() => this._writeNameItem(name, i, value, opts)); }
   writeNames(pairs) { return this.queue(() => this._writeNames(pairs)); }
-  writeCells(sheet, cells) { return this.queue(() => this._writeCells(sheet, cells)); }
+  writeCells(sheet, cells, log) { return this.queue(() => this._writeCells(sheet, cells, log)); }
 
   /** changes: {header: value}. Only cells whose value differs are written (a suggestion is overwritten only if you change it). */
   async _save(name, rowIndex, changes, opts = {}) {
@@ -817,12 +822,13 @@ export class Store {
     if (this.src.kind === 'excel') await this.reloadNames();
     else { if (pairs.some(([n]) => n === 'TeamName')) this.names.TeamShort = ''; setTeam(this.names); setCycle(this.names); }
   }
-  async _writeCells(sheet, cells) {
+  /** log: what to say in the change log instead of the cell addresses: [{item, field, from, to}]. */
+  async _writeCells(sheet, cells, log) {
     this.lastWrite = Date.now();
     await this.src.writeCells(sheet, cells);
     // a block of cells (a report taken in) is one line in the log, not one per cell
     const filled = cells.filter((c) => c.value !== '' && c.value != null);
-    await this.writeLog(cells.length > 20
+    await this.writeLog(log ? log.map((x) => ({ where: sheet, ...x })) : cells.length > 20
       ? [{ where: sheet, item: `${cells[0].addr}:${cells[cells.length - 1].addr}`, field: 'Cells', from: '', to: `${filled.length} of ${cells.length} cells filled in` }]
       : cells.map((c) => ({ where: sheet, item: c.addr, field: 'Cell ' + c.addr, from: '', to: String(c.value ?? '').slice(0, 500) })));
     this.lastWrite = Date.now();

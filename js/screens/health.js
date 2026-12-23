@@ -1,11 +1,11 @@
 // Home's one-page health check: ten cards, each a number, a small chart and the few items that need attention.
 // Everything is worked out live from the workbook: alerts from today (asOf), reporting items from the reporting date (RD). Cards for parts of the Hub
 // a programme does not use (the Use_ set-up answers, or a tier without that sheet) are left out.
-import { markupRule } from '../findata.js?v=0.17.2.20261223000959';
-import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.2.20261223000959';
-import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.2.20261223000959';
-import { readinessOf } from '../readiness.js?v=0.17.2.20261223000959';
-import { reportsIn, planLate, feeSides } from '../counts.js?v=0.17.2.20261223000959';
+import { markupRule } from '../findata.js?v=0.17.3.20261223024830';
+import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.3.20261223024830';
+import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.3.20261223024830';
+import { readinessOf } from '../readiness.js?v=0.17.3.20261223024830';
+import { reportsIn, planLate, feeSides } from '../counts.js?v=0.17.3.20261223024830';
 
 export const HEALTH_TABLES = ['tblREG', 'tblTPC', 'tblOBL', 'tblActions', 'tblSLA', 'tblStatus', 'tblWorkstreams', 'tblDataReq', 'tblWO',
   'tblDay1', 'tblFirst100', 'tblPlan', 'tblChange', 'tblInvoices', 'tblCostLines', 'tblReadiness', 'tblPeople', 'tblTSA'];
@@ -151,9 +151,9 @@ export function healthCheck(ctx) {
     const items = [...dr.map((r) => ({ when: when(r.get('Due date')), late: num(r.get('Due date')) < T, what: `${r.get('DR ID')} ${r.get('Data set requested')}` })),
       ...wo.map((r) => ({ when: when(r.get('Target completion')), late: num(r.get('Target completion')) < T, what: `${r.get('WO ID')} ${r.get('Title')}` }))].sort((a, b) => (b.late ? 1 : 0) - (a.late ? 1 : 0));
     cards.push(card({
-      title: 'Data requests and work orders', big: String(dr.length + wo.length), bigSub: `due in 30 days or overdue (${late.length} overdue)`,
+      title: drOn && woOn ? 'Data requests and work orders' : drOn ? 'Data requests' : 'Work orders', big: String(dr.length + wo.length), bigSub: `due in 30 days or overdue (${late.length} overdue)`,
       tone: late.length ? 'red' : dr.length + wo.length ? 'amber' : 'ok',
-      chart: stackBar([{ v: late.length, c: COL.r, label: 'Overdue' }, { v: dr.length + wo.length - late.length, c: COL.a, label: 'Due in 30 days' }], { width: 120, height: 12, label: 'Data requests and work orders' }),
+      chart: stackBar([{ v: late.length, c: COL.r, label: 'Overdue' }, { v: dr.length + wo.length - late.length, c: COL.a, label: 'Due in 30 days' }], { width: 120, height: 12, label: drOn && woOn ? 'Data requests and work orders' : drOn ? 'Data requests' : 'Work orders' }),
       items, more: items.length - 4
     }));
   }

@@ -1,9 +1,9 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.17.2.20261223000959';
-import { h, fmtDate, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.2.20261223000959';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.17.2.20261223000959';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.2.20261223000959';
-import { buildForm } from '../form.js?v=0.17.2.20261223000959';
+import { openTsaImport } from '../tsaimport.js?v=0.17.3.20261223024830';
+import { h, fmtDate, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.3.20261223024830';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.17.3.20261223024830';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.3.20261223024830';
+import { buildForm } from '../form.js?v=0.17.3.20261223024830';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);
@@ -66,7 +66,7 @@ export default {
     const inWs = (r) => !ui.ws || wsOf(r) === ui.ws;
     const rows = all.filter(tests[ui.filter][1]).filter(inWs).filter(match);
     let sel = all.find((r) => r.get('TSA ID') === ui.sel) || null;
-    if (sel && rows.length && !rows.includes(sel)) sel = null;   // hidden by the filter: show the first one listed (XF-059, P2-004)
+    if (sel && !rows.includes(sel)) sel = null;   // hidden by the filter: show the first one listed (XF-059, P2-004)
     if (!sel && !ui.adding && rows.length) { sel = rows[0]; ui.sel = sel.get('TSA ID'); }
 
     const page = h('div.page');
@@ -77,7 +77,7 @@ export default {
         h('div', h('h1', 'TSA register'), h('p.lede', `${all.length} services under the TSA and reverse TSA. Select a service to see ${lead ? '' : 'and edit '}its details.`)),
         lead ? null : h('button.btn', { type: 'button', onclick: () => store.show(T, sel ? sel.i : null).catch((e) => toast(e.message, true)) }, 'Show in the worksheet'),
         lead ? null : h('button.btn', { type: 'button', title: EXTEND_HELP, onclick: () => openExtension(ctx) }, 'Apply an extension'),
-        h('button.btn', { type: 'button', title: 'Ask for a change to this service: dates, fees, scope or service levels', onclick: () => ctx.go('request', { tsa: sel ? sel.get('TSA ID') : '' }) }, 'Request a change'),
+        h('button.btn', { type: 'button', 'data-leaves': '', title: 'Ask for a change to this service: dates, fees, scope or service levels', onclick: () => ctx.go('request', { tsa: sel ? sel.get('TSA ID') : '' }) }, 'Request a change'),
         lead ? null : h('button.btn', { type: 'button', onclick: () => openTsaImport(ctx), title: "Bring in the seller's TSA schedule, or a new version of it, from Excel or a .csv file" }, 'Import the schedule'),
         lead ? null : h('button.btn.btn-primary', { type: 'button', onclick: () => { ui.adding = true; ui.sel = null; rerender(); } }, '+ Add a service')),
       h('div.filters',

@@ -1,11 +1,11 @@
 // Exit plan: the Plan & Gantt register drawn as a Gantt chart, grouped by service, with an edit panel.
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.17.2.20261223000959';
-import { buildForm } from '../form.js?v=0.17.2.20261223000959';
-import { openPlanChange } from '../daterules.js?v=0.17.2.20261223000959';
-import { openPlanImport } from '../planimport.js?v=0.17.2.20261223000959';
-import { planLate } from '../counts.js?v=0.17.2.20261223000959';
-import { openDateChange } from '../datechange.js?v=0.17.2.20261223000959';
-import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.2.20261223000959';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.17.3.20261223024830';
+import { buildForm } from '../form.js?v=0.17.3.20261223024830';
+import { openPlanChange } from '../daterules.js?v=0.17.3.20261223024830';
+import { openPlanImport } from '../planimport.js?v=0.17.3.20261223024830';
+import { planLate } from '../counts.js?v=0.17.3.20261223024830';
+import { openDateChange } from '../datechange.js?v=0.17.3.20261223024830';
+import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.3.20261223024830';
 
 const T = 'tblPlan';
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -74,6 +74,8 @@ export default {
     const todayLine = () => (TODAY < t0 || TODAY > t1 ? null : h('div', { title: `Today, ${fmtDate(TODAY)}`, style: { position: 'absolute', top: 0, bottom: 0, left: pct(TODAY) + '%', width: '2px', background: 'var(--blue)', opacity: 0.6 } }));
     const go = (p) => { Object.assign(ui, p); ctx.rerender(); };
     const esc = (e) => { if (!document.querySelector('.drawer')) { document.removeEventListener('keydown', esc); return; } if (e.key === 'Escape' && !document.querySelector('.modal-back, .mini-cal')) { const x = document.querySelector('.drawer-x'); if (x) x.click(); } };
+    // back to the row that was open when the drawer closes (X1-113)
+    if (ui.sel == null && plan0.last) { const act = plan0.last; plan0.last = null; setTimeout(() => { const n = document.querySelector(`.plan-row[data-act="${CSS.escape(act)}"]`); if (n && document.activeElement === document.body) n.focus({ preventScroll: true }); }, 60); }
     if (ui.sel != null) { document.removeEventListener('keydown', plan0.esc); plan0.esc = esc; document.addEventListener('keydown', esc); setTimeout(() => { const d = document.querySelector('.drawer'); if (d && (document.activeElement === document.body || document.activeElement.classList.contains('plan-row'))) { d.tabIndex = -1; d.focus({ preventScroll: true }); } }, 300); }   // the drawer takes the keyboard, and Esc closes it (X1-113)
 
     const rowEls = [];
@@ -115,7 +117,7 @@ export default {
     const search = h('input.search', { id: 'plan-q', type: 'search', placeholder: 'Search services, activities, IDs or owners', value: ui.q });
     search.addEventListener('input', () => { ui.q = search.value; ui.open = null; const pos = search.selectionStart; ctx.rerender(); setTimeout(() => { const n = document.getElementById('plan-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }); });
     const nLateAll = all.filter(late).length, wsOf = (r) => (tsa[r.get('TSA ID')] || r).get('Workstream'), nLateWs = all.filter((r) => late(r) && (!ui.ws || wsOf(r) === ui.ws)).length;
-    const selRec = all.find((r) => r.i === ui.sel);
+    const selRec = all.find((r) => r.i === ui.sel); if (selRec) plan0.last = selRec.get('Activity ID');
 
     // Stats at the top (0.10 item 4): tasks and milestones complete, late, and clashes with predecessors
     const isMs = (r) => ['Milestone', 'Gate', 'TSA exit'].includes(r.get('Type'));
@@ -247,6 +249,11 @@ function editPanel(ctx, r) {
   const save = async () => {
     const ch = form.collect();
     if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
+    // what has happened cannot be in the future, nor finish before it starts (N-R5-03)
+    const today = asOf(store.names), at = (k) => Number(k in ch ? ch[k] : r.sugg(k) ? 0 : r.get(k)) || 0, af = at('Actual finish'), as = at('Actual start');
+    const late = [['Actual start', as], ['Actual finish', af]].find(([k, d]) => k in ch && d > today);
+    if (late) { toast(`${late[0]}: ${fmtDate(late[1])} is after today (${fmtDate(today)}). Type the date it happened${late[0] === 'Actual finish' ? ', or change Planned finish if that is what you expect' : ''}.`, true); return; }
+    if (af && as && af < as && ('Actual finish' in ch || 'Actual start' in ch)) { toast(`The actual finish (${fmtDate(af)}) is before the actual start (${fmtDate(as)}). Put one of them right.`, true); return; }
     const dates = {};
     if (r.get('Type') !== 'TSA exit') ['Planned start', 'Planned finish'].forEach((k) => { if (k in ch) { dates[k] = ch[k]; delete ch[k]; } });
     try {
@@ -254,7 +261,9 @@ function editPanel(ctx, r) {
       if (Object.keys(dates).length) {
         const f = Number(dates['Planned finish']) || 0, s0 = Number(dates['Planned start']) || 0;
         // only the date typed changes: a new finish makes the task longer or shorter, a new start does too (P3-158, XF-101)
-        const st0 = s0 || Number(r.get('Planned start')) || 0, fin = f || Number(r.get('Planned finish')) || 0;
+        const ps = Number(r.get('Planned start')) || 0, pf = Number(r.get('Planned finish')) || 0;
+        const oneDay = /^(Milestone|Gate)$/.test(String(r.get('Type'))) && ps === pf;   // a milestone or gate is one date: either box moves it
+        const st0 = s0 || (oneDay ? f : ps) || 0, fin = f || (oneDay ? s0 : pf) || 0;
         if (st0 && fin && fin < st0) { toast(`The planned finish (${fmtDate(fin)}) is before the planned start (${fmtDate(st0)}). To move the whole task, change both dates.`, true); return; }
         ui.sel = null; await ctx.rerender();
         openPlanChange(ctx, r.get('Activity ID'), fin, st0);
