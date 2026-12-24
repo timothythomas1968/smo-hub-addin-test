@@ -3,9 +3,9 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.12.20261224094840';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.12.20261224094840';
-import { ptOn, markupRule } from './findata.js?v=0.17.12.20261224094840';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.13.20261224174059';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.13.20261224174059';
+import { ptOn, markupRule } from './findata.js?v=0.17.13.20261224174059';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -37,7 +37,7 @@ export function impactOf(store, rec, from, to) {
   const sign = Math.sign(out.months);
   out.fees = sign * marked; out.plain = sign * plain; out.markup = sign * (marked - plain);
   const later = to > from;
-  out.lines.push(`${later ? 'Exit moves later' : 'Exit moves earlier'} by ${plural(Math.abs(out.months), 'month')} (${fmtDate(from)} → ${fmtDate(to)}).`);
+  out.lines.push(`${later ? 'Exit moves later' : 'Exit moves earlier'} by ${out.months ? plural(Math.abs(out.months), 'month') : plural(Math.abs(to - from), 'day')} (${fmtDate(from)} → ${fmtDate(to)}).${out.months ? '' : ' That is less than a month: fees are worked out by whole months, so agree any part-month fee with the other party.'}`);
   // who pays (Tim, 9 Dec 2026): on a reverse TSA a buyer's Hub provides the service, so an extension is income, not a cost
   out.income = weReceive(store, rec);
   out.who = whoLine(store, rec);
@@ -158,6 +158,7 @@ export function openDateChange(ctx, rec, proposed, opts = {}) {
 /** Record the forum's decision on a pending date change. */
 export function openDecision(ctx, cr) {
   const { store } = ctx;
+  const opened = { Status: cr.get('Status') };   // what the decision is being made on
   const forums = (store.options({ h: 'Approval forum', t: 'I', dv: { name: 'L_Forum' } }) || []);
   const forum = h('select', { 'aria-label': 'Forum' }, forums.map((f) => h('option', { value: f }, f)));
   if (cr.get('Approval forum')) forum.value = cr.get('Approval forum');
@@ -201,7 +202,7 @@ export function openDecision(ctx, cr) {
       if (isExt && ok && mkChoice.value === 'other' && !(mkOther.value !== '' && num(mkOther.value) >= 0 && num(mkOther.value) <= 100)) { toast('Type the agreed mark-up, from 0 to 100%', true); return; }
       const mkWords = mk === -1 ? '; no charge for the extension months' : mk === 0 ? '; extension mark-up waived' : typeof mk === 'number' ? `; extension mark-up agreed at ${Math.round(mk * 1000) / 10}%` : '';
       await store.save('tblChange', cr.i, { Status: ok ? 'Approved' : 'Rejected', Decision: `${ok ? 'Approved' : 'Rejected'} by ${forum.value}${mkWords}${note.value.trim() ? ': ' + note.value.trim() : ''}`, 'Decision date': d, 'Approval forum': forum.value,
-        ...(mk != null ? { 'Mark-up agreed (%)': mk } : {}) });
+        ...(mk != null ? { 'Mark-up agreed (%)': mk } : {}) }, { was: opened });
       let msg = ok ? `Approved. The planned exit date is now ${fmtDate(cr.get('Proposed exit date'))}.` : 'Rejected. The planned exit date stays as it was.';
       if (!/^(Extend|Early exit|Terminate|Plan change|Contract change|Date change)$/.test(type)) msg = ok ? `Approved. Make the change where it belongs (the TSA register for a fee, scope or service level), then set the status to Implemented.` : 'Rejected.';
       if (type === 'Plan change') msg = (ok ? 'Approved. ' : '') + await decidePlanCR(store, cr, ok);
@@ -259,24 +260,24 @@ export function openExtension(ctx) {
   const total = h('div.small', { style: { fontWeight: 600 } });
   const draw = () => {
     const m = Math.max(0, Math.round(Number(months.value) || 0)), stop = Number(n.LongStop) || 0;
-    let fees = 0, past = 0; const late = [];
+    let fees = 0, income = 0, past = 0; const late = [];
     list.replaceChildren(...open.map((r) => {
       const from = Number(r.get('Planned exit date')) || Number(r.get('Initial end date')) || 0;
       const d = fromSerial(from), to = from ? Math.round(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, d.getUTCDate()) / 864e5 + 25569) : 0;
       const fee = from && m ? impactOf(store, r, from, to).fees : 0;   // with the contract's extension mark-ups (9 Dec 2026)
       const on = chosen.has(r.i), qual = r.get('Qualifies for extension') !== 'N';
-      if (on) fees += fee;
+      if (on) { if (weReceive(store, r)) income += fee; else fees += fee; }   // what we receive is not a cost (Fable, 24 Dec 2026)
       if (on && m && stop && to > stop) { past++; late.push(r.get('TSA ID')); }
       const notice = Number(r.get('On-time exit notice (days)'));
       const cb = h('input', { type: 'checkbox', checked: on, 'aria-label': r.get('TSA ID') });
       cb.addEventListener('change', () => { cb.checked ? chosen.add(r.i) : chosen.delete(r.i); draw(); });
       return h('label', { style: { display: 'flex', gap: '8px', alignItems: 'flex-start', padding: '6px 10px', borderBottom: '1px solid var(--line-soft)', background: on ? 'var(--row-pick)' : '#fff', cursor: 'pointer' } }, cb,
         h('span', { style: { flex: '1 1 auto', fontSize: '12.5px' } }, h('b', r.get('TSA ID')), ' ', r.get('Service name'), qual ? null : h('span.small', { style: { color: 'var(--a-fg)' } }, ' · not extendable under the contract'),
-          h('div.small.muted', from ? `${fmtDate(from)} → ${fmtDate(to)} · ${fmtMoney(fee, sym)} more${notice ? ` · exit notice by ${fmtDate(to - notice)}` : ''}` : 'No planned exit date')));
+          h('div.small.muted', from ? `${fmtDate(from)} → ${fmtDate(to)} · ${fmtMoney(fee, sym)} more${weReceive(store, r) ? ' received' : ''}${notice ? ` · exit notice by ${fmtDate(to - notice)}` : ''}` : 'No planned exit date')));
     }));
     longStop.style.display = past ? '' : 'none';
     longStop.textContent = past ? `Past the long-stop date (${fmtDate(stop)}): ${plural(past, 'service')} (${late.slice(0, 6).join(', ')}${late.length > 6 ? ` and ${late.length - 6} more` : ''}). An exit after it needs a special approval.` : '';
-    total.textContent = `${plural(chosen.size, 'service')} · about ${fmtMoney(fees, sym)} more in fees`;
+    total.textContent = `${plural(chosen.size, 'service')} · about ${fmtMoney(fees, sym)} more in fees we pay${income ? `, and ${fmtMoney(income, sym)} more in fees we receive` : ''}`;
   };
   months.addEventListener('input', draw);
   const go = h('button.btn.btn-primary', { type: 'button' }, 'Apply the extension');

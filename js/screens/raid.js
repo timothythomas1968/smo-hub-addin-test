@@ -1,8 +1,8 @@
 // RAID and actions: risks, issues, decisions, assumptions and dependencies, and the action log, in one list.
-import { h, fmtDate, toast, toSerial, ed, asOf, theTeam } from '../util.js?v=0.17.12.20261224094840';
-import { leadUpdated, LEAD_CLOSE } from '../counts.js?v=0.17.12.20261224094840';
-import { buildForm } from '../form.js?v=0.17.12.20261224094840';
-import { LIVE } from '../live.js?v=0.17.12.20261224094840';
+import { h, fmtDate, toast, toSerial, ed, asOf, theTeam } from '../util.js?v=0.17.13.20261224174059';
+import { leadUpdated, LEAD_CLOSE } from '../counts.js?v=0.17.13.20261224174059';
+import { buildForm } from '../form.js?v=0.17.13.20261224174059';
+import { LIVE } from '../live.js?v=0.17.13.20261224174059';
 
 const TYPES = {
   RSK: { t: 'tblRisks', one: 'Risk', many: 'Risks', id: 'Risk ID', title: 'Risk', st: 'Status (adopt or remove)', raised: 'Date raised' },
@@ -167,7 +167,7 @@ function editPanel(ctx, x) {
   const save = async () => {
     const ch = form.collect();
     if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
-    try { const n = await store.save(x.cfg.t, x.r.i, ch); toast(`Saved ${n} change${n === 1 ? '' : 's'} to the workbook`); ctx.rerender(); }
+    try { const n = await store.save(x.cfg.t, x.r.i, ch, { was: form.was() }); toast(`Saved ${n} change${n === 1 ? '' : 's'} to the workbook`); ctx.rerender(); }
     catch (e) { toast('Could not save: ' + (e.message || e), true); }
   };
   return h('aside.panel', { 'aria-label': 'Item details' },
@@ -199,7 +199,7 @@ function addPanel(ctx) {
     } catch (e) { toast('Could not add: ' + (e.message || e), true); }
   };
   return h('aside.panel', { 'aria-label': 'Add an item' },
-    h('div.panel-head', h('span.panel-id', 'New item'), h('h2.panel-title', `Add ${cfg.one.toLowerCase().startsWith('a') ? 'an' : 'a'} ${cfg.one.toLowerCase()}`),
+    h('div.panel-head', h('span.panel-id', 'New item'), h('h2.panel-title', `Add ${/^[aeiou]/i.test(cfg.one) ? 'an' : 'a'} ${cfg.one.toLowerCase()}`),
       h('div.opts', { role: 'group', 'aria-label': 'Type', style: { margin: '8px 0 12px' } },
         Object.entries(TYPES).map(([k, c]) => h('button', { type: 'button', 'aria-pressed': String(ui.adding === k), onclick: () => { ui.adding = k; ctx.rerender(); } }, c.one)))),
     h('div.panel-body', h('p.small.muted', { style: { margin: 0 } }, 'Leave a box empty to let the Hub suggest it (owner, workstream, due date and so on).'), form.el),

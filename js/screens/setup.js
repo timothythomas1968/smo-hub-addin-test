@@ -1,7 +1,7 @@
 // Set-up wizard: the Start Here questions, the people in each role, the services marked in the Library,
 // and the letterhead, in five steps. Every answer is written straight to the workbook cell the sheets use.
-import { h, fmtDate, toast, monthly, unit, reportingDates, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName, askYes } from '../util.js?v=0.17.12.20261224094840';
-import { buildForm, personLabel } from '../form.js?v=0.17.12.20261224094840';
+import { h, fmtDate, toast, monthly, unit, reportingDates, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName, askYes } from '../util.js?v=0.17.13.20261224174059';
+import { buildForm, personLabel } from '../form.js?v=0.17.13.20261224174059';
 
 const STEPS = [
   ['deal', 'The deal', ['About the programme', 'Key dates', 'Money']],
@@ -389,14 +389,16 @@ function servicesStep(ctx, lib, USE) {
   const marks = Object.fromEntries(lib.map((r) => [r.i, r.get(USE) || ''])), hiddenMarked = lib.filter((r) => r.get(USE) && !rows.includes(r)).length;
   const setUse = async (r, v) => {
     // taking a mark away from a service that is on the register, with its fees and dates, asks first (P1-131)
+    let off = null, turn = null;
+    if (!v && marks[r.i] && r.__sure) off = r.__sure;
     if (!v && marks[r.i] && !r.__sure) {
       await store.need(['tblTSA']).catch(() => {});
       const live = store.has('tblTSA') && store.records('tblTSA').find((x) => (x.get('Library ID') && String(x.get('Library ID')) === String(r.get('Library ID'))) || String(x.get('Service name')).trim().toLowerCase() === String(r.get('Service')).trim().toLowerCase());
       if (live) {
         const back = h('div.modal-back', h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Take this service off?' }, h('h2', `Mark ${r.get('Service')} as not used?`),
-          h('p', `It is on the TSA register as ${live.get('TSA ID')}. Marking it Not used takes it off the register's list, and anything typed against it (fees, dates, owners) no longer belongs to a service. If the service has ended, leave it marked and enter its actual exit date instead.`),
+          h('p', `It is on the TSA register as ${live.get('TSA ID')}. Marking it Not used clears its row on the register, with its fees, dates and owners. If the service has ended, leave it marked and enter its actual exit date instead.`),
           h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Keep it'),
-            h('button.btn', { type: 'button', style: { color: 'var(--r-fg)' }, onclick: () => { back.remove(); r.__sure = true; setUse(r, v); } }, 'Mark as not used'))));
+            h('button.btn', { type: 'button', style: { color: 'var(--r-fg)' }, onclick: () => { back.remove(); r.__sure = live; setUse(r, v); } }, 'Mark as not used'))));
         back.addEventListener('keydown', (e) => { if (e.key === 'Escape') back.remove(); });
         document.body.appendChild(back); back.querySelector('button').focus(); return;
       }
@@ -406,6 +408,7 @@ function servicesStep(ctx, lib, USE) {
       await store.need(['tblTSA']).catch(() => {});
       const live = store.has('tblTSA') && store.records('tblTSA').find((x) => String(x.get('Service name')).trim().toLowerCase() === String(r.get('Service')).trim().toLowerCase());
       if (live && !(await askYes(`Change ${r.get('Service')} to ${v}?`, `It is on the TSA register as ${live.get('TSA ID')}. ${v === 'rTSA' ? 'As a reverse service, the buyer provides it and the seller pays.' : 'As a TSA service, the seller provides it and the buyer pays.'} Check its fees, owners and notice periods afterwards.`, `Change it to ${v}`, 'Keep it', true))) return;
+      turn = live;
     }
     // shown at once and saved one after another, without redrawing the list, so marking quickly keeps every one (STB-003)
     const paint = (x) => {
@@ -416,7 +419,14 @@ function servicesStep(ctx, lib, USE) {
       const cEl = document.querySelector('[data-count="5"]'); if (cEl && nEl) cEl.textContent = `${nEl.textContent} marked`;
     };
     const was = marks[r.i]; marks[r.i] = v; paint(v);
-    try { await store.save('tblLibrary', r.i, { [USE]: v }, { force: true }); paintTiles(ctx); } catch (e) { marks[r.i] = was; paint(was); toast('Could not save: ' + (e.message || e), true); }
+    try {
+      await store.fixServices();   // no other service moves away from its fees (E1-084)
+      await store.save('tblLibrary', r.i, { [USE]: v }, { force: true });
+      const now = (x) => x && store.records('tblTSA').find((y) => String(y.get('TSA ID')) === String(x.get('TSA ID')));
+      if (off && now(off) && !now(off).sugg('TSA ID')) await store.clearRow('tblTSA', now(off).i);
+      if (turn && now(turn) && !now(turn).sugg('TSA ID')) await store.resetToFormula('tblTSA', [{ i: now(turn).i, h: 'TSA ID' }], store.t.tblTSA.rows.length, `${turn.get('Service name')}: now ${v}`);
+      paintTiles(ctx);
+    } catch (e) { marks[r.i] = was; paint(was); toast('Could not save: ' + (e.message || e), true); }
   };
   setTimeout(() => { const box = document.getElementById('lib-list'); if (box && ui.libScroll) box.scrollTop = ui.libScroll; });
   const search = h('input.search', { id: 'lib-q', type: 'search', placeholder: 'Search the service library', value: ui.libQ });

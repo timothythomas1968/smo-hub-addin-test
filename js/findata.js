@@ -5,7 +5,7 @@
 // Fees are the monthly fee in the reporting currency, with the extension mark-ups from Start Here after a service's initial
 // term, as on the TSA Cost Tracker (Tim, 9 Dec 2026; before 0.13.6 the panel left them out). Months inside an approved
 // extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests) use that rate instead.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.17.12.20261224094840';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.17.13.20261224174059';
 
 const num = (v) => Number(v) || 0;
 const mdiff = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (x.getUTCFullYear() - y.getUTCFullYear()) * 12 + x.getUTCMonth() - y.getUTCMonth(); };
@@ -93,7 +93,7 @@ export function financeData(store) {
   let theirs = 0;
   const cost = (r, col) => { if (String(r.get(col)) !== ours) return true; theirs++; return false; };
   const woList = store.has('tblWO') && n.Use_WO !== 'N' ? store.records('tblWO').filter((r) => !/^(Rejected|Cancelled|Canceled)$/.test(r.get('Status')) && cost(r, 'Providing party')).map((r) => ({
-    id: r.get('WO ID'), title: r.get('Title'), status: r.get('Status'), amount: num(r.get('Approved amount')) || num(r.get('Quote')), m: mStart(num(r.get('Target completion')) || num(r.get('Approved on')) || T), undated: !num(r.get('Target completion'))
+    id: r.get('WO ID'), title: r.get('Title'), status: r.get('Status'), amount: num(r.get('Approved amount')) || num(r.get('Quote')), m: mStart(num(r.get('Target completion')) || num(r.get('Approved on')) || RD || T), undated: !num(r.get('Target completion'))
   })) : [];
   // with no target completion: the month it was approved, or this month; always inside the programme's months, so the years add up to the tile
   woList.forEach((w) => { w.m = Math.min(Math.max(w.m, months[0]), months[months.length - 1]); wo[w.m] = (wo[w.m] || 0) + w.amount; });

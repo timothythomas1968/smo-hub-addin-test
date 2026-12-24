@@ -1,10 +1,10 @@
 // The programme office's review of a New change request (P1, Tim 20 Nov 2026): send it to its forum (status Pending) or
 // reject it. There is one route for each kind of change: service dates go through Process a date change (datechange.js),
 // plan dates through the exit plan change rules (planimpact.js via daterules.js), everything else straight to the forum.
-import { h, toast, fmtDate, ed, asOf, team, theTeam, openMail } from './util.js?v=0.17.12.20261224094840';
-import { openDateChange } from './datechange.js?v=0.17.12.20261224094840';
-import { openPlanChange } from './daterules.js?v=0.17.12.20261224094840';
-import { findService, findPlanItem, readDate, requestLines, exitOf } from './crform.js?v=0.17.12.20261224094840';
+import { h, toast, fmtDate, ed, asOf, team, theTeam, openMail } from './util.js?v=0.17.13.20261224174059';
+import { openDateChange } from './datechange.js?v=0.17.13.20261224174059';
+import { openPlanChange } from './daterules.js?v=0.17.13.20261224174059';
+import { findService, findPlanItem, readDate, requestLines, exitOf } from './crform.js?v=0.17.13.20261224174059';
 
 const isNew = (cr) => /^New\b/i.test(String(cr.get('Status') || ''));
 export { isNew };
@@ -49,7 +49,7 @@ export function routeOf(store, cr) {
 /** Review a New request: send it on, or reject it. */
 export function openReview(ctx, cr) {
   const { store } = ctx;
-  const route = routeOf(store, cr);
+  const route = routeOf(store, cr), opened = { Status: cr.get('Status') };
   const forums = store.options({ h: 'Approval forum', t: 'I', dv: { name: 'L_Forum' } }) || [];
   // Starts on "Choose…", not the first forum, so a request can't go to a forum nobody picked (Tim, test 37).
   const forum = h('select', { 'aria-label': 'Forum' }, h('option', { value: '' }, 'Choose the forum'), forums.map((f) => h('option', { value: f }, f)));
@@ -62,7 +62,7 @@ export function openReview(ctx, cr) {
     if (!note.value.trim()) { toast('Say why it is rejected', true); note.focus(); return; }
     try {
       const d = asOf(store.names);
-      await store.save('tblChange', cr.i, { Status: 'Rejected', Decision: `Rejected by ${team()} at review: ${note.value.trim()}`, 'Decision date': d });
+      await store.save('tblChange', cr.i, { Status: 'Rejected', Decision: `Rejected by ${team()} at review: ${note.value.trim()}`, 'Decision date': d }, { was: opened });
       done(`${cr.get('CR ID') || 'The request'} is rejected.`);
     } catch (e) { toast('Could not save: ' + (e.message || e), true); }
   };
@@ -71,7 +71,7 @@ export function openReview(ctx, cr) {
     try {
       const ch = { Status: 'Pending', 'Approval forum': forum.value };
       if (note.value.trim()) ch['Impact summary'] = [String(cr.get('Impact summary') || '').trim(), `${team()}: ${note.value.trim()}`].filter(Boolean).join(' ');
-      await store.save('tblChange', cr.i, ch);
+      await store.save('tblChange', cr.i, ch, { was: opened });
       done(`${cr.get('CR ID') || 'The request'} is now Pending for ${forum.value || 'the forum'}. Record the forum's decision when it is made.`);
     } catch (e) { toast('Could not save: ' + (e.message || e), true); }
   };

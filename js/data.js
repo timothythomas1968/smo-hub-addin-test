@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.12.20261224094840';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.12.20261224094840';
-import { LIVE } from './live.js?v=0.17.12.20261224094840';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.13.20261224174059';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.13.20261224174059';
+import { LIVE } from './live.js?v=0.17.13.20261224174059';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -16,7 +16,7 @@ const SCALAR_NAMES = ['Today', 'RepFreq', 'RepDay', 'PlanXWS', 'PlanMSCR', 'RevP
   // this month's workflow ticks, shared with Home on the sheet (workbook v0.11)
   'QDone', 'QReq',   // set-up progress, the same cells Start Here shows
   'WF_Mark', 'WF_ToDo', 'WF_cal', 'WF_start', 'WF_cost', 'WF_inv', 'WF_ourinv', 'WF_cons', 'WF_pack', 'ConsentCap', 'TPC_OurTotal', 'ProgName', 'TeamName', 'TeamShort', 'BuyerName', 'SellerName', 'Perspective', 'HubOwner', 'SignDate', 'CloseDate', 'RepCcy', 'CcySym', 'Edition',
-  'RD', 'RP', 'LongStop', 'FEE_Start', 'MkPct1', 'MkPct2', 'MkPct3', 'MkPct4', 'MkCum1', 'MkCum2', 'MkCum3', 'FEE_MkSaved', 'InvC2S', 'InvC2B', 'PayTerms', 'DQ_Errors', 'DQ_Warnings', 'FeeCap', 'FEE_FwdFcTot', 'FEE_FwdActTot', 'FEE_Headroom', 'Use_D1', 'Use_F100', 'Use_XR', 'Use_OBL', 'Use_SP', 'Use_TPC', 'Use_DR', 'Use_WO', 'Use_INV', 'Use_SLA', 'Use_REG', 'Use_CL', 'Use_PT', 'Mod_CR', 'SpanEnd', 'SpanMonths', 'WR_Period', 'TS_Licensee', 'TS_Build', 'TS_Version', 'TS_AddinId'];
+  'RD', 'RP', 'LongStop', 'FEE_Start', 'MkPct1', 'MkPct2', 'MkPct3', 'MkPct4', 'MkCum1', 'MkCum2', 'MkCum3', 'FEE_MkSaved', 'InvC2S', 'InvC2B', 'InvC3S', 'InvC3B', 'PayTerms', 'DQ_Errors', 'DQ_Warnings', 'FeeCap', 'FEE_FwdFcTot', 'FEE_FwdActTot', 'FEE_Headroom', 'Use_D1', 'Use_F100', 'Use_XR', 'Use_OBL', 'Use_SP', 'Use_TPC', 'Use_DR', 'Use_WO', 'Use_INV', 'Use_SLA', 'Use_REG', 'Use_CL', 'Use_PT', 'Mod_CR', 'SpanEnd', 'SpanMonths', 'WR_Period', 'TS_Licensee', 'TS_Build', 'TS_Version', 'TS_AddinId'];
 const LIST_NAMES = ['WS_Code', 'WS_Name', 'WS_Active', 'L_People', 'TSA_ID', 'WRS_WS', 'WRS_Sum', 'TSA_NoTax', 'DCR_Key', 'DCR_Rule', 'MV_Forum', 'MV_From', 'MV_To', 'MD_Type', 'MD_Ref', 'MD_From', 'MD_New', 'MD_Pend'];
 // Columns that have no dropdown in the workbook but are easier to fill from a list.
 const FALLBACK_LISTS = { Workstream: 'WS_Code', Owner: 'L_People', 'TSA ID': 'TSA_ID' };
@@ -391,7 +391,7 @@ export class ExcelSource {
  *  it back (Fable, 24 Dec 2026). Removing an item has its own button (clearRow). */
 function mustStay(t, name, hd, col, val, row) {
   if (val !== '' || col !== t.live || name === 'tblSettings' || String(t.rows[row].v[col] ?? '') === '') return;
-  throw new Error(`"${hd}" can't be left empty, because the Hub would no longer show this item.${t.idx.Status != null ? ' If it is not wanted, change its status instead.' : ''}`);
+  throw new Error(`"${hd}" can't be left empty, because the Hub would no longer show this item.${t.headers.some((x) => /^Status/.test(x)) ? ' If it is not wanted, change its status instead.' : ''}`);
 }
 /** A list whose empty answer means something (no owner, not in this forum, no service) may stay empty. */
 const MAY_BE_EMPTY = /^(L_People|TSA_ID|LIB_ID|L_Forum|L_LOB|L_Phase)$/;
@@ -723,8 +723,21 @@ export class Store {
   /** One column straight from the workbook, so a row is not taken, or written over, that someone else has just changed. null where the
    *  source has no such read (the preview, the leads' page). */
   async fresh(name, col) { try { return this.src.readColumn ? await this.src.readColumn(name, col) : null; } catch (e) { return null; } }
-  save(name, rowIndex, changes, opts = {}) { return this.queue(() => this._save(name, rowIndex, changes, opts)); }
-  add(name, values) { return this.queue(() => this._add(name, values)); }
+  save(name, rowIndex, changes, opts = {}) { const p = this.queue(() => this._save(name, rowIndex, changes, opts)); return name === 'tblChange' ? p.then(async (n) => { await this.followDecision(rowIndex); return n; }) : p; }
+  add(name, values) { const p = this.queue(() => this._add(name, values)); return name === 'tblChange' ? p.then(async (i) => { await this.followDecision(i); return i; }) : p; }
+  /** An approved extension or early exit moves the planned exit date by the Hub's own formula. A date somebody typed over that formula stayed
+   *  where it was, though the panel said it had moved (Fable, 24 Dec 2026): the approved date takes over again. */
+  async followDecision(i) {
+    try {
+      const r = this.records('tblChange').find((x) => x.i === i);
+      if (!r || !/^(Approved|Implemented)$/.test(r.get('Status')) || !/^(Extend|Early exit|Terminate)$/.test(r.get('Request type')) || !Number(r.get('Proposed exit date'))) return;
+      await this.need(['tblTSA']);
+      const svc = this.records('tblTSA').find((x) => x.get('TSA ID') === r.get('TSA ID'));
+      if (!svc || svc.sugg('Planned exit date')) return;
+      await this.resetToFormula('tblTSA', [{ i: svc.i, h: 'Planned exit date' }], this.t.tblTSA.rows.length, `${r.get('TSA ID')}: planned exit date follows the approved request again (it had been typed over)`);
+    } catch (e) { console.warn('planned exit date', e); }
+  }
+  fixServices() { return this.queue(() => this._fixServices()); }
   saveMany(name, list, opts = {}) { return this.queue(() => this._saveMany(name, list, opts)); }
   clearRow(name, rowIndex) { return this.queue(() => this._clearRow(name, rowIndex)); }
   writeNameItem(name, i, value, opts) { return this.queue(() => this._writeNameItem(name, i, value, opts)); }
@@ -737,20 +750,24 @@ export class Store {
     const t = this.t[name];
     if (!opts.unhide && t.live != null && name !== 'tblSettings') {   // the row must still hold the item that was opened
       const was = t.rows[rowIndex].v[t.live], now = await this.fresh(name, t.live);
+      // the item was removed and the screen's copy is out of date: a typed email went to whoever took the empty row next (Fable, 24 Dec 2026)
+      if (was === '' && (!now || now[rowIndex] === '' || now[rowIndex] == null) && !(t.headers[t.live] in changes)) throw new Error('this item is no longer in the workbook: someone has removed it. Nothing was saved');
       if (now && was !== '' && String(now[rowIndex]) !== String(was)) throw new Error('someone else has changed or moved this item since the panel read it. Choose Refresh from the workbook, then make your change again');
     }
     const writes = [], back = [];
-    for (const [hd, val] of Object.entries(changes)) {
+    for (const [hd, raw] of Object.entries(changes)) {
+      const val = typeof raw === 'string' && !raw.trim() ? '' : raw;   // spaces only is empty: an item kept a name nobody could see
       const col = t.idx[hd];
       if (col == null) throw new Error(`Column "${hd}" not found in ${name}.`);
       const def = t.cols[hd];
       if (def && def.t === 'C') continue;   // calculated: never written
       if (String(t.rows[rowIndex].v[col]) === String(val) && !opts.force) continue;
       if (val === '' && suggests(name, def)) { back.push({ row: rowIndex, col }); continue; }
-      mustStay(t, name, hd, col, val, rowIndex);
+      if (!opts.force) mustStay(t, name, hd, col, val, rowIndex);   // force: Delete task, which clears the row on purpose
       writes.push({ col, value: val, text: isText(def) });
     }
     if (!writes.length && !back.length) return 0;
+    await this.notOvertaken(name, rowIndex, writes.map((w) => w.col), opts.was);
     const logged = this.logEntries(name, rowIndex, [...writes, ...back.map((b) => ({ col: b.col, value: 'suggested by the Hub again' }))]);
     this.lastWrite = Date.now();
     if (writes.length) await this.src.write(name, rowIndex, writes, opts.unhide);
@@ -766,19 +783,57 @@ export class Store {
   }
 
   /** Add a record in the first empty row of the table. Returns the row index. */
+  /** Someone else has changed the same thing since this panel read it, or since a window was opened (was: {header: value it was opened on}):
+   *  the save stops and says so. One person's approval was reversed by another's older window with no word to either (Fable, 24 Dec 2026). */
+  async notOvertaken(name, row, cols, was = {}) {
+    if (name === 'tblSettings' || name === 'tblChangeLog' || !this.src.readColumn) return;
+    const t = this.t[name], r = t.rows[row], check = new Map();
+    Object.entries(was || {}).forEach(([hd, v]) => { if (t.idx[hd] != null) check.set(t.idx[hd], v); });
+    // a suggestion moves by itself, so only what somebody typed is compared; a long form is not held up by a read for every box
+    if (cols.length <= 6) cols.forEach((c) => { if (!check.has(c) && !r.f[c] && !/^Status/.test(t.headers[c]) ) check.set(c, r.v[c]); if (/^Status/.test(t.headers[c]) && !check.has(c)) check.set(c, r.v[c]); });
+    const now = await Promise.all([...check.keys()].map((c) => this.fresh(name, c)));
+    [...check].forEach(([c, v], k) => {
+      if (!now[k]) return; const x = now[k][row];
+      if (String(x ?? '') === String(v ?? '')) return;
+      this.stale.add(name);
+      const def = t.cols[t.headers[c]], say = (y) => (y === '' || y == null ? 'empty' : def && def.f === 'date' && Number(y) > 20000 ? fmtDate(Number(y)) : `"${String(y).slice(0, 60)}"`);
+      throw new Error(`someone else has changed ${ed(t.headers[c])} from ${say(v)} to ${say(x)} since you opened this. Close it, look at the item again, and save only if your change still stands`);
+    });
+  }
+
   async _add(name, values) {
     await this.need([name]);
     const t = this.t[name];
     const key = t.live != null ? t.live : 0;   // lists without a register definition (Workstreams, Currencies): the first column
     const now = await this.fresh(name, key);   // a row someone else has just filled is passed over
     const empty = t.rows.find((r) => (r.v[key] === '' || r.v[key] == null) && (!now || now[r.i] === '' || now[r.i] == null));
+    const dup = name === 'tblTSA' && now && String(values['TSA ID'] || '').trim().toLowerCase();
+    if (dup && now.some((x) => String(x ?? '').trim().toLowerCase() === dup)) { this.stale.add(name); throw new Error(`${values['TSA ID']} is already in the register: someone else has just added it. Give this one another TSA ID`); }
     if (!empty) throw new Error('This register is full. Ask the Hub owner to extend it.');
     const vals = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '' && v != null));
     // without the column that makes a row count, the item would be saved, never listed, and written over by the next one (STB-007)
     const must = t.live != null ? t.headers[t.live] : null, md = must && t.cols[must];
     if (must && !(must in vals) && !(md && (md.t === 'C' || md.t === 'D'))) throw new Error(`${ed(must)} is missing, so this could not be added`);
+    if (name === 'tblTSA' && !('Library ID' in vals) && 'Library ID' in t.idx) vals['Library ID'] = '';   // a service of their own: this row must not take the next one marked in the Library
     await this._save(name, empty.i, vals, { unhide: true, force: true });
     return empty.i;
+  }
+
+  /** The TSA register lists the services marked in the Library, by formula. Once anything is typed against them, each service's ID and
+   *  Library ID are typed into its row, so that marking or unmarking a service can't move the others away from their fees (E1-084, Fable, 24 Dec 2026). */
+  async _fixServices() {
+    const name = 'tblTSA'; await this.need([name]); const t = this.t[name], id = t.idx['TSA ID'], lib = t.idx['Library ID'];
+    if (id == null || lib == null) return 0;
+    const live = t.rows.filter((r) => String(r.v[id] ?? '') !== '');
+    if (!live.some((r) => t.headers.some((hd, c) => c !== id && c !== lib && t.cols[hd] && t.cols[hd].t !== 'C' && !r.f[c] && r.v[c] !== '' && r.v[c] != null))) return 0;
+    const rows = live.filter((r) => r.f[id] || r.f[lib]).map((r) => ({ row: r.i, isNew: false, writes: [{ col: id, value: r.v[id], text: true }, { col: lib, value: r.v[lib], text: true }] }));
+    if (!rows.length) return 0;
+    this.lastWrite = Date.now();
+    if (this.src.writeRows) for (let i = 0; i < rows.length; i += 100) await this.src.writeRows(name, rows.slice(i, i + 100), false);
+    else for (const x of rows) await this.src.write(name, x.row, x.writes, false);
+    await this.writeLog([{ where: logPlace(this.schema, name), item: 'All services', field: 'TSA ID and Library ID', from: 'suggested', to: `fixed to their rows (${rows.length})` }]);
+    this.lastWrite = Date.now(); this.stale.add(name); await this.need([name]);
+    return rows.length;
   }
 
   /** Several rows at once (People: Paste from Excel). list: [{i, changes}], i null for a new record in the next empty row.
@@ -879,7 +934,22 @@ export class Store {
       .filter((e) => e.from !== e.to);
   }
   /** Add log rows to the Change Log (the first empty rows). A Hub before 0.12.5 has no log: nothing is written. */
-  async writeLog(entries, where) {
+  /** Two panels saving at the same moment can both write to the same free lines, and the later one wins. A few seconds later, lines of ours
+   *  that are not there any more are written again (Fable, 24 Dec 2026: two of 192 were lost). */
+  checkLog(entries, where, batch, n) {
+    if (!this.src.readColumn || n > 2) return;
+    setTimeout(() => this.queue(async () => {
+      const [who, item, to] = await Promise.all([1, 3, 6].map((c) => this.fresh('tblChangeLog', c)));
+      if (!who || !item || !to) return;
+      const same = (a, b) => String(a ?? '') === String(b ?? '');
+      const lost = batch.map((b, i) => ({ b, i })).filter(({ b }) => !(same(who[b.r.i], b.vals[1]) && same(item[b.r.i], b.vals[3]) && String(to[b.r.i] ?? '').slice(0, 20) === String(b.vals[6] ?? '').slice(0, 20)));
+      // only a line that somebody else now holds was lost; one that merely reads differently (a date, a number) is ours
+      const gone = lost.filter(({ b }) => !same(who[b.r.i], b.vals[1])).map(({ i }) => entries[i]);
+      if (gone.length) { this.stale.add('tblChangeLog'); await this.need(['tblChangeLog']); await this.writeLog(gone, where, { n: n + 1 }); }
+    }).catch(() => {}), 4000);
+  }
+
+  async writeLog(entries, where, tries = {}) {
     if (!entries || !entries.length) return;
     try {
       // read once, then kept up to date here (only the panel writes the log), so a save doesn't re-read 3,000 rows
@@ -900,6 +970,7 @@ export class Store {
       if (this.src.writeRows) await this.src.writeRows('tblChangeLog', rows, true);
       else for (const x of rows) await this.src.write('tblChangeLog', x.row, x.writes, true);
       batch.forEach(({ r, vals }) => { r.v = vals; });
+      if (batch.length && !tries.last) this.checkLog(entries, where, batch, tries.n || 0);
     } catch (err) { console.warn('change log', err); }
   }
 

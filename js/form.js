@@ -1,8 +1,8 @@
 // Builds an edit form from the workbook's own column definitions (schema.json, generated from the builder).
 // Inputs (I) and suggested values (D) are editable; calculated columns (C) are shown read-only.
 // Values the workbook works out (scores, statuses, due dates) update as you type: see live.js.
-import { h, usDates, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.12.20261224094840';
-import { LIVE } from './live.js?v=0.17.12.20261224094840';
+import { h, usDates, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.13.20261224174059';
+import { LIVE } from './live.js?v=0.17.13.20261224174059';
 
 export function display(store, col, v, rec) {
   if (v === '' || v == null) return '';
@@ -176,6 +176,8 @@ export function buildForm(store, table, rec, fields, opts = {}) {
       }
       return out;
     },
+    /** What each changed box held when the form was opened: a save stops if someone else has changed it since. A suggestion moves by itself, so it is left out. */
+    was() { return Object.fromEntries(inputs.filter((i) => i.wrap.classList.contains('dirty') && !i.sugg).map((i) => [i.h, i.raw])); },
     dirty() { return inputs.some((i) => i.wrap.classList.contains('dirty')); }
   };
 }

@@ -6,21 +6,22 @@
 // status updates (plan items, consents: leadedits.js) back as items on the submissions list; nothing is written to the Hub
 // from here, and nothing is kept on the web host. The plans, the TSA register, RAID and third parties open on the lead's
 // own workstream, with "All workstreams" beside it (Tim, 14 Dec 2026).
-import { h, toast, markPlace, fmtDate, setEdition, ed, team, theTeam, localSerial, isoToSerial, installGuards, keepSplash, endSplash } from './util.js?v=0.17.12.20261224094840';
-import { GraphSource, Store } from './data.js?v=0.17.12.20261224094840';
-import myreport from './screens/myreport.js?v=0.17.12.20261224094840';
-import request from './screens/request.js?v=0.17.12.20261224094840';
-import execSummary from './screens/exec.js?v=0.17.12.20261224094840';
-import finance from './screens/finance.js?v=0.17.12.20261224094840';
-import plan from './screens/plan.js?v=0.17.12.20261224094840';
-import register from './screens/register.js?v=0.17.12.20261224094840';
-import raid from './screens/raid.js?v=0.17.12.20261224094840';
-import { day1, f100 } from './screens/checklist.js?v=0.17.12.20261224094840';
-import { thirdparties } from './screens/registers.js?v=0.17.12.20261224094840';
-import { mhome, mine, agenda, raise, decisions, people } from './screens/mobile.js?v=0.17.12.20261224094840';
-import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.17.12.20261224094840';
-import { pendingText } from './leadedits.js?v=0.17.12.20261224094840';
-import { requestLines } from './crform.js?v=0.17.12.20261224094840';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.13.20261224174059';
+import { h, toast, markPlace, fmtDate, setEdition, ed, team, theTeam, localSerial, isoToSerial, installGuards, keepSplash, endSplash } from './util.js?v=0.17.13.20261224174059';
+import { GraphSource, Store } from './data.js?v=0.17.13.20261224174059';
+import myreport from './screens/myreport.js?v=0.17.13.20261224174059';
+import request from './screens/request.js?v=0.17.13.20261224174059';
+import execSummary from './screens/exec.js?v=0.17.13.20261224174059';
+import finance from './screens/finance.js?v=0.17.13.20261224174059';
+import plan from './screens/plan.js?v=0.17.13.20261224174059';
+import register from './screens/register.js?v=0.17.13.20261224174059';
+import raid from './screens/raid.js?v=0.17.13.20261224174059';
+import { day1, f100 } from './screens/checklist.js?v=0.17.13.20261224174059';
+import { thirdparties } from './screens/registers.js?v=0.17.13.20261224174059';
+import { mhome, mine, agenda, raise, decisions, people } from './screens/mobile.js?v=0.17.13.20261224174059';
+import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.17.13.20261224174059';
+import { pendingText } from './leadedits.js?v=0.17.13.20261224174059';
+import { requestLines } from './crform.js?v=0.17.13.20261224174059';
 
 // The views, in the order of the row of buttons. On a phone-width screen the row becomes a bar at the foot of the screen with
 // Home, My items, Report and TSAs (the TSA register), and More for the rest (Tim, 14 Dec 2026: personal devices). Which layout shows
@@ -38,6 +39,8 @@ const q = new URLSearchParams(location.search);
 const KEY = 'transitionsuite.connected';
 let cfg = {};
 try { cfg = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { cfg = {}; }
+// a client's own build knows its site: the plain address works too, not only the full link (install, 24 Dec 2026)
+['tenant', 'client', 'site'].forEach((k) => { if (!cfg[k] && SITE_DEFAULTS[k]) cfg[k] = SITE_DEFAULTS[k]; });
 ['tenant', 'client', 'site'].forEach((k) => { if (q.get(k)) cfg[k] = q.get(k); });
 try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* storage blocked */ }
 const state = { view: VIEWS[q.get('view')] ? q.get('view') : 'home', store: null, arg: null, more: false };
@@ -86,7 +89,7 @@ async function start() {
   keepSplash();
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.17.12.20261224094840')).json();
+    const schema = await (await fetch('data/schema.json?v=0.17.13.20261224174059')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {

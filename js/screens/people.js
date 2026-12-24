@@ -2,8 +2,8 @@
 // Click a cell and type; Tab moves along, Enter moves down. Each row saves when you leave it (only the cells you changed).
 // The empty row at the bottom adds a person. "Paste from Excel" adds or updates several people at once, after a preview.
 // The full edit panel (stakeholder analysis, forums) is one click away for the rarely used columns.
-import { h, toast, ed, askUnsaved } from '../util.js?v=0.17.12.20261224094840';
-import { PEOPLE_CFG, editPanel, removeRecord, OWNED } from './registers.js?v=0.17.12.20261224094840';
+import { h, toast, ed, askUnsaved } from '../util.js?v=0.17.13.20261224174059';
+import { PEOPLE_CFG, editPanel, removeRecord, OWNED } from './registers.js?v=0.17.13.20261224174059';
 
 const T = 'tblPeople';
 // [header, label, kind, width]
@@ -85,7 +85,7 @@ export default {
         saving = true; mark.textContent = 'Saving…'; mark.className = 'pgrid-mark';
         try {
           if (rec) {
-            await store.save(T, rec.i, ch);
+            await store.save(T, rec.i, ch, { was: { Name: rec.get('Name') } });   // still the same person in that row
             const fresh = store.records(T).find((r) => r.i === rec.i);
             Object.entries(cells).forEach(([hd, c]) => {
               const v = fresh ? String(fresh.get(hd) ?? '') : '';

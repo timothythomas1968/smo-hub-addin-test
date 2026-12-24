@@ -1,11 +1,11 @@
 // Exit plan: the Plan & Gantt register drawn as a Gantt chart, grouped by service, with an edit panel.
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.17.12.20261224094840';
-import { buildForm } from '../form.js?v=0.17.12.20261224094840';
-import { openPlanChange } from '../daterules.js?v=0.17.12.20261224094840';
-import { openPlanImport } from '../planimport.js?v=0.17.12.20261224094840';
-import { planLate } from '../counts.js?v=0.17.12.20261224094840';
-import { openDateChange } from '../datechange.js?v=0.17.12.20261224094840';
-import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.12.20261224094840';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.17.13.20261224174059';
+import { buildForm } from '../form.js?v=0.17.13.20261224174059';
+import { openPlanChange } from '../daterules.js?v=0.17.13.20261224174059';
+import { openPlanImport } from '../planimport.js?v=0.17.13.20261224174059';
+import { planLate } from '../counts.js?v=0.17.13.20261224174059';
+import { openDateChange } from '../datechange.js?v=0.17.13.20261224174059';
+import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.13.20261224174059';
 
 const T = 'tblPlan';
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -258,7 +258,7 @@ function editPanel(ctx, r) {
     const dates = {};
     if (r.get('Type') !== 'TSA exit') ['Planned start', 'Planned finish'].forEach((k) => { if (k in ch) { dates[k] = ch[k]; delete ch[k]; } });
     try {
-      if (Object.keys(ch).length) { const n = await store.save(T, r.i, ch); toast(`Saved ${n} change${n === 1 ? '' : 's'} to the workbook`); }
+      if (Object.keys(ch).length) { const n = await store.save(T, r.i, ch, { was: Object.fromEntries(Object.entries(form.was()).filter(([k]) => k in ch)) }); toast(`Saved ${n} change${n === 1 ? '' : 's'} to the workbook`); }
       if (Object.keys(dates).length) {
         const f = Number(dates['Planned finish']) || 0, s0 = Number(dates['Planned start']) || 0;
         // only the date typed changes: a new finish makes the task longer or shorter, a new start does too (P3-158, XF-101)

@@ -1,18 +1,18 @@
 // The other registers (0.10 item 2): one screen design, set up per table. A searchable list with status filters,
 // and the same edit panel as the TSA register, built from the workbook's column definitions (schema.json).
 // Each has a worksheet behind it, so the workbook still works without the add-in.
-import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.12.20261224094840';
-import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.12.20261224094840';
-import { buildForm, personLabel } from '../form.js?v=0.17.12.20261224094840';
-import { LIVE } from '../live.js?v=0.17.12.20261224094840';
-import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.12.20261224094840';
-import { openReview, isNew } from '../crreview.js?v=0.17.12.20261224094840';
-import { makeServicesForm } from '../crformfile.js?v=0.17.12.20261224094840';
-import { openCRImport } from '../crimport.js?v=0.17.12.20261224094840';
-import { openReportImport } from '../wrimport.js?v=0.17.12.20261224094840';
-import * as CN from '../connected.js?v=0.17.12.20261224094840';
-import { requestLines } from '../crform.js?v=0.17.12.20261224094840';
-import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.12.20261224094840';
+import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.13.20261224174059';
+import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.13.20261224174059';
+import { buildForm, personLabel } from '../form.js?v=0.17.13.20261224174059';
+import { LIVE } from '../live.js?v=0.17.13.20261224174059';
+import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.13.20261224174059';
+import { openReview, isNew } from '../crreview.js?v=0.17.13.20261224174059';
+import { makeServicesForm } from '../crformfile.js?v=0.17.13.20261224174059';
+import { openCRImport } from '../crimport.js?v=0.17.13.20261224174059';
+import { openReportImport } from '../wrimport.js?v=0.17.13.20261224174059';
+import * as CN from '../connected.js?v=0.17.13.20261224174059';
+import { requestLines } from '../crform.js?v=0.17.13.20261224174059';
+import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.13.20261224174059';
 
 /** cfg: t (table), title, lede, id (ID column), name (title column), cols [[header, label, kind]], status (column),
  *  search [headers], use (set-up answer that switches the module on), late(r, T) for the "Overdue" filter. */
@@ -107,7 +107,7 @@ export function editPanel(ctx, cfg, ui, rec) {
     const ch = form.collect();
     if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
     const bad = cfg.check ? cfg.check(store, (hd) => (hd in ch ? ch[hd] : rec.get(hd)), rec, ch) : ''; if (bad) { toast(bad, true); return; }
-    try { const n = await store.save(cfg.t, rec.i, ch); toast(`Saved ${n} change${n === 1 ? '' : 's'} to the workbook`); ctx.rerender(); }
+    try { const n = await store.save(cfg.t, rec.i, ch, { was: form.was() }); toast(`Saved ${n} change${n === 1 ? '' : 's'} to the workbook${cfg.t === 'tblPeople' && 'Name' in ch && !String(ch.Name).trim() ? '. This role now has no name. Items the person owned keep their name: give them a new owner' : ''}`); ctx.rerender(); }
     catch (e) { toast('Could not save: ' + (e.message || e), true); }
   };
   return h('aside.panel', { 'aria-label': 'Details' },
@@ -245,6 +245,8 @@ export const invoices = registerScreen({
     if (!num(v('Service month'))) return 'Pick the service month: without it the invoice is not listed or checked.';
     // with no date received there is no variance and no Check: an invoice 100,000 over passed without a word (Fable, 24 Dec 2026)
     if (!num(v('Date received')) && (num(ch['Total billed (invoice currency)']) || /^(Received|Checked|Approved|Disputed|Paid)$/.test(String(v('Status') || '')))) return 'Type the date received. The payment and dispute deadlines run from it, and the total is then checked against the expected fees.';
+    if (num(ch['Date received']) > asOf(store.names)) return 'The date received is in the future. Type the day the invoice arrived.';
+    if (ch.Status === 'Expected' && num(v('Total billed (invoice currency)')) && num(v('Date received'))) return 'This invoice has a total and a date received, so it is no longer Expected. Clear the total and the date first if it was entered by mistake.';
     const who = String(v('Issued by') || ''), no = String(v('Their invoice number') || '').trim().toLowerCase();
     const twin = no && (!rec || 'Their invoice number' in ch || 'Issued by' in ch) ? store.records('tblInvoices').find((r) => (!rec || r.i !== rec.i) && String(r.get('Their invoice number')).trim().toLowerCase() === no && (!who || String(r.get('Issued by') || '') === who)) : null;
     if (twin) return `Invoice ${v('Their invoice number')}${who ? ` from ${who}` : ''} is already in the log (${twin.get('Invoice ID')}).`;
@@ -264,6 +266,7 @@ export const thirdparties = registerScreen({
   t: 'tblTPC', title: 'Third parties', one: 'a contract', id: 'TPC ID', name: 'Contract', status: 'Status', use: 'Use_TPC',
   lede: 'Vendor contracts the services rely on, and the consents, assignments or replacements each one needs.',
   placeholder: 'Search by vendor, contract or service', search: ['TPC ID', 'Vendor', 'Contract', 'TSA ID', 'Owner'],
+  check: (store, v) => (String(v('Vendor') || '').trim() ? '' : 'Type the vendor first. If the contract is not needed, set its status to Not needed instead.'),
   cols: [['TPC ID'], ['Vendor'], ['Contract'], ['Action needed'], ['Response due', null, 'date'], ['Status']], also: ['tblTSA', 'tblWorkstreams'],
   wsOf: (store, r) => { const t = store.records('tblTSA').find((x) => x.get('TSA ID') === r.get('TSA ID')); return t ? t.get('Workstream') : ''; },
   late: (r, T) => open(r, 'Status', ['Agreed', 'Not needed', 'Refused']) && num(r.get('Response due')) && num(r.get('Response due')) < T

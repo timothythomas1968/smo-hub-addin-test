@@ -2,7 +2,7 @@
 // agrees the plan itself has changed. Nothing is overwritten: Baselines keeps every baseline (B0 is the contract as signed) and
 // Baseline History keeps the values each one held. A new baseline is saved as a Draft and becomes Current only once its
 // approving decision is Made on the Decisions log. Leads never re-baseline.
-import { h, toast, fmtDate, plural, isoToSerial, asOf, dateBox, askYes } from './util.js?v=0.17.12.20261224094840';
+import { h, toast, fmtDate, plural, isoToSerial, asOf, dateBox, askYes } from './util.js?v=0.17.13.20261224174059';
 
 const num = (v) => Number(v) || 0;
 const fwd = (store) => store.records('tblTSA').filter((r) => r.get('TSA ID') && r.get('Direction') !== 'Reverse');
@@ -88,22 +88,24 @@ export function openRebaseline(ctx) {
     go.disabled = true;
     try {
       await store.need(['tblBaseHist']);
-      await store.add('tblBaselines', { Name: name.value.trim(), 'Takes effect from': isoToSerial(eff.value) || asOf(store.names), 'Approving decision': dec.value,
+      const at = await store.add('tblBaselines', { Name: name.value.trim(), 'Takes effect from': isoToSerial(eff.value) || asOf(store.names), 'Approving decision': dec.value,
         'Reason (shown on reports)': reason.value.trim(), 'What moved': [moveE ? 'Exit dates' : '', moveT ? 'Task dates' : ''].filter(Boolean).join(', '), Status: 'Draft' });
+      // its own number, read back from the row it took: two people starting one together both had B2 (Fable, 24 Dec 2026)
+      const made = store.records('tblBaselines').find((r) => r.i === at), id = (made && made.get('Baseline ID')) || nextId;
       const rows = [], prev = cur.get('Baseline ID');
       const keep = (base, kind, item, field, value) => rows.push({ i: null, changes: { 'Baseline ID': base, What: kind, 'Item ID': item, Field: field, Value: value } });
       if (moveE) mv.exits.forEach((x) => {
         if (baselineValue(store, prev, 'Exit date', x.id, 'Planned exit date') == null) keep(prev, 'Exit date', x.id, 'Planned exit date', x.was);
-        keep(nextId, 'Exit date', x.id, 'Planned exit date', x.now);
+        keep(id, 'Exit date', x.id, 'Planned exit date', x.now);
       });
       if (moveT) mv.tasks.forEach((x) => {
         if (baselineValue(store, prev, 'Task dates', x.id, 'Baseline finish') == null) { keep(prev, 'Task dates', x.id, 'Baseline start', x.bs); keep(prev, 'Task dates', x.id, 'Baseline finish', x.bf); }
-        keep(nextId, 'Task dates', x.id, 'Baseline start', x.ps || x.bs); keep(nextId, 'Task dates', x.id, 'Baseline finish', x.pf);
+        keep(id, 'Task dates', x.id, 'Baseline start', x.ps || x.bs); keep(id, 'Task dates', x.id, 'Baseline finish', x.pf);
       });
       await store.saveMany('tblBaseHist', rows);
       back.remove();
       const d = decs.find((r) => r.get('Decision ID') === dec.value);
-      toast(`${nextId} saved as a draft. ${d && d.get('Status') === 'Made' ? 'Its decision is Made: choose Make current.' : `It becomes current once ${dec.value} is Made.`}`);
+      toast(`${id} saved as a draft. ${d && d.get('Status') === 'Made' ? 'Its decision is Made: choose Make current.' : `It becomes current once ${dec.value} is Made.`}`);
       ctx.rerender();
     } catch (e) { go.disabled = false; toast('Could not save it: ' + (e.message || e), true); }
   });

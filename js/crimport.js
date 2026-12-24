@@ -2,9 +2,9 @@
 // people without the Hub (Levels 1 and 2). Read in the browser with xlsxread.js, nothing leaves the computer, then saved into
 // Change Requests as New through the same model as the panel's form (crform.js). Several files can be picked at once.
 // The cells read are the form's Export sheet (workbook/builder/cr_file_part.py): keep the two in step.
-import { h, toast, ed, plural, fmtDate, theTeam } from './util.js?v=0.17.12.20261224094840';
-import { open as openBook } from './xlsxread.js?v=0.17.12.20261224094840';
-import { checkRequest, requestRecord, readDate } from './crform.js?v=0.17.12.20261224094840';
+import { h, toast, ed, plural, fmtDate, theTeam } from './util.js?v=0.17.13.20261224174059';
+import { open as openBook } from './xlsxread.js?v=0.17.13.20261224174059';
+import { checkRequest, requestRecord, readDate, findService } from './crform.js?v=0.17.13.20261224174059';
 
 const MARK = 'TransitionSuite change request';
 
@@ -50,23 +50,34 @@ export function openCRImport(ctx) {
     for (const f of input.files) {
       const r = await readForm(f);
       if (r.error) { out.push(h('div.banner.warn', { style: { margin: 0 } }, h('b', f.name + ': '), r.error + '.')); continue; }
-      const chk = checkRequest(store, r.req);
-      const dup = already(store, r.req);
+      out.push(card(f, r.req));
+    }
+    list.replaceChildren(...out);
+    count();
+  });
+  const count = () => { go.disabled = !ready.length; go.textContent = ready.length ? `Add ${plural(ready.length, 'request')} as New` : 'Add as New'; };
+  /** One file's card. A service the Hub can't place is never guessed: it shows what was typed and asks (Fable, 24 Dec 2026). */
+  const card = (f, req, typed = req.service) => {
+      const chk = checkRequest(store, req);
+      const dup = already(store, req);
       const ok = !chk.errors.length && !dup;
-      if (ok) ready.push({ req: r.req, chk });
-      const rec = requestRecord(store, r.req, chk);
-      out.push(h('div.card', { style: { padding: '10px 12px', borderLeft: `4px solid var(--${ok ? 'g' : 'a'}-bar)` } },
+      ready = ready.filter((x) => x.req !== req);
+      if (ok) ready.push({ req, chk });
+      const rec = requestRecord(store, req, chk), r = { req };
+      const ask = typed && !findService(store, typed, true);
+      const pick = h('select', { 'aria-label': 'Which service?' }, h('option', { value: '' }, 'Pick the service'), store.records('tblTSA').map((s) => h('option', { value: s.get('TSA ID') }, `${s.get('TSA ID')} ${s.get('Service name')}`)));
+      if (ask && chk.svc) pick.value = chk.svc.get('TSA ID');
+      const el = h('div.card', { style: { padding: '10px 12px', borderLeft: `4px solid var(--${ok ? 'g' : 'a'}-bar)` } },
         h('div', { style: { fontWeight: 600 } }, rec.Title),
         h('div.small.muted', `${f.name} · ${r.req.name || 'no name'}${r.req.raised ? ` · ${fmtDate(r.req.raised)}` : ''} · ${rec['Request type']}${rec['TSA ID'] ? ' · ' + rec['TSA ID'] : ''}`),
         dup ? h('div.small', { style: { color: 'var(--a-fg)' } }, 'Already in Change Requests (the same person, wording and date): skipped.') : null,
-        chk.errors.map((e) => h('div.small', { style: { color: 'var(--r-fg)' } }, e)),
+        ask ? h('div.small', { style: { margin: '6px 0' } }, h('div', { style: { color: 'var(--a-fg)' } }, `The form says "${typed}", which is not a TSA ID or service name in the register. Which service is it?`), pick) : null,
+        chk.errors.filter((e) => !(ask && /^The service "/.test(e))).map((e) => h('div.small', { style: { color: 'var(--r-fg)' } }, e)),
         chk.warnings.map((w) => h('div.small', { style: { color: 'var(--a-fg)' } }, w)),
-        chk.errors.length ? h('div.small.muted', 'Not added. Ask the person to complete the form and send it again, or add the request yourself on Request a change.') : null));
-    }
-    list.replaceChildren(...out);
-    go.disabled = !ready.length;
-    go.textContent = ready.length ? `Add ${plural(ready.length, 'request')} as New` : 'Add as New';
-  });
+        chk.errors.length ? h('div.small.muted', 'Not added. Ask the person to complete the form and send it again, or add the request yourself on Request a change.') : null);
+      pick.addEventListener('change', () => { el.replaceWith(card(f, { ...req, service: pick.value || typed }, typed)); ready = ready.filter((x) => x.req !== req); count(); });
+      return el;
+  };
   go.addEventListener('click', async () => {
     go.disabled = true;
     try {

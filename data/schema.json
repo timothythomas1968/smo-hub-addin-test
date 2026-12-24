@@ -548,7 +548,7 @@
     "dv": {
      "name": "L_Route"
     },
-    "n": "Suggested from the library, otherwise the same as the row above.",
+    "n": "Suggested from the library.",
     "sec": "Exit plan"
    },
    {
@@ -596,7 +596,7 @@
     "dv": {
      "name": "CcyCode"
     },
-    "n": "Suggested: same as the row above.",
+    "n": "Suggested: the reporting currency. Pick another if this service is charged in it.",
     "sec": "Cost"
    },
    {
@@ -672,7 +672,7 @@
     "dv": {
      "name": "L_Basis"
     },
-    "n": "Suggested: same as the row above.",
+    "n": "Suggested: Fixed fee.",
     "sec": "Cost"
    },
    {
@@ -710,12 +710,12 @@
    {
     "k": "PlanApp",
     "h": "Exit plan approved on (date)",
-    "t": "D",
+    "t": "I",
     "f": "date",
     "dv": {
      "date": true
     },
-    "n": "The date the exit plan was approved (a date, not Y or N). Type it once: the services below take the same date until you type a different one.",
+    "n": "The date this service's exit plan was approved (a date, not Y or N).",
     "sec": "Exit plan"
    },
    {
@@ -726,7 +726,7 @@
     "dv": {
      "name": "L_PlanStatus"
     },
-    "n": "Suggested: Approved once an approval date is entered, otherwise the same as the row above.",
+    "n": "Suggested: Approved once an approval date is entered, otherwise Not started.",
     "sec": "Exit plan"
    },
    {
@@ -777,7 +777,7 @@
     "dv": {
      "name": "LIB_ID"
     },
-    "n": "Suggested: the services you marked on the Library sheet, in order. Or pick the nearest library service yourself; it suggests the name, description, service level, exit route and hypothesis.",
+    "n": "Suggested: the services you marked on the Library sheet that are not listed above. Once fees are typed, fix the list: select the TSA IDs and Library IDs, copy, and Paste Values over them (the panel does this for you). Services marked later then go below, and no fee moves to another service. For a service of your own, clear this cell. Or pick the nearest library service yourself; it suggests the name, description, service level, exit route and hypothesis.",
     "sec": "Service detail"
    },
    {
@@ -797,7 +797,7 @@
     "dv": {
      "name": "L_LOB"
     },
-    "n": "Suggested from the library, otherwise the same as the row above.",
+    "n": "Suggested from the library, otherwise All lines.",
     "sec": "Service detail"
    },
    {
@@ -3654,7 +3654,7 @@
     "t": "I",
     "f": "text",
     "dv": null,
-    "n": "To accept a variance outside the threshold, type the reason, e.g. \"Accepted: agreed credit\". It clears the Check (evaluation G).",
+    "n": "To accept a variance outside the threshold, type the reason, e.g. \"Accepted: agreed credit\". It clears the Check.",
     "sec": "Amounts"
    },
    {
@@ -5987,7 +5987,7 @@
    },
    {
     "k": "WS",
-    "h": "Work-stream",
+    "h": "Workstream",
     "t": "C",
     "f": "text",
     "dv": null,
@@ -6409,7 +6409,7 @@
       "Not required"
      ]
     },
-    "n": "Suggested: Not required for workstreams switched off on the Lists sheet. Delayed: the lead expects to miss the due date (set on the leads' page or here).",
+    "n": "Suggested: Not required for workstreams switched off on Start Here. Delayed: the lead expects to miss the due date (set on the leads' page or here).",
     "sec": "Tracking"
    },
    {
@@ -6537,7 +6537,7 @@
     "t": "I",
     "f": "int",
     "dv": null,
-    "n": "Day after closing by which it should be done (1 to 100).",
+    "n": "Day after closing by which it should be done (usually 1 to 100).",
     "sec": "Task"
    },
    {

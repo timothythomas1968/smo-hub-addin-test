@@ -5,12 +5,12 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.17.12.20261224094840';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.17.12.20261224094840';
-import { isoToSerial, ed } from './util.js?v=0.17.12.20261224094840';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.12.20261224094840';
-import { open as openXlsx } from './xlsxread.js?v=0.17.12.20261224094840';
-import { inWindow, panelToken } from './window.js?v=0.17.12.20261224094840';
+import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.17.13.20261224174059';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.17.13.20261224174059';
+import { isoToSerial, ed } from './util.js?v=0.17.13.20261224174059';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.13.20261224174059';
+import { open as openXlsx } from './xlsxread.js?v=0.17.13.20261224174059';
+import { inWindow, panelToken } from './window.js?v=0.17.13.20261224174059';
 
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
@@ -134,7 +134,7 @@ export function publishParts(store) {
   return Object.fromEntries(PUBLISH_PARTS.map(([k, , , on]) => [k, saved[k] == null ? on : !!saved[k]]));
 }
 const MONEY_TABLES = ['tblInvoices', 'tblPassThrough', 'tblCostLines', 'tblBaselines', 'tblBaseHist'];
-const MONEY_NAMES = /^(FeeCap|FEE_|MkPct|MkCum|InvC2|TPC_OurTotal|ConsentCap)/;
+const MONEY_NAMES = /^(FeeCap|FEE_|MkPct|MkCum|InvC[23]|TPC_OurTotal|ConsentCap)/;
 const CONTACT_COLS = ['Email', 'Phone'];
 const NOTE_COLS = ['Influence', 'Interest', 'Quadrant', 'Needs and concerns', 'Engagement owner', 'Contact frequency', 'Next contact'];
 const RAID_TABLES = ['tblRisks', 'tblIssues', 'tblDecisions', 'tblAssumpDep', 'tblActions'];

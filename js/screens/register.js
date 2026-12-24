@@ -1,15 +1,15 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.17.12.20261224094840';
-import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam } from '../util.js?v=0.17.12.20261224094840';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.17.12.20261224094840';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.12.20261224094840';
-import { buildForm } from '../form.js?v=0.17.12.20261224094840';
+import { openTsaImport } from '../tsaimport.js?v=0.17.13.20261224174059';
+import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam } from '../util.js?v=0.17.13.20261224174059';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.17.13.20261224174059';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.13.20261224174059';
+import { buildForm } from '../form.js?v=0.17.13.20261224174059';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);
 const ui = { filter: 'all', ws: '', q: '', sel: null, tab: 'Overview', adding: false, pending: {}, pendingRow: null };
 
-document.addEventListener('ts-discard', () => { ui.pending = {}; });
+document.addEventListener('ts-discard', () => { ui.pending = {}; ui.was = {}; });
 const TABS = {
   Overview: ['TSA ID', { h: 'Service name', full: true }, 'Service description', 'Provider service owner', 'Recipient service owner', 'Status',
     'Service delivery RAG', 'Exit readiness RAG', { h: 'Path to green', full: true }, 'Workstream', 'Direction', 'Critical', 'Data checks'],
@@ -131,11 +131,11 @@ function detailPanel(ctx, rec) {
   const { store } = ctx;
   if (!rec) return h('aside.panel', h('div.panel-empty', 'Select a service.'));
   if (ctx.connected) return leadDetail(ctx, rec);
-  if (ui.pendingRow !== rec.i) { ui.pending = {}; ui.pendingRow = rec.i; }
+  if (ui.pendingRow !== rec.i) { ui.pending = {}; ui.was = {}; ui.pendingRow = rec.i; }
   const form = buildForm(store, T, rec, TABS[ui.tab], { pending: ui.pending });
   const nPending = Object.keys(ui.pending).length;
   const save = async () => {
-    const ch = { ...ui.pending, ...form.collect() };
+    const ch = { ...ui.pending, ...form.collect() }, was = { ...ui.was, ...form.was() };
     if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
     if ('Service name' in ch && !String(ch['Service name']).trim()) { toast('A service needs a name. Type one, or choose another tab to leave it as it was.', true); return; }
     if ('TSA ID' in ch) {   // an empty or repeated ID would take the service off the register, or mix two services up (P3-014)
@@ -160,8 +160,8 @@ function detailPanel(ctx, rec) {
       if (f0 > end) { toast(`The Hub's figures run for five years from closing, to ${fmtDate(end)}. Give an exit date no later than that.`, true); return; }
     }
     try {
-      const n = await store.save(T, rec.i, ch);
-      ui.pending = {};
+      const n = await store.save(T, rec.i, ch, { was });
+      ui.pending = {}; ui.was = {};
       const newF = 'Forecast exit date' in ch ? Number(store.records(T).find((r) => r.i === rec.i)?.get('Forecast exit date')) || 0 : oldF;   // cleared: the suggested date is back
       if (newF && newF !== oldF) {
         await logForecast(store, rec, oldF, newF);
@@ -200,7 +200,7 @@ function detailPanel(ctx, rec) {
       h('span.panel-id', `${rec.get('TSA ID')} · ${rec.get('Direction') === 'Reverse' ? 'Reverse TSA' : 'TSA'} · ${rec.get('Status')}`),
       h('h2.panel-title', rec.get('Service name')),
       h('div.tabs', { role: 'tablist' }, Object.keys(TABS).map((t) => h('button.tab', { type: 'button', role: 'tab', 'aria-selected': String(ui.tab === t),
-        onclick: () => { Object.assign(ui.pending, form.collect()); ui.tab = t; ctx.rerender(); } }, t)))),
+        onclick: () => { Object.assign(ui.pending, form.collect()); ui.was = { ...ui.was, ...form.was() }; ui.tab = t; ctx.rerender(); } }, t)))),
     h('div.panel-body', form.el, exitBox),
     h('div.panel-foot',
       h('button.btn.btn-primary', { type: 'button', onclick: save }, 'Save'),

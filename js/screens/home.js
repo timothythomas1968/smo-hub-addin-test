@@ -1,11 +1,11 @@
 // Home: the month at a glance, built live from the workbook.
-import { MONEY_TABLES } from '../findata.js?v=0.17.12.20261224094840';
-import { statusRows, statusNote } from '../rollreports.js?v=0.17.12.20261224094840';
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail, askReport, reportsAsk } from '../util.js?v=0.17.12.20261224094840';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate, needsConsent, consentOpen } from '../counts.js?v=0.17.12.20261224094840';
-import { readinessOf } from '../readiness.js?v=0.17.12.20261224094840';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.12.20261224094840';
-import * as C from '../connected.js?v=0.17.12.20261224094840';
+import { MONEY_TABLES } from '../findata.js?v=0.17.13.20261224174059';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.13.20261224174059';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail, askReport, reportsAsk } from '../util.js?v=0.17.13.20261224174059';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate, needsConsent, consentOpen } from '../counts.js?v=0.17.13.20261224174059';
+import { readinessOf } from '../readiness.js?v=0.17.13.20261224174059';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.13.20261224174059';
+import * as C from '../connected.js?v=0.17.13.20261224174059';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's

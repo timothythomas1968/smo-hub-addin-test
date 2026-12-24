@@ -130,7 +130,8 @@ export const GLOSS = [['Fortnightly', 'Every two weeks'], ['fortnightly', 'every
   ['Operationalisation', 'Operationalization'], ['operationalisation', 'operationalization'], ['prioritis', 'prioritiz'],
   ['colour', 'color'], ['Colour', 'Color'], ['behaviour', 'behavior'], ['centre', 'center'], ['licence', 'license'], ['Licence', 'License'],
   ['authoris', 'authoriz'], ['summaris', 'summariz'], ['recognis', 'recogniz'], ['cancelled', 'canceled'], ['Cancelled', 'Canceled'],
-  ['judgement', 'judgment'], ['catalogue', 'catalog'], ['customis', 'customiz'], ['Customis', 'Customiz'], ['CUSTOMIS', 'CUSTOMIZ']];
+  ['judgement', 'judgment'], ['catalogue', 'catalog'], ['customis', 'customiz'], ['Customis', 'Customiz'], ['CUSTOMIS', 'CUSTOMIZ'], ['Authoris', 'Authoriz'], ['enquir', 'inquir'], ['Enquir', 'Inquir'], ['cheque', 'check'], ['Cheque', 'Check'],
+  ['optimis', 'optimiz'], ['Optimis', 'Optimiz'], ['modelling', 'modeling'], ['Modelling', 'Modeling'], ['travelling', 'traveling'], ['traveller', 'traveler']];
 // Whole words only, so "ticket" and "sticky" are left alone. Same as GLOSS_WORDS in hub3_a.py.
 export const GLOSS_WORDS = { tick: 'check', ticks: 'checks', ticked: 'checked', ticking: 'checking', untick: 'uncheck', unticked: 'unchecked',
   grey: 'gray', greyed: 'grayed', greys: 'grays' };

@@ -2,10 +2,10 @@
 // One model for every way in: the panel's Request a change screen, the standalone form file (crimport.js), and later the
 // Teams tab and web page (P8). A request is a plain object; requestRecord() turns it into a Change Requests row with status New.
 // Nothing here knows where the data lives: it works through the Store, whatever its source.
-import { h, ed, fmtDate, asOf, dateBox, dateProblem, isoToSerial, fieldBox, theTeam, okEmail, parseDate as parseTyped } from './util.js?v=0.17.12.20261224094840';
-import { impactOf } from './datechange.js?v=0.17.12.20261224094840';
-import { closest } from './importer.js?v=0.17.12.20261224094840';
-import { planNodes, knockOn, assess } from './planimpact.js?v=0.17.12.20261224094840';
+import { h, ed, fmtDate, asOf, dateBox, dateProblem, isoToSerial, fieldBox, theTeam, okEmail, parseDate as parseTyped } from './util.js?v=0.17.13.20261224174059';
+import { impactOf } from './datechange.js?v=0.17.13.20261224174059';
+import { closest } from './importer.js?v=0.17.13.20261224174059';
+import { planNodes, knockOn, assess } from './planimpact.js?v=0.17.13.20261224174059';
 
 /** The knock-on of moving a plan item to finish on `toDate`: the items downstream that move with it, and any service
  *  exits it now threatens (Tim, test 38: the form showed none). Returns text lines. */
@@ -46,8 +46,8 @@ export function readDate(v) {
   return d === '' ? '' : d;
 }
 
-/** The TSA service a request is about: by TSA ID, or by its name (closest match). */
-export function findService(store, text) {
+/** The TSA service a request is about: by TSA ID, or by its name (closest match). exact: no guessing (a form file). */
+export function findService(store, text, exact = false) {
   const s = String(text || '').trim();
   if (!s) return null;
   const all = store.records('tblTSA');
@@ -58,6 +58,7 @@ export function findService(store, text) {
   const lead = all.filter((x) => { const id = String(x.get('TSA ID') || '').toUpperCase(); return id && up.startsWith(id + ' '); })
     .sort((a, b) => String(b.get('TSA ID')).length - String(a.get('TSA ID')).length)[0];
   if (lead) return lead;
+  if (exact) { const same = all.filter((r) => String(r.get('Service name') || '').trim().toLowerCase() === s.toLowerCase()); return same.length === 1 ? same[0] : null; }
   const name = closest(s, all.map((r) => String(r.get('Service name') || '')).filter(Boolean));
   return name ? all.find((r) => r.get('Service name') === name) : null;
 }
@@ -79,7 +80,7 @@ export function requestType(kind, fromDate, toDate) {
 export function checkRequest(store, req) {
   const n = store.names, errors = [], warnings = [];
   const isDates = requestType(req.kind) === 'Extend', isPlan = requestType(req.kind) === 'Plan change';
-  const svc = findService(store, req.service);
+  const svc = findService(store, req.service, true);   // its ID or its exact name: "hosting" was taken for Broker portal hosting with no word said (Fable, 24 Dec 2026)
   const plan = isPlan ? findPlanItem(store, req.item) : null;
   let fromDate = isDates || isPlan ? readDate(req.from) : '', toDate = isDates || isPlan ? readDate(req.to) : '';
   if (isDates && !fromDate && svc) fromDate = exitOf(svc);

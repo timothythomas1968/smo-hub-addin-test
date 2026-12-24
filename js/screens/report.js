@@ -1,12 +1,12 @@
 // Workstream report: each lead's monthly status, entered into their section of the Workstream Reports sheet
 // (from there it flows into Consolidated WS Reporting and the RAID logs). The programme's team (SMO, IMO, PMO...) sets the reporting date here.
-import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle, askReport, monthly } from '../util.js?v=0.17.12.20261224094840';
-import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.12.20261224094840';
-import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.12.20261224094840';
-import { openReportImport } from '../wrimport.js?v=0.17.12.20261224094840';
-import { howToReport } from '../connected.js?v=0.17.12.20261224094840';
-import { reportsStale, startPeriod, touchStatus, reportedIn } from '../rollreports.js?v=0.17.12.20261224094840';
-import { planLate } from '../counts.js?v=0.17.12.20261224094840';
+import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle, askReport, monthly } from '../util.js?v=0.17.13.20261224174059';
+import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.13.20261224174059';
+import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.13.20261224174059';
+import { openReportImport } from '../wrimport.js?v=0.17.13.20261224174059';
+import { howToReport } from '../connected.js?v=0.17.13.20261224174059';
+import { reportsStale, startPeriod, touchStatus, reportedIn } from '../rollreports.js?v=0.17.13.20261224174059';
+import { planLate } from '../counts.js?v=0.17.13.20261224174059';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35;
@@ -132,6 +132,7 @@ function form(ctx, w, wsRow, s) {
   const cell = (o, c) => S[o][c];
   if (!ui.edit) {
     ui.edit = {
+      rd: Number(store.names.RD) || 0,   // the month this was started for
       rag: String(cell(5, 1) || ''), trend: String(cell(5, 4) || ''),
       texts: TEXTS.map(([o]) => String(cell(o, 1) || '')),
       // New risks, issues and decisions go straight into the main registers (status New), so these start empty.
@@ -227,8 +228,19 @@ function form(ctx, w, wsRow, s) {
     const changed = cells.filter((c) => String(c.value ?? '') !== String(orig(c.addr) ?? ''));
     const anyNew = Object.keys(TABLES).some((k) => E.tables[k].slice(0, E.rows[k]).some((v) => String(v[0] ?? '').trim()));
     const anyOpen = Object.values(E.open).some((o) => Object.keys(o).length);
+    // details with no title: nothing would be added, and it used to say only "Nothing changed"
+    const noTitle = Object.keys(TABLES).find((k) => E.tables[k].slice(0, E.rows[k]).some((v) => !String(v[0] ?? '').trim() && v.slice(1).some((x, i) => String(x ?? '').trim() && typeof x === 'string' && i < 2)));
+    if (noTitle) { toast(`Type a title for the new ${{ risk: 'risk', iss: 'issue', dec: 'decision' }[noTitle] || 'item'} first: without one it can't be added.`, true); return; }
     if (!changed.length && !anyNew && !anyOpen) { toast('Nothing changed'); return; }
     try {
+      // the reporting date may have been moved by someone else while this was being written (Fable, 24 Dec 2026)
+      await store.reloadNames();
+      const nowRD = Number(store.names.RD) || 0;
+      if (E.rd && nowRD !== E.rd) {
+        const was = E.rd; E.rd = nowRD;
+        toast(`Not saved yet: you started this report for ${periodLabel(was)}, and the reporting date has since been moved to ${periodLabel(nowRD)}. To file it for ${periodLabel(nowRD)}, press Save again. If it belongs to ${periodLabel(was)}, change the reporting date back first; your wording stays here.`, true);
+        return;
+      }
       await startPeriod(store);   // the first report of a new period: last period's go to the history and off the sheet
       if (changed.length) await store.writeCells(SHEET, changed);
       // the reports on the sheet now belong to this reporting date (report history, build waves P6)
@@ -348,7 +360,7 @@ function historyView(ctx, main, w, sheetP) {
   const { store } = ctx;
   const RD = Number(store.names.RD) || 0;
   const mS = (d) => { const x = new Date((Number(d) - 25569) * 864e5); return Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), 1); };
-  const hit = store.records('tblStatus').filter((r) => r.get('Workstream') === w.code && (r.get('Scope') || 'Overall') === 'Overall' && mS(r.get('Period')) === mS(RD)).sort((a, b) => a.sugg('Period') - b.sugg('Period'))[0];
+  const hit = store.records('tblStatus').filter((r) => r.get('Workstream') === w.code && (r.get('Scope') || 'Overall') === 'Overall' && !r.sugg('Period') && mS(r.get('Period')) === mS(RD))[0];   // saved months only: the live cards follow the date and showed September's report as January's (Fable, 24 Dec 2026)
   const field = (label, v) => h('div', { style: { marginTop: '10px' } }, h('div.small', { style: { fontWeight: 700, color: 'var(--muted)' } }, label), h('div', { style: { whiteSpace: 'pre-wrap' } }, String(v || '–')));
   main.replaceChildren(h('div', { style: { padding: '16px 18px' } },
     h('div.banner.info', { style: { margin: '0 0 12px' } }, `You are looking at ${periodLabel(RD)}. The reports on the Workstream Reports sheet are for ${periodLabel(sheetP)}, so this is ${w.name}'s report for ${periodLabel(RD)} from the stored history, read-only. Set the reporting date back to ${fmtDate(sheetP)} to work on the current reports.`),
