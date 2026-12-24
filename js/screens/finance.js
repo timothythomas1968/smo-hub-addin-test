@@ -1,14 +1,14 @@
 // Finance (Tim, 0.9.5 feedback): the Teams Finance report, inside the Hub. Read only, worked out live from the registers (findata.js):
 // TSA fees forecast for every year the programme runs, against the current plan or the original contract, the reverse services we
 // provide, invoiced actuals, work orders and one-off separation costs. The governance pack's fees section drills into it by year.
-import { h, fmtMoney, fmtMonth, fmtDate, ed, team, classLine, theTeam } from '../util.js?v=0.17.11.20261223221716';
-import { feeSides, expectedNote } from '../counts.js?v=0.17.11.20261223221716';
-import { COL, columns, stackColumns, meter } from '../charts.js?v=0.17.11.20261223221716';
-import { financeData, ptOn, MONEY_TABLES } from '../findata.js?v=0.17.11.20261223221716';
-import { mshort } from './health.js?v=0.17.11.20261223221716';
-import { costEndsBanner } from '../costends.js?v=0.17.11.20261223221716';
-import { publishBar } from '../comments.js?v=0.17.11.20261223221716';
-import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.11.20261223221716';
+import { h, fmtMoney, fmtMonth, fmtDate, ed, team, classLine, theTeam } from '../util.js?v=0.17.12.20261224094840';
+import { feeSides, expectedNote } from '../counts.js?v=0.17.12.20261224094840';
+import { COL, columns, stackColumns, meter } from '../charts.js?v=0.17.12.20261224094840';
+import { financeData, ptOn, MONEY_TABLES } from '../findata.js?v=0.17.12.20261224094840';
+import { mshort } from './health.js?v=0.17.12.20261224094840';
+import { costEndsBanner } from '../costends.js?v=0.17.12.20261224094840';
+import { publishBar } from '../comments.js?v=0.17.12.20261224094840';
+import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.12.20261224094840';
 
 const ui = { cmp: 'plan', year: null };
 
@@ -90,7 +90,7 @@ export default {
         h('div', { style: { fontSize: '20px', fontWeight: 700, color: 'var(--navy)', marginTop: '4px' } }, `TSA fees forecast ${s(total('fc'))} over the programme${F.cap ? `, ${Math.round(total('fc') / F.cap * 100)}% of the fee cap` : ''}; ${s(F.runRate)} a month now. Compared with the ${cmpLabel.toLowerCase()}.`)),
       drawBlocks(ctx, 'fin', STD, lay, { comments: 'fin-comm' }),
       h('div.rb-foot', classLine(store) ? h('div.small', { style: { fontWeight: 600, letterSpacing: '0.5px' } }, classLine(store)) : null,
-        h('p.small.muted', ed(`Prepared by ${theTeam()} with TransitionSuite · figures as of ${fmtDate(F.T)} · reporting month ${fmtMonth(F.RD)}. Fees are monthly fees in the reporting currency for each month a service runs, with the extension mark-ups (or the rate a forum agreed) after the initial term, as on the TSA Cost Tracker. ${expectedNote(store)}${F.mkSaved > 0 ? ` Mark-ups waived or reduced by forums: ${m(F.mkSaved)}.` : ''}${F.notOurs ? ` ${F.notOurs === 1 ? 'One pass-through charge or work order' : F.notOurs + ' pass-through charges and work orders'} we charge to the other party ${F.notOurs === 1 ? 'is' : 'are'} income, and not counted here.` : ''}`)))));
+        h('p.small.muted', ed(`Prepared by ${theTeam()} with TransitionSuite · figures as of ${fmtDate(F.T)} · reporting month ${fmtMonth(F.RD)}. Fees are monthly fees in the reporting currency for each month a service runs, with the extension mark-ups (or the rate a forum agreed) after the initial term, as on the TSA Cost Tracker. ${expectedNote(store)}${F.mkSaved > 0 ? ` Mark-ups waived or reduced by forums: ${m(F.mkSaved)}.` : ''}${((k) => (k ? ` ${k === 1 ? 'One work order has' : `${k} work orders have`} no target completion date, so ${k === 1 ? 'it is' : 'they are'} shown in the month approved, or this month.` : ''))(F.wo.filter((w) => w.undated && w.amount).length)}${F.notOurs ? ` ${F.notOurs === 1 ? 'One pass-through charge or work order' : F.notOurs + ' pass-through charges and work orders'} we charge to the other party ${F.notOurs === 1 ? 'is' : 'are'} income, and not counted here.` : ''}`)))));
     return h('div.page',
       h('div.page-head',
         h('div', h('h1', 'Finance'), h('p.lede', `TSA fees (${SD.fwdHow}), reverse services (${SD.revHow})${[PT ? 'pass-through expenses' : '', WO ? 'work orders' : '', CL ? 'one-off separation costs' : ''].filter(Boolean).map((x, i0, all) => (i0 === all.length - 1 ? ' and ' : ', ') + x).join('')}, worked out from the registers. Read only. Today ${fmtDate(F.T)}; reporting month ${fmtMonth(F.RD)}. Layout: ${layoutName(lay)}.`)),

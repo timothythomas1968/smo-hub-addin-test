@@ -3,8 +3,8 @@
 // builder: workbook/builder/model_part.py), column by column, and writes what it finds, once, to the model log on the same sheet
 // (TS_MLog: date, who, sheet, what). The log is for support: the client cannot see the About sheet from Excel's menus.
 // norm(), pattern() and fnv() must stay the same as in workbook/builder/fingerprint.py.
-import { put } from './data.js?v=0.17.11.20261223221716';
-import { h, toast } from './util.js?v=0.17.11.20261223221716';
+import { put } from './data.js?v=0.17.12.20261224094840';
+import { h, toast } from './util.js?v=0.17.12.20261224094840';
 
 const STR = /"(?:[^"]|"")*"/g;
 const REF = /(?<![A-Z0-9_.$])(\$?)([A-Z]{1,3})(\$?)([0-9]+)(?![0-9A-Z_(])/g;

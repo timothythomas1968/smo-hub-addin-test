@@ -5,7 +5,7 @@
 // Fees are the monthly fee in the reporting currency, with the extension mark-ups from Start Here after a service's initial
 // term, as on the TSA Cost Tracker (Tim, 9 Dec 2026; before 0.13.6 the panel left them out). Months inside an approved
 // extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests) use that rate instead.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.17.11.20261223221716';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.17.12.20261224094840';
 
 const num = (v) => Number(v) || 0;
 const mdiff = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (x.getUTCFullYear() - y.getUTCFullYear()) * 12 + x.getUTCMonth() - y.getUTCMonth(); };
@@ -64,7 +64,7 @@ export function financeData(store) {
   const tsa = store.records('tblTSA').filter((r) => r.get('TSA ID'));
   const rec = tsa.map((r) => ({
     id: r.get('TSA ID'), name: r.get('Service name'), dir: r.get('Direction') || 'Forward', status: r.get('Status'),
-    fee: num(r.get('Monthly fee (reporting currency)')), mks: num(r.get('Mark-up starts')), start: mStart(num(r.get('Service start')) || close),
+    fee: num(r.get('Monthly fee (reporting currency)')), ccy: String(r.get('Fee currency') || ''), mks: num(r.get('Mark-up starts')), start: mStart(num(r.get('Service start')) || close),
     actual: num(r.get('Actual exit date')), fc: num(r.get('Forecast exit date')) || num(r.get('Planned exit date')), plan: num(r.get('Planned exit date')), contract: num(r.get('Initial end date')),
     ws: r.get('Workstream'), drag: r.get('Service delivery RAG'), xrag: r.get('Exit readiness RAG'), ptg: r.get('Path to green')
   }));
@@ -77,10 +77,13 @@ export function financeData(store) {
   const running = (x, m, key) => x.start && x.start <= m && (x.actual || x[key] || 9e9) > m;
   // invoiced (actual) forward fees by service month, from the seller's invoices whichever side this Hub is on (0.17.3: a seller's
   // Hub took the buyer's invoices, the reverse services, for them): billed in the reporting currency less other charges
-  const act = {};
+  // the seller sends one invoice per currency: a month is only partly invoiced while one of them is still expected (waiting: its
+  // currencies), and those services stay at the forecast (they were left out: Fable, 24 Dec 2026)
+  const act = {}, waiting = {};
   if (store.has('tblInvoices')) store.records('tblInvoices').forEach((r) => {
     const m = mStart(num(r.get('Service month'))), billed = num(r.get('Billed (reporting currency)'));
-    if (!m || !billed || r.get('Issued by') === 'Buyer') return;
+    if (!m || r.get('Issued by') === 'Buyer') return;
+    if (!billed) { if (r.get('Status') === 'Expected') (waiting[m] = waiting[m] || new Set()).add(String(r.get('Currency') || '')); return; }
     act[m] = (act[m] || 0) + billed - num(r.get('Other charges billed'));
   });
   // work orders (approved or quoted, not rejected or cancelled) by target month
@@ -90,9 +93,10 @@ export function financeData(store) {
   let theirs = 0;
   const cost = (r, col) => { if (String(r.get(col)) !== ours) return true; theirs++; return false; };
   const woList = store.has('tblWO') && n.Use_WO !== 'N' ? store.records('tblWO').filter((r) => !/^(Rejected|Cancelled|Canceled)$/.test(r.get('Status')) && cost(r, 'Providing party')).map((r) => ({
-    id: r.get('WO ID'), title: r.get('Title'), status: r.get('Status'), amount: num(r.get('Approved amount')) || num(r.get('Quote')), m: mStart(num(r.get('Target completion')))
+    id: r.get('WO ID'), title: r.get('Title'), status: r.get('Status'), amount: num(r.get('Approved amount')) || num(r.get('Quote')), m: mStart(num(r.get('Target completion')) || num(r.get('Approved on')) || T), undated: !num(r.get('Target completion'))
   })) : [];
-  woList.forEach((w) => { if (w.m) wo[w.m] = (wo[w.m] || 0) + w.amount; });
+  // with no target completion: the month it was approved, or this month; always inside the programme's months, so the years add up to the tile
+  woList.forEach((w) => { w.m = Math.min(Math.max(w.m, months[0]), months[months.length - 1]); wo[w.m] = (wo[w.m] || 0) + w.amount; });
   // pass-through expenses (P7): each charge's amount per month in the reporting currency, for the months it runs
   // (From up to, not including, To; no To: to the end of the programme's span). One-off charges fall in their From month.
   const pt = {};
@@ -131,15 +135,17 @@ export function financeData(store) {
   const MK = markupRule(store);
   let mkSaved = 0;
   const burn = months.map((m) => {
+    let due = 0;   // forecast of the services whose invoice for the month is still expected
     const row = { m, fwd: { fc: 0, plan: 0, contract: 0 }, n: { fc: 0, plan: 0, contract: 0 }, rev: 0, act: act[m] ?? null, wo: wo[m] || 0, oc: oc[m] || 0, pt: pt[m] || 0 };
     rec.forEach((x) => {
       const f = x.fee * MK.mult(x.id, m, x.mks);
       if (x.dir === 'Reverse') { if (running(x, m, 'fc')) row.rev += f; return; }
       for (const k of ['fc', 'plan', 'contract']) if (running(x, m, k)) { row.fwd[k] += f; row.n[k]++; }
+      if (waiting[m] && waiting[m].has(x.ccy) && running(x, m, 'fc')) due += f;
       if (running(x, m, 'fc')) mkSaved += x.fee * (MK.contract(m, x.mks) - MK.mult(x.id, m, x.mks));
     });
     // what we expect to pay: the invoiced amount where the month is invoiced, else the forecast
-    row.fees = row.act != null && m <= RD ? row.act : row.fwd.fc;
+    row.fees = row.act != null && m <= RD ? row.act + due : row.fwd.fc;
     return row;
   });
   const roll = (keyFn) => {

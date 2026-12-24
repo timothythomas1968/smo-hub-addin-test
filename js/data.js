@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.11.20261223221716';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.11.20261223221716';
-import { LIVE } from './live.js?v=0.17.11.20261223221716';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.12.20261224094840';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.12.20261224094840';
+import { LIVE } from './live.js?v=0.17.12.20261224094840';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -387,6 +387,12 @@ export class ExcelSource {
   }
 }
 
+/** The column that makes a row an item (a title, a request type): emptied, the item vanishes from every screen and can't be opened to put
+ *  it back (Fable, 24 Dec 2026). Removing an item has its own button (clearRow). */
+function mustStay(t, name, hd, col, val, row) {
+  if (val !== '' || col !== t.live || name === 'tblSettings' || String(t.rows[row].v[col] ?? '') === '') return;
+  throw new Error(`"${hd}" can't be left empty, because the Hub would no longer show this item.${t.idx.Status != null ? ' If it is not wanted, change its status instead.' : ''}`);
+}
 /** A list whose empty answer means something (no owner, not in this forum, no service) may stay empty. */
 const MAY_BE_EMPTY = /^(L_People|TSA_ID|LIB_ID|L_Forum|L_LOB|L_Phase)$/;
 /** Clearing a suggested date, number, status or list brings the Hub's suggestion back; it used to leave the cell empty for good, and a service
@@ -741,6 +747,7 @@ export class Store {
       if (def && def.t === 'C') continue;   // calculated: never written
       if (String(t.rows[rowIndex].v[col]) === String(val) && !opts.force) continue;
       if (val === '' && suggests(name, def)) { back.push({ row: rowIndex, col }); continue; }
+      mustStay(t, name, hd, col, val, rowIndex);
       writes.push({ col, value: val, text: isText(def) });
     }
     if (!writes.length && !back.length) return 0;
