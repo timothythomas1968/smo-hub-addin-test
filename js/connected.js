@@ -5,13 +5,14 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.17.13.20261224174059';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.17.13.20261224174059';
-import { isoToSerial, ed } from './util.js?v=0.17.13.20261224174059';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.13.20261224174059';
-import { open as openXlsx } from './xlsxread.js?v=0.17.13.20261224174059';
-import { inWindow, panelToken } from './window.js?v=0.17.13.20261224174059';
+import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.17.14.20261224203216';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.17.14.20261224203216';
+import { askYes, toast, isoToSerial, ed } from './util.js?v=0.17.14.20261224203216';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.14.20261224203216';
+import { open as openXlsx } from './xlsxread.js?v=0.17.14.20261224203216';
+import { inWindow, panelToken } from './window.js?v=0.17.14.20261224203216';
 
+if (typeof document !== 'undefined') document.addEventListener('ts-signin-wait', () => toast('Waiting for you to sign in to Microsoft 365. If Excel asks to display a new window, choose Allow. Then look for the sign-in window: it may be behind this one. If it shows an error, close it, and give the message to your IT team.', true));
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';
 const KEY = 'connected';
 const SHEET = 'Workstream Reports';
@@ -20,12 +21,14 @@ const SHEET = 'Workstream Reports';
  *  the Hub comes from the client's add-in build (siteconfig.js), so a new version of the Hub starts connected. */
 export function connectConfig(store) {
   const c = store.src.getSetting(KEY), own = c && typeof c === 'object' ? c : {}, out = { ...own };
+  if (own.off) return { off: true, auto: false };   // disconnected on purpose: the add-in's own values must not connect it again (Fable, 24 Dec 2026)
   ['tenant', 'client', 'site'].forEach((k) => { if (!out[k] && SITE_DEFAULTS[k]) out[k] = SITE_DEFAULTS[k]; });
   return out;
 }
 /** Which of tenant, client and site come from the add-in build rather than the Hub. */
 export function fromInstall(store) {
   const c = store.src.getSetting(KEY) || {};
+  if (c.off) return [];
   return ['tenant', 'client', 'site'].filter((k) => !c[k] && SITE_DEFAULTS[k]);
 }
 /** The three settings from a leads' web page address (connected.html?tenant=…&client=…&site=…), or null. */
@@ -196,6 +199,32 @@ export function snapHash(snap) {
   return h.toString(16) + ':' + text.length;
 }
 
+/** Only one file is the programme's live Hub. A copy (for testing, a back-up, last month's) carries the same settings, and would have published
+ *  itself over what the leads see (Fable, 24 Dec 2026). So the Hub remembers the file it was last published from, and a file with another
+ *  address, or one never published by hand, waits until someone presses Publish now there. */
+// The file's name and its folder only: the same file is a web address in one Excel and a synced folder's path in another.
+export const fileKey = () => { try { return decodeURIComponent(String(Office.context.document.url || '')).split(/[?#]/)[0].split(/[\\/]+/).filter(Boolean).slice(-2).join('/').trim().toLowerCase(); } catch (e) { return ''; } };
+const leaf = (k) => String(k || '').split('/').pop();
+export function liveHub(store) {
+  const l = store.src.getSetting('connected-live'), here = fileKey();
+  if (here) return !!(l && l.file === here);
+  if (store.src.kind === 'preview') return true;
+  return !!(l && l.file && (!store.file || leaf(l.file) === String(store.file).toLowerCase()));   // the full window knows the file's name only
+}
+/** Why this file does not publish by itself, or ''. */
+export function notLive(store) {
+  if (liveHub(store)) return '';
+  const l = store.src.getSetting('connected-live'), here = fileKey();
+  return l && l.file ? `This looks like a copy. The Hub was last published from "${leaf(l.file)}"${leaf(l.file) === leaf(here) ? ` in the folder "${l.file.split('/')[0]}"` : ''}, so this file does not publish by itself.`
+    : 'Nothing has been published from this file yet, so it does not publish by itself. Choose Publish now once, and it does from then on.';
+}
+/** Before publishing by hand from a file that is not the live Hub. */
+export async function okToPublish(store) {
+  const l = store.src.getSetting('connected-live');
+  if (liveHub(store) || !(l && l.file)) return true;
+  return askYes('Publish from this copy?', `${notLive(store)} If you publish, leads see this file's figures instead, and this file becomes the live Hub. Do that only if you have moved or renamed the Hub.`, 'Publish from this file', 'Cancel', true);
+}
+
 export async function publish(store, ready) {
   const cfg = connectConfig(store);
   const g = await graphClient(cfg);
@@ -209,6 +238,7 @@ export async function publish(store, ready) {
     throw e;
   }
   await store.src.setSetting('connected-last', { at: r.stamp || snap.published, parts: r.parts, chars: r.chars, by: g.account || '', hash: snapHash(snap) });
+  if (!liveHub(store) && fileKey()) await store.src.setSetting('connected-live', { file: fileKey(), at: new Date().toISOString(), by: g.account || '' });
   // the change log records every publish and what went into it (security review R8, Dec 2026)
   const left = PUBLISH_PARTS.filter(([k]) => snap.withheld && snap.withheld[k]).map(([, l]) => l);
   await store.writeLog([{ where: 'Connected level', item: 'Published to SharePoint', field: g.account || '', from: '', to: left.length ? 'Left out: ' + left.join(', ') : 'Everything publishable' }]).catch(() => {});
@@ -238,6 +268,7 @@ let autoBusy = null, autoAgain = null;
 export async function autoPublish(store, reason, ready) {
   const cfg = connectConfig(store);
   if (!autoOn(cfg)) return { skipped: 'not set up' };
+  if (!liveHub(store)) return { skipped: 'not the live Hub' };
   if (autoBusy) { autoAgain = reason; return autoBusy; }   // one at a time; one more afterwards if something changed meanwhile
   autoBusy = (async () => {
     try {
@@ -267,6 +298,7 @@ export const CHECK_MINUTES = 5;
 export async function autoCheck(store, reason) {
   const cfg = connectConfig(store);
   if (!autoOn(cfg)) return { skipped: 'not set up' };
+  if (!liveHub(store)) return { skipped: 'not the live Hub' };
   if (autoBusy) return { skipped: 'busy' };
   try {
     const g = await graphClient(cfg);

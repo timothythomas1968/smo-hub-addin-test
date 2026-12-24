@@ -2,7 +2,7 @@
 // agrees the plan itself has changed. Nothing is overwritten: Baselines keeps every baseline (B0 is the contract as signed) and
 // Baseline History keeps the values each one held. A new baseline is saved as a Draft and becomes Current only once its
 // approving decision is Made on the Decisions log. Leads never re-baseline.
-import { h, toast, fmtDate, plural, isoToSerial, asOf, dateBox, askYes } from './util.js?v=0.17.13.20261224174059';
+import { h, toast, fmtDate, plural, isoToSerial, asOf, dateBox, askYes } from './util.js?v=0.17.14.20261224203216';
 
 const num = (v) => Number(v) || 0;
 const fwd = (store) => store.records('tblTSA').filter((r) => r.get('TSA ID') && r.get('Direction') !== 'Reverse');
@@ -87,7 +87,7 @@ export function openRebaseline(ctx) {
     if (!moveE && !moveT) { toast('Nothing to move: tick exit dates or task dates', true); return; }
     go.disabled = true;
     try {
-      await store.need(['tblBaseHist']);
+      ['tblBaseHist', 'tblBaselines'].forEach((x) => store.stale.add(x)); await store.need(['tblBaseHist', 'tblBaselines']);   // another person may have just saved one
       const at = await store.add('tblBaselines', { Name: name.value.trim(), 'Takes effect from': isoToSerial(eff.value) || asOf(store.names), 'Approving decision': dec.value,
         'Reason (shown on reports)': reason.value.trim(), 'What moved': [moveE ? 'Exit dates' : '', moveT ? 'Task dates' : ''].filter(Boolean).join(', '), Status: 'Draft' });
       // its own number, read back from the row it took: two people starting one together both had B2 (Fable, 24 Dec 2026)
@@ -102,6 +102,9 @@ export function openRebaseline(ctx) {
         if (baselineValue(store, prev, 'Task dates', x.id, 'Baseline finish') == null) { keep(prev, 'Task dates', x.id, 'Baseline start', x.bs); keep(prev, 'Task dates', x.id, 'Baseline finish', x.bf); }
         keep(id, 'Task dates', x.id, 'Baseline start', x.ps || x.bs); keep(id, 'Task dates', x.id, 'Baseline finish', x.pf);
       });
+      // what the baseline before had already agreed carries over, or those items would be measured against the contract again (Fable, 24 Dec 2026)
+      const done = new Set(rows.filter((r) => r.changes['Baseline ID'] === id).map((r) => `${r.changes.What}|${r.changes['Item ID']}|${r.changes.Field}`));
+      store.records('tblBaseHist').filter((r) => r.get('Baseline ID') === prev).forEach((r) => { const k = `${r.get('What')}|${r.get('Item ID')}|${r.get('Field')}`; if (!done.has(k)) { done.add(k); keep(id, r.get('What'), r.get('Item ID'), r.get('Field'), r.get('Value')); } });
       await store.saveMany('tblBaseHist', rows);
       back.remove();
       const d = decs.find((r) => r.get('Decision ID') === dec.value);

@@ -5,7 +5,8 @@
 (function () {
   'use strict';
   var SCOPES = 'openid profile offline_access User.Read Sites.Selected';
-  var here = location.origin + location.pathname;
+  // Some hosts (Cloudflare) take .html off the address: Microsoft must still be sent the one that is registered, …/auth.html (24 Dec 2026)
+  var here = location.origin + location.pathname.replace(/\/$/, '').replace(/(\.html)?$/, '.html');
   function b64url(bytes) {
     var s = ''; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
     return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

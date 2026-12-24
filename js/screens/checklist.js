@@ -1,9 +1,9 @@
 // Shared screen for the Day 1 checklist and the first 100 days plan: a long task list with
 // filters, a status you can change in the row, an edit panel, add and delete.
-import { pendingNote } from '../leadedits.js?v=0.17.13.20261224174059';
-import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.17.13.20261224174059';
-import { openPlanImport } from '../planimport.js?v=0.17.13.20261224174059';
-import { buildForm } from '../form.js?v=0.17.13.20261224174059';
+import { pendingNote } from '../leadedits.js?v=0.17.14.20261224203216';
+import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.17.14.20261224203216';
+import { openPlanImport } from '../planimport.js?v=0.17.14.20261224203216';
+import { buildForm } from '../form.js?v=0.17.14.20261224203216';
 
 export function checklist(cfg) {
   // cfg: { t, title, lede, id, dueLabel, extraTile(store, recs), lateTest(r, RD), statusTags }
@@ -16,6 +16,10 @@ export function checklist(cfg) {
       const { store } = ctx;
       const RD = asOf(store.names);   // alerts run from today (the workbook's Today), not the reporting date
       const recs = store.records(cfg.t);
+      if (ctx.arg && ctx.arg.id && !ctx.arg.used) {   // opened from My items: that task, whichever workstream it belongs to
+        ctx.arg.used = true; const r = recs.find((x) => String(x.get(cfg.id)) === String(ctx.arg.id));
+        if (r) { ui.sel = r.i; ui.st = 'all'; ui.q = ''; ui.ws = ''; ui.wsSet = true; ui.adding = false; }
+      }
       const lead = !!ctx.connected;   // the leads' page (Teams or the web page): status only, nothing else (Tim, 14 Dec 2026)
       if (lead && !ui.wsSet) { ui.wsSet = true; ui.ws = ctx.myWs || ''; }   // own workstream first; "All workstreams" shows the rest
       const wsName = Object.fromEntries(store.records('tblWorkstreams').map((r) => [r.get('Code'), r.get('Name')]));

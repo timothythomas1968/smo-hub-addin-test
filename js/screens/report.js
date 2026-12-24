@@ -1,12 +1,12 @@
 // Workstream report: each lead's monthly status, entered into their section of the Workstream Reports sheet
 // (from there it flows into Consolidated WS Reporting and the RAID logs). The programme's team (SMO, IMO, PMO...) sets the reporting date here.
-import { h, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle, askReport, monthly } from '../util.js?v=0.17.13.20261224174059';
-import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.13.20261224174059';
-import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.13.20261224174059';
-import { openReportImport } from '../wrimport.js?v=0.17.13.20261224174059';
-import { howToReport } from '../connected.js?v=0.17.13.20261224174059';
-import { reportsStale, startPeriod, touchStatus, reportedIn } from '../rollreports.js?v=0.17.13.20261224174059';
-import { planLate } from '../counts.js?v=0.17.13.20261224174059';
+import { h, askYes, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle, askReport, monthly } from '../util.js?v=0.17.14.20261224203216';
+import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.14.20261224203216';
+import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.14.20261224203216';
+import { openReportImport } from '../wrimport.js?v=0.17.14.20261224203216';
+import { howToReport } from '../connected.js?v=0.17.14.20261224203216';
+import { reportsStale, startPeriod, touchStatus, reportedIn, fileEarlier } from '../rollreports.js?v=0.17.14.20261224203216';
+import { planLate } from '../counts.js?v=0.17.14.20261224203216';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35;
@@ -237,8 +237,13 @@ function form(ctx, w, wsRow, s) {
       await store.reloadNames();
       const nowRD = Number(store.names.RD) || 0;
       if (E.rd && nowRD !== E.rd) {
-        const was = E.rd; E.rd = nowRD;
-        toast(`Not saved yet: you started this report for ${periodLabel(was)}, and the reporting date has since been moved to ${periodLabel(nowRD)}. To file it for ${periodLabel(nowRD)}, press Save again. If it belongs to ${periodLabel(was)}, change the reporting date back first; your wording stays here.`, true);
+        const was = E.rd, first = await askYes(`Which month is this report for?`, `You started it for ${periodLabel(was)}, and the reporting date has since been moved to ${periodLabel(nowRD)}. Your wording is kept either way.`, `File it for ${periodLabel(was)}`, 'Choose another');
+        if (!first) { if (await askYes(`File it for ${periodLabel(nowRD)}?`, `It then counts as ${w.name}'s report for ${periodLabel(nowRD)}, not ${periodLabel(was)}.`, `File it for ${periodLabel(nowRD)}`, 'Keep editing')) { E.rd = nowRD; return save(); } return; }
+        const T_ = (o) => String(E.texts[TEXTS.findIndex(([x]) => x === o)] || '');
+        await fileEarlier(store, w.code, was, { RAG: E.rag, Summary: T_(6), Achievements: T_(7), 'Next steps': T_(8), 'Path to green': T_(9), Escalations: T_(10) });
+        const more = anyNew ? await toRegister() : { risk: 0, iss: 0, dec: 0 }; if (anyOpen) await saveOpen(store, E);
+        ui.sec = null; ui.summ = null; ui.edit = null; ui.typed = false; box0()?.removeAttribute('data-unsaved');
+        toast(`${w.name}: filed for ${periodLabel(was)}${more.risk + more.iss + more.dec ? ', with its new items in RAID' : ''}. The screen now shows ${periodLabel(nowRD)}.`); ctx.rerender();
         return;
       }
       await startPeriod(store);   // the first report of a new period: last period's go to the history and off the sheet

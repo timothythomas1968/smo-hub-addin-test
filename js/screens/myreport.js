@@ -2,8 +2,8 @@
 // page and sent to the programme office as one submission. It is the same report as the standalone report file and the
 // Workstream Reports sheet (wrblock.js), so the programme office takes it in the same way. It starts from what is already in
 // the workstream's section of the published Hub.
-import { h, toast, fmtMonth, ed, theTeam, dateBox, isoToSerial, serialToIso, periodLabel } from '../util.js?v=0.17.13.20261224174059';
-import { toBlock, fromBlock, TEXTS, ROWS, COLS } from '../wrblock.js?v=0.17.13.20261224174059';
+import { h, toast, fmtMonth, ed, theTeam, dateBox, isoToSerial, serialToIso, periodLabel } from '../util.js?v=0.17.14.20261224203216';
+import { toBlock, fromBlock, TEXTS, ROWS, COLS } from '../wrblock.js?v=0.17.14.20261224203216';
 
 const SHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const ui = { ws: null, r: null, sent: {} };
@@ -31,10 +31,20 @@ export default {
     if (!ui.ws) {
       const q = new URLSearchParams(location.search).get('ws');
       const mine = store.records('tblPeople').find((p) => p.get('Name') === who && /lead/i.test(p.get('Role')));
-      ui.ws = (list.find((w) => w.code === q) || list.find((w) => mine && w.code === mine.get('Workstream code')) || list[0] || {}).code;
+      ui.ws = (list.find((w) => w.code === q) || list.find((w) => mine && w.code === mine.get('Workstream code')) || (who ? null : list[0]) || {}).code || '';   // never a workstream nobody chose
     }
     const w = list.find((x) => x.code === ui.ws);
+    if (!w && list.length) {
+      const known = store.records('tblPeople').some((p) => String(p.get('Name')).trim().toLowerCase() === who.trim().toLowerCase());
+      const pick = h('select', { 'aria-label': 'Workstream', onchange: (e) => { if (e.target.value) { ui.ws = e.target.value; ctx.rerender(); } } }, h('option', { value: '' }, 'Pick the workstream'), list.map((x) => h('option', { value: x.code }, `${x.name} (${x.code})`)));
+      return h('div.page', h('div.page-head', h('h1', `My workstream report · ${periodLabel(RD)}`)), h('section.card',
+        h('p', known ? `${who}, you are not down as a workstream's lead, so choose the workstream this report is for.` : `You are signed in as ${who}. That name is not on the Hub's People list, so the page can't tell which workstream is yours. Choose it here, and ask ${theTeam()} to add you to People with the same name as in Microsoft 365.`),
+        h('div.field', h('label.field-label', 'Which workstream is this report for?'), pick)));
+    }
     if (!w) return h('div.page', h('div.banner.info', 'No workstreams have been published yet.'));
+    ui.kept = ui.kept || {};
+    if (ui.r && ui.r.code !== w.code) ui.kept[ui.r.code] = ui.r;   // what was typed for another workstream is there on coming back (Fable, 24 Dec 2026)
+    if ((!ui.r || ui.r.code !== w.code) && ui.kept[w.code]) ui.r = ui.kept[w.code];
     if (!ui.r || ui.r.code !== w.code) { ui.r = sectionReport(store, w.k); ui.r.code = w.code; ['risk', 'iss', 'dec'].forEach((k) => { if (!ui.r[k].length) ui.r[k].push({}); }); }
     const R = ui.r;
     const sel = (opts, val, on, label) => h('select', { 'aria-label': label, onchange: (e) => on(e.target.value) }, h('option', { value: '' }, '–'), opts.map((o) => h('option', { value: o, selected: String(val) === o }, ed(o))));
@@ -72,7 +82,7 @@ export default {
         h('p.lede', `Your report for ${fmtMonth(RD)}, sent to ${theTeam()}. It goes into the Hub as your report file would. Fields start from what is already in the Hub.`))),
       h('section.card', { style: { minWidth: 0 } },
         h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end' } },
-          h('div.field', h('label.field-label', 'Workstream'), h('select', { 'aria-label': 'Workstream', onchange: (e) => { ui.ws = e.target.value; ui.r = null; ctx.rerender(); } }, list.map((x) => h('option', { value: x.code, selected: x.code === w.code }, `${x.name} (${x.code})`)))),
+          h('div.field', h('label.field-label', 'Workstream'), h('select', { 'aria-label': 'Workstream', onchange: (e) => { ui.ws = e.target.value; ctx.rerender(); } }, list.map((x) => h('option', { value: x.code, selected: x.code === w.code }, `${x.name} (${x.code})`)))),
           h('div.field', h('label.field-label', 'Overall RAG'), sel(['Red', 'Amber', 'Green'], R.rag, (v) => { R.rag = v; }, 'Overall RAG')),
           h('div.field', h('label.field-label', 'Trend'), sel(['Improving', 'Stable', 'Worsening'], R.trend, (v) => { R.trend = v; }, 'Trend'))),
         R.rag && !ui.sent[w.code] ? h('p.small.muted', { style: { margin: '6px 0 0' } }, 'The RAG starts as the Hub\'s suggestion from the registers. Change it if you disagree.') : null,

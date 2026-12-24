@@ -1,7 +1,7 @@
 // Set-up wizard: the Start Here questions, the people in each role, the services marked in the Library,
 // and the letterhead, in five steps. Every answer is written straight to the workbook cell the sheets use.
-import { h, fmtDate, toast, monthly, unit, reportingDates, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName, askYes } from '../util.js?v=0.17.13.20261224174059';
-import { buildForm, personLabel } from '../form.js?v=0.17.13.20261224174059';
+import { h, fmtDate, toast, monthly, unit, reportingDates, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName, askYes } from '../util.js?v=0.17.14.20261224203216';
+import { buildForm, personLabel } from '../form.js?v=0.17.14.20261224203216';
 
 const STEPS = [
   ['deal', 'The deal', ['About the programme', 'Key dates', 'Money']],
@@ -386,7 +386,8 @@ function servicesStep(ctx, lib, USE) {
   const wsList = [...new Set(use0.map((r) => r.get('Workstream')).filter(Boolean))];
   if (ui.libWs && !wsList.includes(ui.libWs)) ui.libWs = '';
   const rows = use0.filter((r) => (!ui.libWs || r.get('Workstream') === ui.libWs) && (!ui.libOnly || r.get(USE)) && (!q || String(r.get('Service')).toLowerCase().includes(q) || String(r.get('Description')).toLowerCase().includes(q) || String(r.get('Library ID')).toLowerCase().includes(q)));
-  const marks = Object.fromEntries(lib.map((r) => [r.i, r.get(USE) || ''])), hiddenMarked = lib.filter((r) => r.get(USE) && !rows.includes(r)).length;
+  const plain = (v) => (/^rTSA/.test(v || '') ? 'rTSA' : v ? 'TSA' : '');   // the sheet also writes "TSA, added later (1)"
+  const marks = Object.fromEntries(lib.map((r) => [r.i, plain(r.get(USE))])), hiddenMarked = lib.filter((r) => r.get(USE) && !rows.includes(r)).length;
   const setUse = async (r, v) => {
     // taking a mark away from a service that is on the register, with its fees and dates, asks first (P1-131)
     let off = null, turn = null;
@@ -439,7 +440,7 @@ function servicesStep(ctx, lib, USE) {
     h('p.small.muted', { style: { margin: 0 } }, 'To rename a service or change its description, edit it on the TSA register once it is marked. For a service that is not in the library, use + Add a service on the TSA register.'),
     h('div', { id: 'lib-list', style: { maxHeight: '60vh', overflowY: 'auto', border: '1px solid var(--line)', borderRadius: '8px' } },
       rows.map((r) => {
-        const v = r.get(USE);
+        const v = plain(r.get(USE));
         return h('div', { 'data-lib': r.i, style: { display: 'flex', gap: '12px', alignItems: 'center', padding: '9px 12px', borderBottom: '1px solid var(--line-soft)', background: v ? 'var(--row-pick)' : '#fff' } },
           h('div', { style: { flex: '1 1 auto', minWidth: 0 } }, h('div', { style: { fontWeight: 600, fontSize: '13px' } }, r.get('Service'), h('span.small.muted', ` · ${r.get('Workstream')} · ${r.get('Library ID')}`)),
             h('div.small.muted', { style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, r.get('Description'))),

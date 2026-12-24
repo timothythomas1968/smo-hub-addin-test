@@ -47,6 +47,8 @@
         let r;
         try { r = await pca.acquireTokenSilent({ scopes: SCOPES }); }
         catch (e1) {
+          // Excel on the web never signs in this way: the second try only asks Microsoft for an address that isn't registered, and uses up the click
+          if (window.Office && Office.context && Office.context.diagnostics && Office.context.diagnostics.platform === 'OfficeOnline') throw e1;
           // Excel on the web gives MSAL no account to start from (no_account_error). Ask Office who is signed in,
           // then try again by that name, still without a window.
           let hint = '';
@@ -65,7 +67,8 @@
     // If the click is used up (a slow silent try came first), let Office ask "Allow" first: that click opens it.
     const needsPrompt = () => { try { return Office.context.diagnostics.platform === 'OfficeOnline' && !!navigator.userActivation && !navigator.userActivation.isActive; } catch (e) { return false; } };
     async function windowSignIn(pick) {
-      const text = await new Promise((ok, no) => {
+      const tell = setTimeout(() => { if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('ts-signin-wait')); }, host.kind === 'office' && needsPrompt() ? 1500 : 20000);
+      const text = await (new Promise((ok, no) => {
         if (host.kind === 'teams') {
           state.method = 'Teams sign-in window';
           return microsoftTeams.authentication.authenticate({ url: authUrl(pick), width: 480, height: 640 }).then(ok, (e) => no(new Error('Teams sign-in window: ' + String(e && e.message || e))));
@@ -93,7 +96,7 @@
         addEventListener('message', on);
         // closed without signing in: say so, rather than wait for ever (XF-001, C1-031)
         const watch = setInterval(() => { if (!w.closed) return; clearInterval(watch); setTimeout(() => { removeEventListener('message', on); no(new Error('the sign-in window was closed')); }, 500); }, 500);
-      });
+      })).finally(() => clearTimeout(tell));
       const m = JSON.parse(text);
       if (!m.ok) throw new Error(m.error);
       tok = { access: m.access_token, until: Date.now() + (m.expires_in - 120) * 1000 };

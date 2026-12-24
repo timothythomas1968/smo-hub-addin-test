@@ -3,12 +3,12 @@
 // and Who's who. (Services was dropped for the TSA register, Tim, 14 Dec 2026.) They run on the leads' page only (Teams tab or web page, phone,
 // tablet or computer); the layout follows the screen's width, not the device. Nothing here writes to the Hub: a raised
 // risk or issue is sent as a submission, which the panel brings into RAID as New (Import reports).
-import { h, toast, fmtDate, ed, theTeam, asOf, dateBox, isoToSerial, fieldBox } from '../util.js?v=0.17.13.20261224174059';
-import { reportsIn } from '../counts.js?v=0.17.13.20261224174059';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.13.20261224174059';
-import { events, TYPES } from './dates.js?v=0.17.13.20261224174059';
-import { reportedStatus } from '../leadedits.js?v=0.17.13.20261224174059';
-import { sentReports } from './myreport.js?v=0.17.13.20261224174059';
+import { h, toast, fmtDate, ed, theTeam, asOf, dateBox, isoToSerial, fieldBox } from '../util.js?v=0.17.14.20261224203216';
+import { reportsIn } from '../counts.js?v=0.17.14.20261224203216';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.14.20261224203216';
+import { events, TYPES } from './dates.js?v=0.17.14.20261224203216';
+import { reportedStatus } from '../leadedits.js?v=0.17.14.20261224203216';
+import { sentReports } from './myreport.js?v=0.17.14.20261224203216';
 
 const num = (v) => Number(v) || 0;
 const norm = (s) => String(s || '').trim().toLowerCase();
@@ -72,8 +72,8 @@ function myItems(store, who, ws) {
   recs(store, 'tblIssues').filter((r) => !['Closed', 'Remove'].includes(r.get('Status'))).forEach((r) => add(r, { kind: 'Issue', id: r.get('Issue ID'), title: r.get('Issue'), owner: r.get('Owner'), ws: r.get('Workstream'), due: r.get('Due date'), open: ['raid', { tab: 'ISS', id: r.get('Issue ID') }] }));
   recs(store, 'tblRisks').filter((r) => ['Open', 'New'].includes(r.get('Status (adopt or remove)'))).forEach((r) => add(r, { kind: 'Risk', id: r.get('Risk ID'), title: r.get('Risk'), owner: r.get('Owner'), ws: r.get('Workstream'), due: r.get('Review by'), tag: r.get('Rating'), open: ['raid', { tab: 'RSK', id: r.get('Risk ID') }] }));
   if (store.names.Use_SP !== 'N') recs(store, 'tblPlan').filter((r) => r.get('Activity') && r.get('Status') !== 'Complete' && r.get('Type') !== 'TSA exit').forEach((r) => add(r, { kind: ['Milestone', 'Gate'].includes(r.get('Type')) ? 'Milestone' : 'Plan task', id: r.get('Activity ID'), title: r.get('Activity'), owner: r.get('Owner'), ws: r.get('Workstream'), due: r.get('Planned finish'), tag: reportedStatus(r) || r.get('Status'), open: ['plan', { id: r.get('Activity ID') }] }));
-  if (store.names.Use_D1 !== 'N') recs(store, 'tblDay1').filter((r) => r.get('Task') && !/^(Complete|Not required)$/.test(r.get('Status'))).forEach((r) => add(r, { kind: 'Day 1 task', id: r.get('D1 ID'), title: r.get('Task'), owner: r.get('Owner'), ws: r.get('Workstream'), due: r.get('Due date'), tag: r.get('Status'), open: ['day1'] }));
-  if (store.names.Use_F100 !== 'N') recs(store, 'tblFirst100').filter((r) => r.get('Task') && !/^(Complete|Not required|Suggested|Remove)$/.test(r.get('Status'))).forEach((r) => add(r, { kind: 'First 100 days', id: r.get('ID'), title: r.get('Task'), owner: r.get('Owner'), ws: r.get('Workstream'), due: r.get('Due date'), tag: r.get('Status'), open: ['f100'] }));
+  if (store.names.Use_D1 !== 'N') recs(store, 'tblDay1').filter((r) => r.get('Task') && !/^(Complete|Not required)$/.test(r.get('Status'))).forEach((r) => add(r, { kind: 'Day 1 task', id: r.get('D1 ID'), title: r.get('Task'), owner: r.get('Owner'), ws: r.get('Workstream'), due: r.get('Due date'), tag: r.get('Status'), open: ['day1', { id: r.get('D1 ID') }] }));
+  if (store.names.Use_F100 !== 'N') recs(store, 'tblFirst100').filter((r) => r.get('Task') && !/^(Complete|Not required|Suggested|Remove)$/.test(r.get('Status'))).forEach((r) => add(r, { kind: 'First 100 days', id: r.get('ID'), title: r.get('Task'), owner: r.get('Owner'), ws: r.get('Workstream'), due: r.get('Due date'), tag: r.get('Status'), open: ['f100', { id: r.get('ID') }] }));
   recs(store, 'tblTPC').filter((r) => !['Agreed', 'Not needed', 'Refused'].includes(r.get('Status'))).forEach((r) => add(r, { kind: 'Consent', id: r.get('TPC ID'), title: `${r.get('Vendor')}: ${r.get('Contract')}`, owner: r.get('Owner'), due: r.get('Response due'), tag: r.get('Status'), open: ['thirdparties', { id: r.get('TPC ID') }] }));
   recs(store, 'tblOBL').filter((r) => r.get('Status (adopt or remove)') === 'Open').forEach((r) => add(r, { kind: 'Obligation', id: r.get('OBL ID'), title: r.get('Description') || r.get('Obligation or entitlement'), owner: r.get('Owner'), due: r.get('Next due date') }));
   return out.sort((a, b) => (b.late - a.late) || ((num(a.due) || 9e9) - (num(b.due) || 9e9)));

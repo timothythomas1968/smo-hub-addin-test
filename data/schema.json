@@ -777,7 +777,7 @@
     "dv": {
      "name": "LIB_ID"
     },
-    "n": "Suggested: the services you marked on the Library sheet that are not listed above. Once fees are typed, fix the list: select the TSA IDs and Library IDs, copy, and Paste Values over them (the panel does this for you). Services marked later then go below, and no fee moves to another service. For a service of your own, clear this cell. Or pick the nearest library service yourself; it suggests the name, description, service level, exit route and hypothesis.",
+    "n": "Suggested: the services you marked on the Library sheet that are not listed above. A service marked after you have typed fees goes to the bottom, so the ones above keep their fees. For a service of your own, clear this cell. Or pick the nearest library service yourself; it suggests the name, description, service level, exit route and hypothesis.",
     "sec": "Service detail"
    },
    {
@@ -6635,7 +6635,7 @@
     "dv": {
      "name": "L_Forum"
     },
-    "n": "Suggested: same as the row above.",
+    "n": "The forum that asked for it, if any.",
     "sec": "Action"
    },
    {

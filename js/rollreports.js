@@ -2,7 +2,7 @@
 // one period of reports. Before a new period starts, the finished one is saved to the history (rows of values under the live rows on
 // Consolidated WS Reporting, as the sheet's own note says to do by hand); the first report of the new period then clears the old ones,
 // so last period's reports are never counted, or shown, as this period's.
-import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.13.20261224174059';
+import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.14.20261224203216';
 
 export const RSHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const T = 'tblStatus';
@@ -30,6 +30,12 @@ const SM = 'status-month';
 const LIVE = 31;   // the top rows of the table are the cards, worked out by formula, spare ones for new workstreams included: a saved month goes below them
 const OWN = ['RAG', 'Summary', 'Achievements', 'Next steps', 'Path to green', 'Escalations', 'Shared summary', 'Entered by'];   // suggested by a formula until typed over
 const note = (store) => store.src.getSetting(SM) || {};
+/** The note and the history as they are in the workbook now: another person's panel may have moved the date since. A report brought in for a
+ *  month gone back to was not marked as new, and was lost at the next move (Fable, 24 Dec 2026). */
+async function freshNote(store) {
+  if (store.freshSetting) await store.freshSetting(SM).catch(() => {});
+  store.stale.add(T); await store.need([T]);
+}
 const liveRows = (store) => store.records(T).filter((r) => r.sugg('Period') && (r.get('Scope') || 'Overall') === 'Overall');
 /** The reporting month is one gone back to, shown as it was saved. */
 export function asSaved(store, month = num(store.names.RD)) { return note(store).back === mKey(month) && mStart(month) === mStart(num(store.names.RD)) && isStored(store, month); }
@@ -43,6 +49,7 @@ export function canWorkOn(store) {
 }
 /** A card was edited while the month shows as it was saved: remembered, so that working on the month again keeps it. */
 export async function noteTyped(store, ws, cols) {
+  await freshNote(store);
   if (!asSaved(store)) return;
   const n = note(store), t = n.typed || {}, was = t[ws] || [], now = [...new Set([...was, ...cols.filter((c) => OWN.includes(c))])];
   if (now.length !== was.length) await store.src.setSetting(SM, { ...n, typed: { ...t, [ws]: now } });
@@ -65,6 +72,7 @@ export function statusFor(store, month) {
 }
 /** A report has come in for the month gone back to: that workstream's card follows it again. */
 export async function touchStatus(store, code) {
+  await freshNote(store);
   if (gapMonth(store)) { await workOnMonth(store); return; }
   if (!asSaved(store)) return;
   const n = note(store); if (!(n.touched || []).includes(String(code))) await store.src.setSetting(SM, { ...n, touched: [...(n.touched || []), String(code)] });
@@ -94,7 +102,7 @@ async function putBack(store, cells) {
 
 /** Before the reporting date moves to another month. Returns how many rows were saved to the history. */
 export async function leaveMonth(store, to) {
-  await store.need([T]);
+  await store.reloadNames(); await freshNote(store);
   const R = mStart(num(store.names.RD)), V = mStart(to), n = note(store); if (!R || !V || R === V) return 0;
   const typed = liveRows(store).map((r) => ({ r, cols: OWN.filter((k) => !r.sugg(k) && String(r.get(k) ?? '') !== '') })).filter((x) => x.cols.length);
   const back = asSaved(store, R), gap = gapMonth(store, R); let kept = 0;
@@ -112,7 +120,7 @@ export async function leaveMonth(store, to) {
 }
 /** After the reporting date has moved: the latest month gets back what had been typed on its cards. */
 export async function enterMonth(store) {
-  await store.need([T]);
+  await freshNote(store);
   const k = mKey(num(store.names.RD)), n = note(store); if (!k || !(n.own && n.own.m === k) || n.back === k || k < n.top) return;
   await putBack(store, n.own.cells);
   await store.src.setSetting(SM, { ...n, own: null });
@@ -167,6 +175,21 @@ export async function saveHistory(store) {
     return { i: i == null ? null : i, changes: row };
   }), { log: [{ item: `Status for ${fmtMonth(RP)}`, field: 'History', from: '', to: `${live.length} rows saved` }], below: LIVE });   // one line in the log: a line per cell filled it in two years
   return live.length;
+}
+
+/** A report written for a month the programme has since left (the date was moved meanwhile): it goes into that month's history, and onto the
+ *  report sheet too while the sheet still holds that month. */
+export async function fileEarlier(store, code, month, v) {
+  await freshNote(store);
+  const M = mStart(month), row = store.records(T).find((r) => !r.sugg('Period') && String(r.get('Workstream')) === code && (r.get('Scope') || 'Overall') === 'Overall' && mStart(num(r.get('Period'))) === M);
+  await store.saveMany(T, [{ i: row ? row.i : null, changes: { Workstream: code, Period: M, Scope: 'Overall', ...v, 'Shared summary': v.RAG === 'Green' ? 'Progressing to plan.' : 'Recovery actions agreed; see path to green.' } }], { below: LIVE });
+  const was = store.src.getSetting('reports-in') || {}, k = mKey(M);
+  if (String(v.Summary || '').trim()) await store.src.setSetting('reports-in', { ...was, [k]: [...new Set([...(Array.isArray(was[k]) ? was[k] : []), code])] });
+  const n = (store.names.WS_Code || []).map(String).indexOf(code);
+  if (n >= 0 && mStart(num(store.names.WR_Period)) === M) {
+    const s = SEC0 + SECH * n;
+    await store.writeCells(RSHEET, [{ addr: `C${s + 5}`, value: v.RAG }, ...['Summary', 'Achievements', 'Next steps', 'Path to green', 'Escalations'].map((x, i) => ({ addr: `C${s + 6 + i}`, value: v[x] || '' }))]);
+  }
 }
 
 // The formula each report cell starts with: what was pasted from the lead's file, or else the Hub's suggestion (wr_part.py, inp()).

@@ -6,8 +6,8 @@
 // Dates: the import writes Service start and Initial term (worked out from the seller's terminate date when only that is
 // given). It doesn't overwrite Planned exit date: that column follows approved change requests, so the contract end comes
 // from the start and the term, and any row where the Hub's end date differs from the seller's is flagged.
-import { ed, plural, isUS, fmtDate, fmtMoney, asOf } from './util.js?v=0.17.13.20261224174059';
-import { importWizard, parseDate } from './importer.js?v=0.17.13.20261224174059';
+import { ed, plural, isUS, fmtDate, fmtMoney, asOf } from './util.js?v=0.17.14.20261224203216';
+import { importWizard, parseDate } from './importer.js?v=0.17.14.20261224203216';
 
 const F = (key, label, syn, extra = {}) => ({ key, label, syn, ...extra });
 export const TSA_FIELDS = [
@@ -103,7 +103,8 @@ export async function openTsaImport(ctx) {
   await store.need(['tblTSA', 'tblEntities', 'tblCurrencies', 'tblLibrary', 'tblWorkstreams', 'tblChange', 'tblTPC', 'tblPeople']).catch(() => {});
   const n = store.names, close = num(n.CloseDate), longStop = num(n.LongStop), today = asOf(n);
   const ours = n.Perspective === 'Seller' ? 'Seller' : 'Buyer';
-  const wsCodes = (n.WS_Code || []).map(String).filter(Boolean), wsNames = (n.WS_Name || []).map(String);
+  const wsAll = (n.WS_Code || []).map((c, i) => [String(c || ''), String((n.WS_Name || [])[i] || ''), i]).filter(([c]) => c);
+  const wsCodes = wsAll.map((x) => x[0]), wsNames = wsAll.map((x) => x[1]), wsRow = wsAll.map((x) => x[2]);   // kept in step: a new one was added to both and read from the wrong place
   const wsOf = (v) => { const s = String(v || '').trim(); if (!s) return ''; if (wsCodes.includes(s.toUpperCase())) return s.toUpperCase(); const i = wsNames.findIndex((x) => x.toLowerCase() === s.toLowerCase()); return i >= 0 ? wsCodes[i] : null; };   // never a guess: one shared word made "Zebra operations" Customer operations (Fable, 24 Dec 2026)
   const wsNear = (v) => { const k = String(v || '').toLowerCase().trim(), hit = wsNames.map((x, i) => [x.toLowerCase(), i]).filter(([x, i]) => x && wsCodes[i] && k.length > 3 && (x.startsWith(k) || k.startsWith(x))); return hit.length === 1 ? wsCodes[hit[0][1]] : ''; };
   const people = store.has('tblPeople') ? store.records('tblPeople').map((r) => String(r.get('Name') || '').trim()).filter(Boolean) : [];
@@ -168,7 +169,9 @@ export async function openTsaImport(ctx) {
     // the choices: workstreams, entities, the fee period, and the match to the service library
     const lists = [];
     const wsVals = [...new Set(items.map((x) => x.wsRaw).filter((v) => v && wsOf(v) == null))];
-    const offWs = [...new Set(items.map((x) => (x.wsRaw ? wsOf(x.wsRaw) : '')).filter((c) => c && (n.WS_Active || [])[wsCodes.indexOf(c)] === 'N'))];
+    const offWs = [...new Set(items.map((x) => (x.wsRaw ? wsOf(x.wsRaw) : '')).filter((c) => c && (n.WS_Active || [])[wsRow[wsCodes.indexOf(c)]] === 'N'))];
+    const noWs = items.filter((x) => !x.hit && !x.wsRaw);
+    if (noWs.length && map.ws >= 0) warnings.push(`${plural(noWs.length, 'service')} without a workstream (${noWs.slice(0, 4).map((x) => x.name).join(', ')}${noWs.length > 4 ? '…' : ''}): each takes the workstream of the library service picked for it, or Programme if there is none. To choose another, fill it in the file first, because the TSA ID is made from it.`);
     if (offWs.length) warnings.push(`${offWs.map((c) => wsNames[wsCodes.indexOf(c)]).join(', ')}: switched off in set-up at the moment. Importing services for ${offWs.length > 1 ? 'them switches them' : 'it switches it'} on.`);
     if (wsVals.length) lists.push({ key: 'ws', title: 'Workstreams not in your list', values: wsVals, options: wsCodes, add: 'Add as a new workstream', suggest: (v) => wsNear(v) || '+add', label: (c) => `${c} · ${wsNames[wsCodes.indexOf(c)] || ''}` });
     const entVals = [...new Set(items.flatMap((x) => [[x.provRaw, x.provJ], [x.recipRaw, x.recipJ]]).filter(([a, b]) => (a || b) && entOf(a, b) == null).map(([a, b]) => a || b))];
@@ -220,11 +223,11 @@ export async function openTsaImport(ctx) {
       for (let k = 2; (store.names.WS_Code || []).map(String).includes(code); k++) code = code.slice(0, 2) + k;
       const i = await store.add('tblWorkstreams', { Code: code, Name: raw });
       await store.writeNameItem('WS_Active', i, 'Y').catch(() => {});
-      wsCodes.push(code); wsNames.push(raw);
+      wsCodes.push(code); wsNames.push(raw); wsRow.push(i); choices[`ws:${raw}`] = code;
     }
     for (const c of new Set(items.map((x) => (x.wsRaw ? (wsOf(x.wsRaw) || choices[`ws:${x.wsRaw}`]) : '')))) {   // a workstream switched off in set-up comes back on with its services
       const i = c ? wsCodes.indexOf(c) : -1;
-      if (i >= 0 && (store.names.WS_Active || [])[i] === 'N') await store.writeNameItem('WS_Active', i, 'Y').catch(() => {});
+      if (i >= 0 && (store.names.WS_Active || [])[wsRow[i]] === 'N') await store.writeNameItem('WS_Active', wsRow[i], 'Y').catch(() => {});
     }
     const wsFor = (x, libId) => { const w = x.wsRaw ? (wsOf(x.wsRaw) || choices[`ws:${x.wsRaw}`] || '') : ''; return w && w !== '+add' ? w : (libId && libById.get(libId) ? libById.get(libId).ws : 'PRG'); };
     const ent = (raw, jur) => { const e = entOf(raw, jur); return e != null ? e : (choices[`ent:${raw || jur}`] || ''); };

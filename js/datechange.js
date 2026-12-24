@@ -3,9 +3,9 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.13.20261224174059';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.13.20261224174059';
-import { ptOn, markupRule } from './findata.js?v=0.17.13.20261224174059';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.14.20261224203216';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.14.20261224203216';
+import { ptOn, markupRule } from './findata.js?v=0.17.14.20261224203216';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -31,13 +31,16 @@ export function impactOf(store, rec, from, to) {
   // the fees for the months added or removed, with the contract's extension mark-ups (as the Cost Tracker; 9 Dec 2026)
   const fee = num(rec.get('Monthly fee (reporting currency)')), mks = num(rec.get('Mark-up starts')), MK = markupRule(store);
   const ms = (d) => { const x = fromSerial(d); return Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), 1) / 864e5 + 25569; };
-  const lo = ms(Math.min(from, to)), k = Math.abs(out.months);
+  // a month is charged when it starts before the exit, as on the Cost Tracker: so count the first days of months between the two dates
+  const a = Math.min(from, to), b = Math.max(from, to), lo = ms(a) === a ? a : (() => { const x = fromSerial(a); return Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 1) / 864e5 + 25569; })();
+  const k = lo < b ? monthsBetween(lo, b) + (ms(b) === b ? 0 : 1) : 0;
+  out.feeMonths = Math.sign(to - from) * k;
   let plain = 0, marked = 0;
   for (let i = 0; i < k; i++) { const x = fromSerial(lo); const m = Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + i, 1) / 864e5 + 25569; plain += fee; marked += fee * MK.contract(m, mks); }
-  const sign = Math.sign(out.months);
+  const sign = Math.sign(to - from), whole = fromSerial(from).getUTCDate() === fromSerial(to).getUTCDate() && out.months !== 0;
   out.fees = sign * marked; out.plain = sign * plain; out.markup = sign * (marked - plain);
   const later = to > from;
-  out.lines.push(`${later ? 'Exit moves later' : 'Exit moves earlier'} by ${out.months ? plural(Math.abs(out.months), 'month') : plural(Math.abs(to - from), 'day')} (${fmtDate(from)} → ${fmtDate(to)}).${out.months ? '' : ' That is less than a month: fees are worked out by whole months, so agree any part-month fee with the other party.'}`);
+  out.lines.push(`${later ? 'Exit moves later' : 'Exit moves earlier'} by ${whole ? plural(Math.abs(out.months), 'month') : plural(Math.abs(to - from), 'day')} (${fmtDate(from)} → ${fmtDate(to)}).${whole ? '' : ` Fees are worked out by whole months: ${k ? `this ${later ? 'adds' : 'takes off'} ${plural(k, 'month')}` : 'this changes none'}. Agree any part-month fee with the other party.`}`);
   // who pays (Tim, 9 Dec 2026): on a reverse TSA a buyer's Hub provides the service, so an extension is income, not a cost
   out.income = weReceive(store, rec);
   out.who = whoLine(store, rec);
@@ -68,7 +71,7 @@ export function impactOf(store, rec, from, to) {
   if (ptOn(store)) {
     const ptr = store.records('tblPassThrough').filter((r) => r.get('TSA ID') === id && !/^(Cancelled|Canceled|Ended)$/.test(r.get('Status')) && r.get('Frequency') !== 'One-off');
     const pm = ptr.reduce((a, r) => a + num(r.get('Per month (reporting currency)')), 0);
-    if (pm) { out.pt = out.months * pm; out.lines.push(`Linked pass-through (${ptr.map((r) => r.get('PT ID')).join(', ')}) ${out.pt > 0 ? 'adds about' : 'saves about'} ${fmtMoney(Math.abs(out.pt), sym)}: move ${ptr.length === 1 ? 'its' : 'their'} To date with the exit.`); }
+    if (pm) { out.pt = out.feeMonths * pm; out.lines.push(`Linked pass-through (${ptr.map((r) => r.get('PT ID')).join(', ')}) ${out.pt > 0 ? 'adds about' : 'saves about'} ${fmtMoney(Math.abs(out.pt), sym)}: move ${ptr.length === 1 ? 'its' : 'their'} To date with the exit.`); }
   }
   const pts = [n.RevPt1, n.RevPt2, n.RevPt3, n.RevPt4].map(num).filter(Boolean);
   if (pts.length) out.lines.push(`Readiness interviews move to ${pts.map((p) => fmtDate(to - p, true)).join(', ')}.`);
@@ -180,10 +183,10 @@ export function openDecision(ctx, cr) {
     mkNote = h('p.small.muted', { style: { margin: '4px 0 0' } });
     const show = () => {
       mkOther.hidden = mkChoice.value !== 'other';
-      if (!im || !im.months) { mkNote.textContent = ''; return; }
+      if (!im || !im.feeMonths) { mkNote.textContent = ''; return; }
       const pct = mkChoice.value === 'free' ? -1 : mkChoice.value === 'waived' ? 0 : mkChoice.value === 'other' ? num(mkOther.value) / 100 : null;
       const side = im.income ? 'we receive' : 'we pay';
-      if (pct === -1) { mkNote.textContent = `No charge: the ${plural(Math.abs(im.months), 'month')} added cost nothing. ${im.income ? `This gives up ${fmtMoney(Math.abs(im.fees), sym)} of income` : `This saves ${fmtMoney(Math.abs(im.fees), sym)}`} against the contract. ${im.who}`; return; }
+      if (pct === -1) { mkNote.textContent = `No charge: the ${plural(Math.abs(im.feeMonths), 'month')} added cost nothing. ${im.income ? `This gives up ${fmtMoney(Math.abs(im.fees), sym)} of income` : `This saves ${fmtMoney(Math.abs(im.fees), sym)}`} against the contract. ${im.who}`; return; }
       mkNote.textContent = (im.markup
         ? `Fees ${side} for the months added: ${fmtMoney(im.fees, sym)} with the contract mark-up (${fmtMoney(im.markup, sym)}); ${fmtMoney(pct == null ? im.fees : im.plain * (1 + pct), sym)} ${pct == null ? 'as agreed' : `at ${Math.round(pct * 1000) / 10}%`}.`
           + (pct === 0 && im.markup ? (im.income ? ` Waiving it gives up ${fmtMoney(Math.abs(im.markup), sym)} of income.` : ` Waiving it saves ${fmtMoney(Math.abs(im.markup), sym)}.`) : '')

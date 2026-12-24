@@ -1,18 +1,18 @@
 // The other registers (0.10 item 2): one screen design, set up per table. A searchable list with status filters,
 // and the same edit panel as the TSA register, built from the workbook's column definitions (schema.json).
 // Each has a worksheet behind it, so the workbook still works without the add-in.
-import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.13.20261224174059';
-import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.13.20261224174059';
-import { buildForm, personLabel } from '../form.js?v=0.17.13.20261224174059';
-import { LIVE } from '../live.js?v=0.17.13.20261224174059';
-import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.13.20261224174059';
-import { openReview, isNew } from '../crreview.js?v=0.17.13.20261224174059';
-import { makeServicesForm } from '../crformfile.js?v=0.17.13.20261224174059';
-import { openCRImport } from '../crimport.js?v=0.17.13.20261224174059';
-import { openReportImport } from '../wrimport.js?v=0.17.13.20261224174059';
-import * as CN from '../connected.js?v=0.17.13.20261224174059';
-import { requestLines } from '../crform.js?v=0.17.13.20261224174059';
-import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.13.20261224174059';
+import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.14.20261224203216';
+import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.14.20261224203216';
+import { buildForm, personLabel } from '../form.js?v=0.17.14.20261224203216';
+import { LIVE } from '../live.js?v=0.17.14.20261224203216';
+import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.14.20261224203216';
+import { openReview, isNew } from '../crreview.js?v=0.17.14.20261224203216';
+import { makeServicesForm } from '../crformfile.js?v=0.17.14.20261224203216';
+import { openCRImport } from '../crimport.js?v=0.17.14.20261224203216';
+import { openReportImport } from '../wrimport.js?v=0.17.14.20261224203216';
+import * as CN from '../connected.js?v=0.17.14.20261224203216';
+import { requestLines } from '../crform.js?v=0.17.14.20261224203216';
+import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.14.20261224203216';
 
 /** cfg: t (table), title, lede, id (ID column), name (title column), cols [[header, label, kind]], status (column),
  *  search [headers], use (set-up answer that switches the module on), late(r, T) for the "Overdue" filter. */
@@ -28,7 +28,7 @@ export function registerScreen(cfg) {
         return h('div.page', h('div.page-head', h('div', h('h1', ed(cfg.title)), h('p.lede', ed(cfg.lede)))),
           h('div.banner.info', `This part of the Hub is not switched on for this programme, or not in this edition. ${cfg.use ? 'Switch it on in the set-up wizard.' : ''}`));
       }
-      if (ctx.arg && !ctx.arg.used) { ctx.arg.used = true; if (ctx.arg.id) { ui.selId = ctx.arg.id; ui.f = 'all'; ui.q = ''; } if (ctx.arg.filter) ui.f = ctx.arg.filter; }
+      if (ctx.arg && !ctx.arg.used) { ctx.arg.used = true; if (ctx.arg.id) { ui.selId = ctx.arg.id; if (ctx.connected) { ui.wsSet = true; ui.ws = ''; }   /* the item asked for may belong to another workstream */ ui.f = 'all'; ui.q = ''; } if (ctx.arg.filter) ui.f = ctx.arg.filter; }
       const lead = !!ctx.connected;   // the leads' page: read-only, except the columns LEAD_EDITS allows (Tim, 14 Dec 2026)
       const wsOf = cfg.wsOf ? (r) => cfg.wsOf(store, r) : null;
       if (lead && wsOf && !ui.wsSet) { ui.wsSet = true; ui.ws = ctx.myWs || ''; }   // own workstream first

@@ -1,8 +1,8 @@
 // Connected level (build waves P8), the programme office's screen: connect to the programme's SharePoint site, publish the
 // Hub for the leads' Teams tab and web page, and take in what they send. Nothing here is needed at Levels 1 and 2.
-import { h, toast, plural, theTeam, fmtDate, localSerial, ed, askYes } from '../util.js?v=0.17.13.20261224174059';
-import { connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, siteAddress, settingsFromHub, PUBLISH_PARTS, publishParts } from '../connected.js?v=0.17.13.20261224174059';
-import { openReportImport } from '../wrimport.js?v=0.17.13.20261224174059';
+import { h, toast, plural, theTeam, fmtDate, localSerial, ed, askYes } from '../util.js?v=0.17.14.20261224203216';
+import { okToPublish, notLive, connectConfig, saveConnectConfig, publish, inbox, applyStatusUpdates, publishDue, leadsPage, wsLeads, linkEmail, AUTO_HELP, signedInAs, switchAccount, fromInstall, fromLeadsAddress, siteAddress, settingsFromHub, PUBLISH_PARTS, publishParts } from '../connected.js?v=0.17.14.20261224203216';
+import { openReportImport } from '../wrimport.js?v=0.17.14.20261224203216';
 
 const ui = { subs: null, loading: false, error: '', busy: false, checked: 0 };
 // a time where the reader is, not in UTC
@@ -70,7 +70,7 @@ export default {
         try {
           const v = await settingsFromHub(f);
           if (!v) { toast(`No Connected level settings in ${f.name}. Type them in, or paste the leads' web page address.`, true); return; }
-          await saveConnectConfig(store, Object.assign({}, cfg, { tenant: v.tenant || cfg.tenant || '', client: v.client || cfg.client || '', site: v.site || cfg.site || '' }, v.auto === false ? { auto: false } : {}));
+          await saveConnectConfig(store, Object.assign({}, cfg.off ? {} : cfg, { tenant: v.tenant || cfg.tenant || '', client: v.client || cfg.client || '', site: v.site || cfg.site || '' }, v.auto === false ? { auto: false } : {}));
           ui.subs = null; toast(`Copied from ${f.name} and saved`); ctx.rerender();
         } catch (e) { toast('Could not read that file: ' + (e.message || e), true); }
         finally { inp.remove(); }
@@ -86,7 +86,7 @@ export default {
       if (!v.tenant && !v.client && !v.site) {   // all three cleared: the way to disconnect (XF-010)
         if (!cfg.tenant && !cfg.client && !cfg.site) { toast('Fill in the three boxes first', true); return; }
         if (!(await askYes('Disconnect this Hub?', 'The three boxes are empty. This Hub stops publishing, and leads keep seeing the last published copy. You can fill the boxes in again at any time.', 'Disconnect'))) { ctx.rerender(); return; }
-        await saveConnectConfig(store, Object.assign({}, v, cfg.auto === false ? { auto: false } : {})); ui.subs = null; toast('Disconnected'); ctx.rerender(); return;
+        await saveConnectConfig(store, { off: true, auto: false }); ui.subs = null; toast('Disconnected'); ctx.rerender(); return;
       }
       for (const [k, l] of [['tenant', 'Tenant ID'], ['client', 'Application (client) ID']]) if (v[k] && !GUID.test(v[k])) { toast(`The ${l} is 32 letters and numbers in five groups, like 1b2c3d4e-0000-0000-0000-000000000000. Copy it again from the Entra admin center.`, true); return; }
       const gaps = [['tenant', 'Tenant ID'], ['client', 'Application (client) ID'], ['site', 'SharePoint site address']].filter(([k]) => !v[k]).map(([, l]) => l);
@@ -96,6 +96,7 @@ export default {
       await saveConnectConfig(store, Object.assign({}, v, cfg.auto === false ? { auto: false } : {})); ui.subs = null; if (!sub) toast('Saved'); ctx.rerender();
     };
     const doPublish = async (btn) => {
+      if (!(await okToPublish(store))) return;
       btn.disabled = true; btn.textContent = 'Publishing…';
       ui.pubErr = '';
       try { const r = await publish(store); toast(`Published: ${plural(r.parts, 'part')}${r.removed ? `, ${r.removed} older removed` : ''}. Leads see it the next time they open their tab.`); }
@@ -178,7 +179,7 @@ export default {
         h('section.card', { id: 'tile-publish', style: { minWidth: 0 } }, h('h2.cap', '3. Publish the Hub'),
           h('p.small.muted', { style: { margin: '0 0 6px' } }, 'Leads see the Hub as it was when you last published.'),
           h('div.banner.info', { style: { margin: '0 0 6px' } },
-            h('strong', !ready ? 'Not connected yet. ' : cfg.auto !== false ? 'Published every 5 minutes. ' : 'Automatic publishing is off. '),
+            h('strong', !ready ? 'Not connected yet. ' : cfg.auto !== false && !notLive(store) ? 'Published every 5 minutes. ' : 'Automatic publishing is off. '),
             'With Publish automatically ticked, the Hub is published every 5 minutes for as long as the panel stays open, whenever something has changed since the last publish (nothing is sent when nothing has changed). Keep the panel open: when the Hub is closed, or open without the panel, nothing is published.'),
           h('p.small.muted', { style: { margin: '0 0 6px' } }, 'It also publishes when you open the Hub, when you set a new reporting date, after you bring in reports and requests, and shortly after you type a comment on the executive summary or Finance. It never opens a sign-in window: if you need to sign in, it waits and says a publish is due. In Excel on the web, choose Publish now once each time you open the Hub. Publish now always publishes straight away.'),
           // hover help on the switch (Tim, 9 Dec 2026): what it does, and when
@@ -198,7 +199,8 @@ export default {
               } }),
               h('span', h('b', label), h('span.muted', ` · ${what}`)))),
             h('p.small.muted', { style: { margin: '4px 0 0' } }, "The change log, the panel's own settings and the stakeholder notes on People are never published.")),
-          publishDue(store) ? h('p.small', { style: { color: 'var(--amber-ink, #7A4A00)' } }, `A publish is due (${publishDue(store).reason}) but needed you to sign in${publishDue(store).error ? ` (${publishDue(store).error})` : ''}. Choose Publish now.`) : null,
+          ready && notLive(store) ? h('div.banner.warn', { id: 'not-live', style: { margin: '0 0 8px' } }, notLive(store)) : null,
+          publishDue(store) && !notLive(store) ? h('p.small', { style: { color: 'var(--amber-ink, #7A4A00)' } }, `A publish is due (${publishDue(store).reason}) but needed you to sign in${publishDue(store).error ? ` (${publishDue(store).error})` : ''}. Choose Publish now.`) : null,
           last && last.at ? h('p.small', `Last published ${when(last.at)} (${plural(last.parts || 1, 'part')})${last.by ? ' by ' + last.by : ''}.`) : h('p.small', 'Not published yet.'),
           ui.pubErr ? h('div.banner.warn', { style: { margin: '0 0 8px' } }, 'Could not publish: ' + ui.pubErr) : null,
           h('button.btn.btn-primary', { type: 'button', disabled: !ready, onclick: (e) => doPublish(e.currentTarget) }, 'Publish now'),

@@ -2,9 +2,9 @@
 // people without the Hub (Levels 1 and 2). Read in the browser with xlsxread.js, nothing leaves the computer, then saved into
 // Change Requests as New through the same model as the panel's form (crform.js). Several files can be picked at once.
 // The cells read are the form's Export sheet (workbook/builder/cr_file_part.py): keep the two in step.
-import { h, toast, ed, plural, fmtDate, theTeam } from './util.js?v=0.17.13.20261224174059';
-import { open as openBook } from './xlsxread.js?v=0.17.13.20261224174059';
-import { checkRequest, requestRecord, readDate, findService } from './crform.js?v=0.17.13.20261224174059';
+import { h, toast, ed, plural, fmtDate, theTeam } from './util.js?v=0.17.14.20261224203216';
+import { open as openBook } from './xlsxread.js?v=0.17.14.20261224203216';
+import { checkRequest, requestRecord, readDate, findService } from './crform.js?v=0.17.14.20261224203216';
 
 const MARK = 'TransitionSuite change request';
 

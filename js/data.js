@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.13.20261224174059';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.13.20261224174059';
-import { LIVE } from './live.js?v=0.17.13.20261224174059';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.14.20261224203216';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.14.20261224203216';
+import { LIVE } from './live.js?v=0.17.14.20261224203216';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -767,7 +767,7 @@ export class Store {
       writes.push({ col, value: val, text: isText(def) });
     }
     if (!writes.length && !back.length) return 0;
-    await this.notOvertaken(name, rowIndex, writes.map((w) => w.col), opts.was);
+    await this.notOvertaken(name, rowIndex, writes.map((w) => w.col), opts.was, Object.fromEntries(writes.map((w) => [w.col, w.value])));
     const logged = this.logEntries(name, rowIndex, [...writes, ...back.map((b) => ({ col: b.col, value: 'suggested by the Hub again' }))]);
     this.lastWrite = Date.now();
     if (writes.length) await this.src.write(name, rowIndex, writes, opts.unhide);
@@ -785,7 +785,7 @@ export class Store {
   /** Add a record in the first empty row of the table. Returns the row index. */
   /** Someone else has changed the same thing since this panel read it, or since a window was opened (was: {header: value it was opened on}):
    *  the save stops and says so. One person's approval was reversed by another's older window with no word to either (Fable, 24 Dec 2026). */
-  async notOvertaken(name, row, cols, was = {}) {
+  async notOvertaken(name, row, cols, was = {}, mine = {}) {
     if (name === 'tblSettings' || name === 'tblChangeLog' || !this.src.readColumn) return;
     const t = this.t[name], r = t.rows[row], check = new Map();
     Object.entries(was || {}).forEach(([hd, v]) => { if (t.idx[hd] != null) check.set(t.idx[hd], v); });
@@ -794,7 +794,7 @@ export class Store {
     const now = await Promise.all([...check.keys()].map((c) => this.fresh(name, c)));
     [...check].forEach(([c, v], k) => {
       if (!now[k]) return; const x = now[k][row];
-      if (String(x ?? '') === String(v ?? '')) return;
+      if (String(x ?? '') === String(v ?? '') || (c in mine && String(x ?? '') === String(mine[c] ?? ''))) return;   // unchanged, or changed to the same thing
       this.stale.add(name);
       const def = t.cols[t.headers[c]], say = (y) => (y === '' || y == null ? 'empty' : def && def.f === 'date' && Number(y) > 20000 ? fmtDate(Number(y)) : `"${String(y).slice(0, 60)}"`);
       throw new Error(`someone else has changed ${ed(t.headers[c])} from ${say(v)} to ${say(x)} since you opened this. Close it, look at the item again, and save only if your change still stands`);

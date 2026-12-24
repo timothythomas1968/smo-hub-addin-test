@@ -3,8 +3,8 @@
 //   3. checks before writing, with matching of workstreams and people;  4. how to write (replace, add, update);
 //   5. a summary of what will be written, then write it and show the result.
 // The file is read in the browser (xlsxread.js) and never leaves the computer.
-import { h, toast, fmtDate, ed, isUS, plural } from './util.js?v=0.17.13.20261224174059';
-import { readFile } from './xlsxread.js?v=0.17.13.20261224174059';
+import { h, toast, fmtDate, ed, isUS, plural } from './util.js?v=0.17.14.20261224203216';
+import { readFile } from './xlsxread.js?v=0.17.14.20261224203216';
 
 const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11 };
 const serial = (y, m, d) => { const t = Date.UTC(y, m, d); const x = new Date(t); return x.getUTCMonth() === m && x.getUTCDate() === d ? Math.round(t / 864e5) + 25569 : null; };
@@ -79,7 +79,11 @@ export function importWizard(ctx, cfg) {
   const headers = () => (st.rows[st.head] || []).map((x, i) => String(x || `Column ${i + 1}`));
   const data = () => st.rows.slice(st.head + 1).filter((r) => r.some((v) => v !== '' && v != null));
   let analysis = null;
-  const analyse = () => { analysis = cfg.analyse(data(), st.map, st.choices); return analysis; };
+  const analyse = () => {
+    analysis = cfg.analyse(data(), st.map, st.choices);
+    (analysis.lists || []).forEach((l) => l.values.forEach((v) => { const k = `${l.key}:${v}`; if (st.choices[k] === undefined) { const s = l.suggest(v); if (s != null && s !== '') st.choices[k] = s; } }));   // what is shown as picked is what is used (Fable, 24 Dec 2026)
+    return analysis;
+  };
 
   const render = () => {
     const head = h('div', h('h2', cfg.title),
