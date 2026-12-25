@@ -11,7 +11,7 @@
 },
 {
 "title": "Extend a service",
-"text": "TSA register, Apply an extension. The panel checks the service qualifies for an extension, shows the impact, then records the extension as approved and moves the planned exit dates at once. To ask the forum first, use Request a change.",
+"text": "TSA register, Apply an extension. The panel checks the service qualifies for an extension, shows the impact, then records an extension the parties have already agreed and moves the planned exit dates at once. For one service, use Process a date change: the forum decides first.",
 "kind": "How to",
 "screen": "register",
 "screenLabel": "TSA register",

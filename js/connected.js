@@ -5,12 +5,12 @@
 //    on Workstream Reports (as Import reports does), change requests into Change Requests as New (as the panel's own form does).
 // The Graph calls go only to the programme's site (Sites.Selected), through graph.js; nothing is sent anywhere else, and the
 // web host never sees the data. The site's address and the app registration's IDs are kept in the panel's settings.
-import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.17.18.20261225110549';
-import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.17.18.20261225110549';
-import { askYes, toast, isoToSerial, ed } from './util.js?v=0.17.18.20261225110549';
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.18.20261225110549';
-import { open as openXlsx } from './xlsxread.js?v=0.17.18.20261225110549';
-import { inWindow, panelToken } from './window.js?v=0.17.18.20261225110549';
+import { writeBlock, otherMonth, addedLine, addRaidItem } from './wrimport.js?v=0.17.19.20261225132510';
+import { LEAD_EDITS, validEdit } from './leadedits.js?v=0.17.19.20261225132510';
+import { askYes, toast, isoToSerial, ed } from './util.js?v=0.17.19.20261225132510';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.19.20261225132510';
+import { open as openXlsx } from './xlsxread.js?v=0.17.19.20261225132510';
+import { inWindow, panelToken } from './window.js?v=0.17.19.20261225132510';
 
 if (typeof document !== 'undefined') document.addEventListener('ts-signin-wait', () => toast('Waiting for you to sign in to Microsoft 365. If Excel asks to display a new window, choose Allow. Then look for the sign-in window: it may be behind this one. If it shows an error, close it, and give the message to your IT team.', true));
 export const PUBLISHED = 'TransitionSuite published', SUBMISSIONS = 'TransitionSuite submissions';

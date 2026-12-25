@@ -1,12 +1,12 @@
 // Home's one-page health check: ten cards, each a number, a small chart and the few items that need attention.
 // Everything is worked out live from the workbook: alerts from today (asOf), reporting items from the reporting date (RD). Cards for parts of the Hub
 // a programme does not use (the Use_ set-up answers, or a tier without that sheet) are left out.
-import { markupRule, costLine, endedCosts, financeData } from '../findata.js?v=0.17.18.20261225110549';
-import { openCostEnds } from '../costends.js?v=0.17.18.20261225110549';
-import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.18.20261225110549';
-import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.18.20261225110549';
-import { readinessOf } from '../readiness.js?v=0.17.18.20261225110549';
-import { reportsIn, planLate, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.18.20261225110549';
+import { markupRule, costLine, endedCosts, financeData } from '../findata.js?v=0.17.19.20261225132510';
+import { openCostEnds } from '../costends.js?v=0.17.19.20261225132510';
+import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.19.20261225132510';
+import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.19.20261225132510';
+import { readinessOf } from '../readiness.js?v=0.17.19.20261225132510';
+import { reportsIn, planLate, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.19.20261225132510';
 
 export const HEALTH_TABLES = ['tblREG', 'tblTPC', 'tblOBL', 'tblActions', 'tblSLA', 'tblStatus', 'tblWorkstreams', 'tblDataReq', 'tblWO',
   'tblDay1', 'tblFirst100', 'tblPlan', 'tblChange', 'tblInvoices', 'tblCostLines', 'tblReadiness', 'tblPeople', 'tblTSA'];

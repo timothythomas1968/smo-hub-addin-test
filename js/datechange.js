@@ -3,9 +3,9 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.18.20261225110549';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.18.20261225110549';
-import { ptOn, markupRule } from './findata.js?v=0.17.18.20261225110549';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.19.20261225132510';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.19.20261225132510';
+import { ptOn, markupRule } from './findata.js?v=0.17.19.20261225132510';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -294,14 +294,22 @@ export function openExtension(ctx) {
     tooLong.textContent = `Longer than ${over.length === 1 ? 'this service' : 'these services'} can be extended after the initial end date: ${over.slice(0, 6).join(', ')}${over.length > 6 ? ` and ${over.length - 6} more` : ''}. The provider would have to agree to it.`;
     longStop.style.display = past ? '' : 'none';
     longStop.textContent = past ? `Past the long-stop date (${fmtDate(stop)}): ${plural(past, 'service')} (${late.slice(0, 6).join(', ')}${late.length > 6 ? ` and ${late.length - 6} more` : ''}). An exit after it needs a special approval.` : '';
+    go.textContent = chosen.size === 1 ? 'Process a date change ›' : 'Apply the extension';
     total.textContent = `${plural(chosen.size, 'service')} · about ${fmtMoney(fees, sym)} more in fees we pay${income ? `, and ${fmtMoney(income, sym)} more in fees we receive` : ''}`;
   };
-  months.addEventListener('input', draw);
+  months.addEventListener('input', () => draw());
   const go = h('button.btn.btn-primary', { type: 'button' }, 'Apply the extension');
   go.addEventListener('click', async () => {
     const m = Math.round(Number(months.value) || 0);
     if (!(m >= 1 && m <= 60) || m !== Number(months.value)) { toast('Type a whole number of months, from 1 to 60. An extension can only move exit dates later: for an earlier exit use Process a date change.', true); return; }
     if (!chosen.size) { toast('Pick at least one service', true); return; }
+    if (chosen.size === 1) {   // one service's date goes to its forum (Tim, 25 Dec 2026); this window is for an extension of the whole contract
+      const r = open.find((x) => chosen.has(x.i)), from = Number(r.get('Planned exit date')) || Number(r.get('Initial end date')) || 0, d = fromSerial(from);
+      back.remove();
+      openDateChange(ctx, r, from ? Math.round(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, d.getUTCDate()) / 864e5 + 25569) : undefined);
+      toast(`You picked one service, so this goes through Process a date change: the forum decides first, and the date moves when its approval is recorded.`);
+      return;
+    }
     if (!confirm.checked) { toast('Tick the box to confirm the extension has been agreed', true); return; }
     go.disabled = true;
     try {
@@ -323,7 +331,7 @@ export function openExtension(ctx) {
       h('p.small.muted', { style: { margin: 0 } }, EXTEND_HELP),
       h('div.banner.warn', h('b', 'Only apply this after management or Legal confirm the extension has been agreed. '), 'Every service you pick gets an approved change request in Change Requests, and its planned exit date moves.'),
       h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' } }, h('span.small', { style: { fontWeight: 600 } }, 'Extend by'), months, h('span.small', 'months'), h('span.small', { style: { fontWeight: 600, marginLeft: '12px' } }, 'Agreed at'), forum),
-      h('div.small', 'Services (all open services that qualify are picked):'), list, total, tooLong, longStop, h('div.small', { style: { margin: '8px 0' } }, 'This records the extension as approved and moves the planned exit dates now. To ask the forum first, use Request a change.'),
+      h('div.small', 'Services (all open services that qualify are picked):'), list, total, tooLong, longStop, h('div.small', { style: { margin: '8px 0' } }, 'Use this only to record an extension that has already been agreed. The planned exit dates move as soon as you apply it.'),
       h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px' } }, confirm, 'Management or Legal have confirmed the extension is agreed')),
     [h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Cancel'), go]);
   ['input', 'change'].forEach((ev) => back.addEventListener(ev, () => { back.__typed = true; }));   // asks before Escape or a click outside loses the choices
