@@ -3,9 +3,9 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.19.20261225132510';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.19.20261225132510';
-import { ptOn, markupRule } from './findata.js?v=0.17.19.20261225132510';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.20.20261225204230';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.20.20261225204230';
+import { ptOn, markupRule } from './findata.js?v=0.17.20.20261225204230';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -82,9 +82,12 @@ export function impactOf(store, rec, from, to) {
   return out;
 }
 
+const DATE_CR = ['Extend', 'Early exit', 'Terminate'];
+const exitNow = (rec) => num(rec.get('Planned exit date')) || num(rec.get('Initial end date'));
+const waitingText = (list) => list.map((r) => `${r.get('CR ID') || 'a request'} (${String(r.get('Status')).toLowerCase()}${num(r.get('Proposed exit date')) ? `, to ${fmtDate(num(r.get('Proposed exit date')))}` : ''})`).join(', ');
 /** Change requests for this service that are still waiting for a decision. */
 export function pendingFor(store, id) {
-  return store.records('tblChange').filter((r) => r.get('TSA ID') === id && OPEN_CR.test(r.get('Status')) && ['Extend', 'Early exit', 'Terminate'].includes(r.get('Request type')));
+  return store.records('tblChange').filter((r) => r.get('TSA ID') === id && OPEN_CR.test(r.get('Status')) && DATE_CR.includes(r.get('Request type')));
 }
 
 function modal(title, body, actions) {
@@ -118,6 +121,9 @@ export function openDateChange(ctx, rec, proposed, opts = {}) {
   const forum = h('select', { 'aria-label': 'Approval forum' }, forums.map((f) => h('option', { value: f }, f)));
   const def = forums.find((f) => /change|separation committee/i.test(f)); if (def) forum.value = def;
   if (cr && cr.get('Approval forum') && forums.includes(cr.get('Approval forum'))) forum.value = cr.get('Approval forum');
+  if (opts.forum && forums.includes(opts.forum)) forum.value = opts.forum;
+  const waiting = pendingFor(store, rec.get('TSA ID')).filter((r) => !cr || r.i !== cr.i);
+  const waitNote = waiting.length ? h('div.banner.warn', `Already waiting for a decision on this service: ${waitingText(waiting)}. Record that decision first, or this will be a second request for the same date.`) : null;
   const imp = h('div.banner.info', { style: { margin: '8px 0 0' } });
   const show = () => {
     const to = isoToSerial(date.value);
@@ -134,6 +140,8 @@ export function openDateChange(ctx, rec, proposed, opts = {}) {
     if (!to || to === planned) { toast('Pick a new exit date', true); return; }
     const bad = exitDateProblem(store, to); if (bad) { toast(bad, true); return; }
     if (!reason.value.trim()) { toast('Say why the date needs to change', true); return; }
+    const same = waiting.find((r) => num(r.get('Proposed exit date')) === to);
+    if (same) { toast(`${same.get('CR ID') || 'A request'} already asks for ${fmtDate(to)} and is waiting for a decision. Record that decision on Change Requests.`, true); return; }
     const i = impactOf(store, rec, planned, to);
     go.disabled = true;
     try {
@@ -156,7 +164,7 @@ export function openDateChange(ctx, rec, proposed, opts = {}) {
       h('div.field', h('label.field-label', 'New planned exit date'), date),
       h('div.field', h('label.field-label', 'Approval forum'), forum),
       h('div.field', h('label.field-label', 'Reason'), reason),
-      imp),
+      waitNote, imp),
     [h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Cancel'), go]);
   show();
   return back;
@@ -176,7 +184,7 @@ export function openDecision(ctx, cr) {
   let mkField = null, mkChoice = null, mkOther = null, mkNote = null;
   if (isExt) {
     const svc = store.records('tblTSA').find((r) => r.get('TSA ID') === cr.get('TSA ID'));
-    const im = svc ? impactOf(store, svc, num(cr.get('Exit date before change')), num(cr.get('Proposed exit date'))) : null;
+    const im = svc && num(cr.get('Proposed exit date')) > exitNow(svc) ? impactOf(store, svc, exitNow(svc), num(cr.get('Proposed exit date'))) : null;
     const sym = store.names.CcySym || '';
     mkChoice = h('select', { 'aria-label': 'Extension mark-up' },
       h('option', { value: 'contract' }, 'As in the contract'), h('option', { value: 'waived' }, 'Mark-up waived (0%)'), h('option', { value: 'other' }, 'Another rate'),
@@ -200,9 +208,18 @@ export function openDecision(ctx, cr) {
     mkField = h('div.field', h('label.field-label', { title: 'The forum can waive the extension mark-up, agree a different rate, or agree no charge at all for the months this extension adds. The TSA Cost Tracker and Finance use it once the request is approved.' }, 'Extension mark-up'),
       h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, mkChoice, mkOther), mkNote);
   }
+  // the date may have moved since the request was raised (an extension applied meanwhile). Approving it then left the date alone, said that it had
+  // moved, and counted its cost in the approved total, so it can only be rejected (RX30, 25 Dec 2026)
+  const svcNow = DATE_CR.includes(String(cr.get('Request type'))) ? store.records('tblTSA').find((r) => r.get('TSA ID') === cr.get('TSA ID')) : null;
+  const nowAt = svcNow ? exitNow(svcNow) : 0, wasAt = num(cr.get('Exit date before change')), toAt = num(cr.get('Proposed exit date'));
+  const moved = !!(nowAt && wasAt && toAt && nowAt !== wasAt);
+  const movedNote = moved ? h('div.banner.warn', h('b', 'This request is out of date: it can\'t be approved. '), `When it was raised, the planned exit date was ${fmtDate(wasAt)}. It is now ${fmtDate(nowAt)}. `,
+    toAt === nowAt ? 'That is already the date asked for, so reject this request to close it.' : `Reject this request to close it. If ${fmtDate(toAt)} is still what was agreed, use Process a date change on the service.`) : null;
+  if (moved) note.value = `Out of date: the planned exit date has since moved to ${fmtDate(nowAt)}`;
   const decide = (ok) => async () => {
     const d = isoToSerial(date.value);
     if (!d) { toast('Pick the decision date', true); return; }
+    if (ok && moved) return;
     try {
       const type = String(cr.get('Request type'));
       const mk = isExt && ok ? (mkChoice.value === 'free' ? -1 : mkChoice.value === 'waived' ? 0 : mkChoice.value === 'other' ? num(mkOther.value) / 100 : '') : null;
@@ -226,12 +243,12 @@ export function openDecision(ctx, cr) {
   const back = modal(`Decision on ${cr.get('CR ID')}`,
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('p', { style: { margin: 0 } }, cr.get('Title') || `${cr.get('Request type')} ${cr.get('TSA ID')}`),
-      h('p.small.muted', { style: { margin: 0 } }, cr.get('Impact summary')),
+      h('p.small.muted', { style: { margin: 0 } }, cr.get('Impact summary')), movedNote,
       h('div.field', h('label.field-label', 'Decided by'), forum),
       h('div.field', h('label.field-label', 'Decision date'), date),
       mkField,
       h('div.field', h('label.field-label', 'Note'), note)),
-    [h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Cancel'), h('button.btn', { type: 'button', onclick: decide(false) }, 'Reject'), h('button.btn.btn-primary', { type: 'button', onclick: decide(true) }, 'Approve')]);
+    [h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Cancel'), h('button.btn', { type: 'button', onclick: decide(false) }, 'Reject'), h('button.btn.btn-primary', { type: 'button', disabled: moved, onclick: decide(true) }, 'Approve')]);
 }
 
 /** A forecast exit date was saved: log it in Change Requests so every move has a record. */
@@ -272,6 +289,9 @@ export function openExtension(ctx) {
   const longStop = h('div.banner.warn', { style: { display: 'none' } });   // N-R4-08
   const total = h('div.small', { style: { fontWeight: 600 } });
   const tooLong = h('div.banner.warn', { style: { display: 'none' } });
+  const waits = h('div.banner.warn', { style: { display: 'none' } });
+  const waitFor = new Map(open.map((r) => [r.i, pendingFor(store, r.get('TSA ID'))]).filter((x) => x[1].length));
+  const forOne = h('div.banner.info'), forMany = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } });
   const draw = () => {
     const m = Math.max(0, Math.round(Number(months.value) || 0)), stop = Number(n.LongStop) || 0;
     let fees = 0, income = 0, past = 0; const late = [], over = [];
@@ -290,6 +310,10 @@ export function openExtension(ctx) {
         h('span', { style: { flex: '1 1 auto', fontSize: '12.5px' } }, h('b', r.get('TSA ID')), ' ', r.get('Service name'), qual ? null : h('span.small', { style: { color: 'var(--a-fg)' } }, ' · not extendable under the contract'),
           h('div.small.muted', from ? `${fmtDate(from)} → ${fmtDate(to)} · ${fmtMoney(fee, sym)} more${weReceive(store, r) ? ' received' : ''}${notice ? ` · exit notice by ${fmtDate(to - notice)}` : ''}` : 'No planned exit date')));
     }));
+    const wl = open.filter((r) => chosen.has(r.i) && waitFor.has(r.i));
+    waits.style.display = wl.length && chosen.size > 1 ? '' : 'none';
+    waits.textContent = `Already waiting for a decision: ${wl.slice(0, 6).map((r) => `${r.get('TSA ID')}: ${waitingText(waitFor.get(r.i))}`).join('; ')}${wl.length > 6 ? ` and ${wl.length - 6} more` : ''}. Record ${wl.length === 1 ? 'that decision' : 'those decisions'} first. Once this extension is applied, ${wl.length === 1 ? 'that request is' : 'those requests are'} out of date and can only be rejected.`;
+    forOne.style.display = chosen.size === 1 ? '' : 'none'; forMany.style.display = chosen.size === 1 ? 'none' : 'flex';
     tooLong.style.display = over.length ? '' : 'none';
     tooLong.textContent = `Longer than ${over.length === 1 ? 'this service' : 'these services'} can be extended after the initial end date: ${over.slice(0, 6).join(', ')}${over.length > 6 ? ` and ${over.length - 6} more` : ''}. The provider would have to agree to it.`;
     longStop.style.display = past ? '' : 'none';
@@ -306,7 +330,7 @@ export function openExtension(ctx) {
     if (chosen.size === 1) {   // one service's date goes to its forum (Tim, 25 Dec 2026); this window is for an extension of the whole contract
       const r = open.find((x) => chosen.has(x.i)), from = Number(r.get('Planned exit date')) || Number(r.get('Initial end date')) || 0, d = fromSerial(from);
       back.remove();
-      openDateChange(ctx, r, from ? Math.round(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, d.getUTCDate()) / 864e5 + 25569) : undefined);
+      openDateChange(ctx, r, from ? Math.round(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, d.getUTCDate()) / 864e5 + 25569) : undefined, { forum: forum.value });
       toast(`You picked one service, so this goes through Process a date change: the forum decides first, and the date moves when its approval is recorded.`);
       return;
     }
@@ -329,11 +353,12 @@ export function openExtension(ctx) {
   const back = modal('Apply an extension',
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('p.small.muted', { style: { margin: 0 } }, EXTEND_HELP),
-      h('div.banner.warn', h('b', 'Only apply this after management or Legal confirm the extension has been agreed. '), 'Every service you pick gets an approved change request in Change Requests, and its planned exit date moves.'),
       h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' } }, h('span.small', { style: { fontWeight: 600 } }, 'Extend by'), months, h('span.small', 'months'), h('span.small', { style: { fontWeight: 600, marginLeft: '12px' } }, 'Agreed at'), forum),
-      h('div.small', 'Services (all open services that qualify are picked):'), list, total, tooLong, longStop, h('div.small', { style: { margin: '8px 0' } }, 'Use this only to record an extension that has already been agreed. The planned exit dates move as soon as you apply it.'),
-      h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px' } }, confirm, 'Management or Legal have confirmed the extension is agreed')),
+      h('div.small', 'Services (all open services that qualify are picked):'), list, total, tooLong, waits, longStop, forOne, forMany),
     [h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Cancel'), go]);
+  forOne.textContent = 'With one service picked, the forum decides first. The next window raises a change request, and the date moves only when its approval is recorded.';
+  forMany.append(h('div.banner.warn', h('b', 'Use this only to record an extension that has already been agreed. '), 'Every service you pick gets an approved change request, and its planned exit date moves as soon as you apply it.'),
+    h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px' } }, confirm, 'Management or Legal have confirmed the extension is agreed'));
   ['input', 'change'].forEach((ev) => back.addEventListener(ev, () => { back.__typed = true; }));   // asks before Escape or a click outside loses the choices
   draw();
 }

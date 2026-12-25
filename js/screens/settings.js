@@ -2,7 +2,7 @@
 // office can see it before sharing a copy. Two places: the visible Panel settings table on the Lists sheet, and Office's hidden
 // document settings (a copy of the same, plus the logo and the switch that opens the panel with the workbook).
 // "Clear before sharing" removes the hidden copies; the visible table and the logo stay unless removed here.
-import { h, toast, plural } from '../util.js?v=0.17.19.20261225132510';
+import { h, toast, plural } from '../util.js?v=0.17.20.20261225204230';
 
 // what each key holds (the list in the security guide, Part B, must match)
 const WHAT = {
