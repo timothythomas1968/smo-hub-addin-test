@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.17.20261225061205';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.17.20261225061205';
-import { LIVE } from './live.js?v=0.17.17.20261225061205';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.18.20261225110549';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.18.20261225110549';
+import { LIVE } from './live.js?v=0.17.18.20261225110549';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -895,7 +895,7 @@ export class Store {
       for (const [hd, val] of Object.entries(changes)) {
         const col = t.idx[hd];
         if (col == null || (t.cols[hd] && t.cols[hd].t === 'C') || (isNew && (val === '' || val == null))) continue;
-        if (!isNew && String(t.rows[row].v[col]) === String(val)) continue;
+        if (!isNew && !opts.force && String(t.rows[row].v[col]) === String(val)) continue;
         writes.push({ col, value: val, text: isText(t.cols[hd]) });
       }
       if (!writes.length) continue;

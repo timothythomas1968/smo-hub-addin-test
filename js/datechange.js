@@ -3,9 +3,9 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.17.20261225061205';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.17.20261225061205';
-import { ptOn, markupRule } from './findata.js?v=0.17.17.20261225061205';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.18.20261225110549';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.18.20261225110549';
+import { ptOn, markupRule } from './findata.js?v=0.17.18.20261225110549';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -282,7 +282,7 @@ export function openExtension(ctx) {
       const on = chosen.has(r.i), qual = r.get('Qualifies for extension') !== 'N';
       if (on) { if (weReceive(store, r)) income += fee; else fees += fee; }   // what we receive is not a cost (Fable, 24 Dec 2026)
       if (on && m && stop && to > stop) { past++; late.push(r.get('TSA ID')); }
-      if (on && m && pastMost(r, to)) over.push(`${r.get('TSA ID')} (${r.get('Maximum extension (months)')} months)`);
+      if (on && m && (r.get('Qualifies for extension') === 'N' || pastMost(r, to))) over.push(`${r.get('TSA ID')} (${r.get('Qualifies for extension') === 'N' ? 'not extendable under the contract' : `${r.get('Maximum extension (months)')} months`})`);
       const notice = Number(r.get('On-time exit notice (days)'));
       const cb = h('input', { type: 'checkbox', checked: on, 'aria-label': r.get('TSA ID') });
       cb.addEventListener('change', () => { cb.checked ? chosen.add(r.i) : chosen.delete(r.i); draw(); });
@@ -323,7 +323,7 @@ export function openExtension(ctx) {
       h('p.small.muted', { style: { margin: 0 } }, EXTEND_HELP),
       h('div.banner.warn', h('b', 'Only apply this after management or Legal confirm the extension has been agreed. '), 'Every service you pick gets an approved change request in Change Requests, and its planned exit date moves.'),
       h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' } }, h('span.small', { style: { fontWeight: 600 } }, 'Extend by'), months, h('span.small', 'months'), h('span.small', { style: { fontWeight: 600, marginLeft: '12px' } }, 'Agreed at'), forum),
-      h('div.small', 'Services (all open services that qualify are picked):'), list, total, tooLong, longStop,
+      h('div.small', 'Services (all open services that qualify are picked):'), list, total, tooLong, longStop, h('div.small', { style: { margin: '8px 0' } }, 'This records the extension as approved and moves the planned exit dates now. To ask the forum first, use Request a change.'),
       h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px' } }, confirm, 'Management or Legal have confirmed the extension is agreed')),
     [h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Cancel'), go]);
   ['input', 'change'].forEach((ev) => back.addEventListener(ev, () => { back.__typed = true; }));   // asks before Escape or a click outside loses the choices

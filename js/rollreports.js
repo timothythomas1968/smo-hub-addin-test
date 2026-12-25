@@ -2,7 +2,7 @@
 // one period of reports. Before a new period starts, the finished one is saved to the history (rows of values under the live rows on
 // Consolidated WS Reporting, as the sheet's own note says to do by hand); the first report of the new period then clears the old ones,
 // so last period's reports are never counted, or shown, as this period's.
-import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.17.20261225061205';
+import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.18.20261225110549';
 
 export const RSHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const T = 'tblStatus';
@@ -94,7 +94,8 @@ export async function workOnMonth(store) {
   const { [k]: gone, ...rest } = n.owns || {};
   await store.src.setSetting(SM, { top: k, back: null, touched: [], own: null, typed: null, live: null, owns: rest });
 }
-/** What had been typed on the reporting month's cards goes back on them, from the history. cells: {workstream: [headings]} */
+/** What had been typed on the reporting month's cards goes back on them, from the history. cells: {workstream: [headings]}. Written even where the card
+ *  already reads the same: on a month gone back to, the card's formula shows the saved wording, and moves on once the month is live (RX28, 25 Dec 2026). */
 async function putBack(store, cells) {
   const RD = num(store.names.RD), stored = new Map(store.records(T).filter((r) => !r.sugg('Period') && mStart(num(r.get('Period'))) === mStart(RD)).map((r) => [String(r.get('Workstream')), r]));
   const list = [];
@@ -104,7 +105,7 @@ async function putBack(store, cells) {
     if (cost && cost !== String(r.get('Cost commentary') ?? '')) changes['Cost commentary'] = cost;
     if (Object.keys(changes).length) list.push({ i: r.i, changes });
   }
-  if (list.length) await store.saveMany(T, list, { log: [{ item: `Cards for ${fmtMonth(RD)}`, field: 'Typed values', from: '', to: 'put back from the history' }] });
+  if (list.length) await store.saveMany(T, list, { force: true, log: [{ item: `Cards for ${fmtMonth(RD)}`, field: 'Typed values', from: '', to: 'put back from the history' }] });
 }
 
 /** Before the reporting date moves to another month. Returns how many rows were saved to the history. */
