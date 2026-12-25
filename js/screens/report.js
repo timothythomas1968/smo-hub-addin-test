@@ -1,12 +1,12 @@
 // Workstream report: each lead's monthly status, entered into their section of the Workstream Reports sheet
 // (from there it flows into Consolidated WS Reporting and the RAID logs). The programme's team (SMO, IMO, PMO...) sets the reporting date here.
-import { h, askYes, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle, askReport, monthly } from '../util.js?v=0.17.14.20261224203216';
-import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.14.20261224203216';
-import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.14.20261224203216';
-import { openReportImport } from '../wrimport.js?v=0.17.14.20261224203216';
-import { howToReport } from '../connected.js?v=0.17.14.20261224203216';
-import { reportsStale, startPeriod, touchStatus, reportedIn, fileEarlier } from '../rollreports.js?v=0.17.14.20261224203216';
-import { planLate } from '../counts.js?v=0.17.14.20261224203216';
+import { h, askYes, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle, askReport, monthly } from '../util.js?v=0.17.15.20261225000500';
+import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.15.20261225000500';
+import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.15.20261225000500';
+import { openReportImport } from '../wrimport.js?v=0.17.15.20261225000500';
+import { howToReport } from '../connected.js?v=0.17.15.20261225000500';
+import { reportsStale, startPeriod, touchStatus, reportedIn, fileEarlier } from '../rollreports.js?v=0.17.15.20261225000500';
+import { planLate } from '../counts.js?v=0.17.15.20261225000500';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35;
@@ -243,7 +243,8 @@ function form(ctx, w, wsRow, s) {
         await fileEarlier(store, w.code, was, { RAG: E.rag, Summary: T_(6), Achievements: T_(7), 'Next steps': T_(8), 'Path to green': T_(9), Escalations: T_(10) });
         const more = anyNew ? await toRegister() : { risk: 0, iss: 0, dec: 0 }; if (anyOpen) await saveOpen(store, E);
         ui.sec = null; ui.summ = null; ui.edit = null; ui.typed = false; box0()?.removeAttribute('data-unsaved');
-        toast(`${w.name}: filed for ${periodLabel(was)}${more.risk + more.iss + more.dec ? ', with its new items in RAID' : ''}. The screen now shows ${periodLabel(nowRD)}.`); ctx.rerender();
+        const said = `${w.name}: filed for ${periodLabel(was)}${more.risk + more.iss + more.dec ? ', with its new items in RAID' : ''}. The screen now shows ${periodLabel(nowRD)}.`;
+        ctx.rerender(); toast(said);
         return;
       }
       await startPeriod(store);   // the first report of a new period: last period's go to the history and off the sheet

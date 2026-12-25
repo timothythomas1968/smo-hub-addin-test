@@ -2,8 +2,8 @@
 // page and sent to the programme office as one submission. It is the same report as the standalone report file and the
 // Workstream Reports sheet (wrblock.js), so the programme office takes it in the same way. It starts from what is already in
 // the workstream's section of the published Hub.
-import { h, toast, fmtMonth, ed, theTeam, dateBox, isoToSerial, serialToIso, periodLabel } from '../util.js?v=0.17.14.20261224203216';
-import { toBlock, fromBlock, TEXTS, ROWS, COLS } from '../wrblock.js?v=0.17.14.20261224203216';
+import { h, toast, fmtMonth, ed, theTeam, dateBox, isoToSerial, serialToIso, periodLabel } from '../util.js?v=0.17.15.20261225000500';
+import { toBlock, fromBlock, TEXTS, ROWS, COLS } from '../wrblock.js?v=0.17.15.20261225000500';
 
 const SHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const ui = { ws: null, r: null, sent: {} };
@@ -20,6 +20,7 @@ function sectionReport(store, k) {
 }
 
 export default {
+  startAgain() { ui.ws = null; },
   tables: ['tblWorkstreams', 'tblPeople', 'tblTSA'],
   render(ctx) {
     const { store } = ctx;
@@ -30,7 +31,7 @@ export default {
     const who = store.src.who || '';
     if (!ui.ws) {
       const q = new URLSearchParams(location.search).get('ws');
-      const mine = store.records('tblPeople').find((p) => p.get('Name') === who && /lead/i.test(p.get('Role')));
+      const mine = store.records('tblPeople').find((p) => who.trim() && String(p.get('Name') || '').trim().toLowerCase() === who.trim().toLowerCase() && /lead/i.test(p.get('Role')));
       ui.ws = (list.find((w) => w.code === q) || list.find((w) => mine && w.code === mine.get('Workstream code')) || (who ? null : list[0]) || {}).code || '';   // never a workstream nobody chose
     }
     const w = list.find((x) => x.code === ui.ws);

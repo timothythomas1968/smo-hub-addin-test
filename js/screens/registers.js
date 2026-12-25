@@ -1,18 +1,18 @@
 // The other registers (0.10 item 2): one screen design, set up per table. A searchable list with status filters,
 // and the same edit panel as the TSA register, built from the workbook's column definitions (schema.json).
 // Each has a worksheet behind it, so the workbook still works without the add-in.
-import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.14.20261224203216';
-import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.14.20261224203216';
-import { buildForm, personLabel } from '../form.js?v=0.17.14.20261224203216';
-import { LIVE } from '../live.js?v=0.17.14.20261224203216';
-import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.14.20261224203216';
-import { openReview, isNew } from '../crreview.js?v=0.17.14.20261224203216';
-import { makeServicesForm } from '../crformfile.js?v=0.17.14.20261224203216';
-import { openCRImport } from '../crimport.js?v=0.17.14.20261224203216';
-import { openReportImport } from '../wrimport.js?v=0.17.14.20261224203216';
-import * as CN from '../connected.js?v=0.17.14.20261224203216';
-import { requestLines } from '../crform.js?v=0.17.14.20261224203216';
-import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.14.20261224203216';
+import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.15.20261225000500';
+import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.15.20261225000500';
+import { buildForm, personLabel } from '../form.js?v=0.17.15.20261225000500';
+import { LIVE } from '../live.js?v=0.17.15.20261225000500';
+import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.15.20261225000500';
+import { openReview, isNew } from '../crreview.js?v=0.17.15.20261225000500';
+import { makeServicesForm } from '../crformfile.js?v=0.17.15.20261225000500';
+import { openCRImport } from '../crimport.js?v=0.17.15.20261225000500';
+import { openReportImport } from '../wrimport.js?v=0.17.15.20261225000500';
+import * as CN from '../connected.js?v=0.17.15.20261225000500';
+import { requestLines } from '../crform.js?v=0.17.15.20261225000500';
+import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.15.20261225000500';
 
 /** cfg: t (table), title, lede, id (ID column), name (title column), cols [[header, label, kind]], status (column),
  *  search [headers], use (set-up answer that switches the module on), late(r, T) for the "Overdue" filter. */
@@ -222,7 +222,8 @@ export const changes = registerScreen({
   hide: ['Requested by', 'Requester email', 'What should change', 'Change from', 'Change to', 'Reason for the change', "Impact (requester's view)", 'Received through'],
   intro: (rec) => {
     const fee = Number(rec.get('Fee impact (calculated, reporting currency)')) || 0, other = Number(rec.get('Other cost impact')) || 0, term = Number(rec.get('Termination fees quoted')) || 0;
-    const l = [...requestLines(rec), fee || other || term ? null : isNew(rec) || /^(Fee change|Scope change)$/.test(String(rec.get('Request type'))) ? 'Cost impact: not worked out yet.' : 'Cost impact: none (no change to fees, and no other costs entered).'].filter(Boolean);
+    const known = rec.get('Fee impact (calculated, reporting currency)') !== '' && rec.get('Fee impact (calculated, reporting currency)') != null;   // worked out, and it is nothing
+    const l = [...requestLines(rec), fee || other || term ? null : known ? 'Cost impact: none (no whole month of fees changes, and no other costs entered).' : isNew(rec) || /^(Fee change|Scope change)$/.test(String(rec.get('Request type'))) ? 'Cost impact: not worked out yet.' : 'Cost impact: none (no change to fees, and no other costs entered).'].filter(Boolean);
     return l.length ? h('div.card', { style: { padding: '10px 12px', background: 'var(--page)', marginBottom: '12px' } }, h('div.small', { style: { fontWeight: 700, marginBottom: '4px' } }, 'The request'), l.map((x) => h('div.small', x))) : null;
   },
   noAdd: true,   // one way in: Request a change does the checks and works out the impact as you type (Tim, test 35)

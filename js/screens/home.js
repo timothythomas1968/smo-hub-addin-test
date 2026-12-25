@@ -1,11 +1,11 @@
 // Home: the month at a glance, built live from the workbook.
-import { MONEY_TABLES } from '../findata.js?v=0.17.14.20261224203216';
-import { statusRows, statusNote } from '../rollreports.js?v=0.17.14.20261224203216';
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail, askReport, reportsAsk } from '../util.js?v=0.17.14.20261224203216';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate, needsConsent, consentOpen } from '../counts.js?v=0.17.14.20261224203216';
-import { readinessOf } from '../readiness.js?v=0.17.14.20261224203216';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.14.20261224203216';
-import * as C from '../connected.js?v=0.17.14.20261224203216';
+import { MONEY_TABLES } from '../findata.js?v=0.17.15.20261225000500';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.15.20261225000500';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail, askReport, reportsAsk } from '../util.js?v=0.17.15.20261225000500';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate, needsConsent, consentOpen } from '../counts.js?v=0.17.15.20261225000500';
+import { readinessOf } from '../readiness.js?v=0.17.15.20261225000500';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.15.20261225000500';
+import * as C from '../connected.js?v=0.17.15.20261225000500';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's
@@ -79,7 +79,7 @@ export default {
       byLeads ? tile('Updated by leads', String(byLeads), 'items to review, from this period\'s reports', 'info', () => go('raid', { leadOnly: true })) : null,
       tile('Decisions needed', String(decisions.length), nextDec ? `next by ${fmtDate(nextDec, true)}` : 'none open', null, () => go('raid', { tab: 'DEC' })),
       tile('Actions overdue', String(overdue), `${openActions} open`, overdue ? 'red' : null, () => go('raid', { tab: 'AC' })),
-      tile('Data quality', String(dqE), `errors · ${dqW} warnings`, dqE ? 'amber' : 'green', () => ctx.go('dq'), 'Open Data quality: each check that finds something, and where to fix it'),
+      tile('Data quality', String(dqE), `${dqE === 1 ? 'error' : 'errors'} · ${dqW} ${dqW === 1 ? 'warning' : 'warnings'}`, dqE ? 'amber' : 'green', () => ctx.go('dq'), 'Open Data quality: each check that finds something, and where to fix it'),
       connectedTile());
 
     // ---- this month checklist: some items tick themselves from the data; the rest are ticked by hand
@@ -256,10 +256,10 @@ export default {
       const mand = d1.filter((r) => r.get('Mandatory or discretionary') === 'Mandatory');
       const mDone = mand.filter((r) => r.get('Status') === 'Complete').length;
       const noGo = d1.filter((r) => r.get('Go / no-go') === 'No-go' || r.get('Go / no-go') === 'No go').length;
-      const before = T < close;
+      const before = !close || T < close;
       phaseCards.push(h('section.card', { style: { display: 'flex', flexWrap: 'wrap', gap: '18px', alignItems: 'center' } },
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: '2px' } }, h('h2.cap', 'Day 1 plan'),
-          h('span.small.muted', before ? `Closing ${fmtDate(close)} · ${close - T} days to go` : `Closed ${fmtDate(close)}`)),
+          h('span.small.muted', !close ? 'No closing date yet' : before ? `Closing ${fmtDate(close)} · ${close - T} days to go` : `Closed ${fmtDate(close)}`)),
         h('span.chip', { class: noGo ? 'Red' : 'Green', style: { fontSize: '14px', padding: '5px 12px' } }, noGo ? 'NO-GO' : before ? 'GO' : 'DONE'),
         h('div.stat', h('b', `${mDone} of ${mand.length}`), h('span', 'mandatory tasks complete')),
         h('div.stat', h('b', String(noGo)), h('span', 'no-go items')),

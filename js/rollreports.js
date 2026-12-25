@@ -2,7 +2,7 @@
 // one period of reports. Before a new period starts, the finished one is saved to the history (rows of values under the live rows on
 // Consolidated WS Reporting, as the sheet's own note says to do by hand); the first report of the new period then clears the old ones,
 // so last period's reports are never counted, or shown, as this period's.
-import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.14.20261224203216';
+import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.15.20261225000500';
 
 export const RSHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const T = 'tblStatus';
@@ -27,7 +27,7 @@ export function reportsStale(store) {
 // Kept in the setting status-month: {top: the latest month reached, back: the month gone back to, touched: [codes], own: {m, cells: {code: [headings]}},
 // typed: {code: [headings]} what was edited since going back, live: a month jumped over that is being worked on after all}
 const SM = 'status-month';
-const LIVE = 31;   // the top rows of the table are the cards, worked out by formula, spare ones for new workstreams included: a saved month goes below them
+export const LIVE = 31;   // the top rows of the table are the cards, worked out by formula, spare ones for new workstreams included: a saved month goes below them
 const OWN = ['RAG', 'Summary', 'Achievements', 'Next steps', 'Path to green', 'Escalations', 'Shared summary', 'Entered by'];   // suggested by a formula until typed over
 const note = (store) => store.src.getSetting(SM) || {};
 /** The note and the history as they are in the workbook now: another person's panel may have moved the date since. A report brought in for a
@@ -182,6 +182,7 @@ export async function saveHistory(store) {
 export async function fileEarlier(store, code, month, v) {
   await freshNote(store);
   const M = mStart(month), row = store.records(T).find((r) => !r.sugg('Period') && String(r.get('Workstream')) === code && (r.get('Scope') || 'Overall') === 'Overall' && mStart(num(r.get('Period'))) === M);
+  if (!v.RAG) v = { ...v, RAG: row && row.get('RAG') ? row.get('RAG') : 'Green' };   // no rating picked: the one that month already had
   await store.saveMany(T, [{ i: row ? row.i : null, changes: { Workstream: code, Period: M, Scope: 'Overall', ...v, 'Shared summary': v.RAG === 'Green' ? 'Progressing to plan.' : 'Recovery actions agreed; see path to green.' } }], { below: LIVE });
   const was = store.src.getSetting('reports-in') || {}, k = mKey(M);
   if (String(v.Summary || '').trim()) await store.src.setSetting('reports-in', { ...was, [k]: [...new Set([...(Array.isArray(was[k]) ? was[k] : []), code])] });

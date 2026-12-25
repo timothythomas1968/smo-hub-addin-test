@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.14.20261224203216';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.14.20261224203216';
-import { LIVE } from './live.js?v=0.17.14.20261224203216';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.15.20261225000500';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.15.20261225000500';
+import { LIVE } from './live.js?v=0.17.15.20261225000500';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -835,6 +835,27 @@ export class Store {
     this.lastWrite = Date.now(); this.stale.add(name); await this.need([name]);
     return rows.length;
   }
+
+  /** What to write in the Library for a mark. From 0.17.15 it carries the service's row on the TSA register, "TSA (9)", so no other mark can
+   *  move it (Fable, 24 Dec 2026). A marked service keeps its number; a new one gets the first free row, as LIB_Next does on the sheet.
+   *  Workbooks from before have no Register row column and take the plain word. */
+  async libraryMark(i, v) {
+    if (!v) return v;
+    await this.need(['tblLibrary', 'tblTSA']);
+    const L = this.t.tblLibrary, T = this.t.tblTSA, use = L.idx['Include as (TSA or rTSA)'];
+    if (L.idx['Register row'] == null) return v;
+    const no = (r) => Number((/\((\d+)\)/.exec(String(r.v[use] ?? '')) || [])[1]) || 0;
+    const all = L.rows.map(no).filter(Boolean), mine = no(L.rows.find((r) => r.i === i));
+    if (mine && all.filter((n) => n === mine).length === 1) return `${v} (${mine})`;
+    // the sheet's own answer; empty register rows are read without their formulas, so only it knows whether they are in place
+    const at = (await this.src.readNames(['LIB_Next']).catch(() => ({}))).LIB_Next, next = Number(Array.isArray(at) ? at[0] : at) || 0;
+    const id = T.idx['TSA ID'], typed = ['Monthly fee (key input)', 'Fee basis note', 'Comments', 'Actual exit date', 'Path to green', 'Move group'].map((x) => T.idx[x]).filter((x) => x != null);
+    const k = T.rows.findIndex((r, n) => n + 1 >= next && !all.includes(n + 1) && [id, ...typed].every((c) => r.v[c] === '' || r.v[c] == null));
+    if (k < 0) throw new Error('the TSA register has no free row');
+    return `${v} (${k + 1})`;
+  }
+  /** One at a time, number and all, so that marking several services quickly never gives two the same row. */
+  saveMark(i, v) { return this.queue(async () => { await this._fixServices(); return this._save('tblLibrary', i, { 'Include as (TSA or rTSA)': await this.libraryMark(i, v) }, { force: true }); }); }
 
   /** Several rows at once (People: Paste from Excel). list: [{i, changes}], i null for a new record in the next empty row.
    *  Writes every row, then re-reads once. Returns {added, updated}. */

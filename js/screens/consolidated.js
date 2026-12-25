@@ -1,10 +1,10 @@
 // Consolidated WS Reporting (0.10 item 5): every workstream's status for a month, side by side, with a month picker.
 // The reporting month comes from the workstream reports; earlier months are the stored history and are read-only.
 // The sheet behind it is Consolidated WS Reporting (tblStatus).
-import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.14.20261224203216';
-import { buildForm } from '../form.js?v=0.17.14.20261224203216';
-import { reportsIn } from '../counts.js?v=0.17.14.20261224203216';
-import { statusFor, isStored, saveHistory, asSaved, workOnMonth, gapMonth, canWorkOn, noteTyped } from '../rollreports.js?v=0.17.14.20261224203216';
+import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.15.20261225000500';
+import { buildForm } from '../form.js?v=0.17.15.20261225000500';
+import { reportsIn } from '../counts.js?v=0.17.15.20261225000500';
+import { statusFor, isStored, saveHistory, asSaved, workOnMonth, gapMonth, canWorkOn, noteTyped, LIVE } from '../rollreports.js?v=0.17.15.20261225000500';
 
 const T = 'tblStatus';
 const ui = { period: null, sel: null };
@@ -98,7 +98,12 @@ function editPanel(ctx, r) {
   const save = async () => {
     const ch = form.collect();
     if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
-    try { const k = await store.save(T, r.i, ch); await noteTyped(store, String(r.get('Workstream')), Object.keys(ch)); toast(`Saved ${k} change${k === 1 ? '' : 's'} to the workbook`); ctx.rerender(); }
+    // a box cleared on this month's card goes back to the Hub's suggestion, not to nothing (LX2, 24 Dec 2026). A month gone back to keeps what is typed
+    const back = r.i < LIVE && !asSaved(store) ? Object.keys(ch).filter((c) => ch[c] === '' && ((store.t[T].cols || {})[c] || {}).t === 'D') : [], kept = Object.fromEntries(Object.entries(ch).filter(([c]) => !back.includes(c)));
+    try {
+      let k = Object.keys(kept).length ? await store.save(T, r.i, kept) : 0;
+      if (back.length) { await store.resetToFormula(T, back.map((c) => ({ i: r.i, h: c })), LIVE, `${r.get('Workstream')}: back to the suggestion (${back.join(', ')})`); k += back.length; }
+      await noteTyped(store, String(r.get('Workstream')), Object.keys(kept)); toast(`Saved ${k} change${k === 1 ? '' : 's'} to the workbook`); ctx.rerender(); }
     catch (e) { toast('Could not save: ' + (e.message || e), true); }
   };
   return h('aside.panel', { 'aria-label': 'Workstream status' },

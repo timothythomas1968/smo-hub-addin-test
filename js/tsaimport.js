@@ -6,8 +6,8 @@
 // Dates: the import writes Service start and Initial term (worked out from the seller's terminate date when only that is
 // given). It doesn't overwrite Planned exit date: that column follows approved change requests, so the contract end comes
 // from the start and the term, and any row where the Hub's end date differs from the seller's is flagged.
-import { ed, plural, isUS, fmtDate, fmtMoney, asOf } from './util.js?v=0.17.14.20261224203216';
-import { importWizard, parseDate } from './importer.js?v=0.17.14.20261224203216';
+import { ed, plural, isUS, fmtDate, fmtMoney, asOf } from './util.js?v=0.17.15.20261225000500';
+import { importWizard, parseDate } from './importer.js?v=0.17.15.20261225000500';
 
 const F = (key, label, syn, extra = {}) => ({ key, label, syn, ...extra });
 export const TSA_FIELDS = [
@@ -106,6 +106,8 @@ export async function openTsaImport(ctx) {
   const wsAll = (n.WS_Code || []).map((c, i) => [String(c || ''), String((n.WS_Name || [])[i] || ''), i]).filter(([c]) => c);
   const wsCodes = wsAll.map((x) => x[0]), wsNames = wsAll.map((x) => x[1]), wsRow = wsAll.map((x) => x[2]);   // kept in step: a new one was added to both and read from the wrong place
   const wsOf = (v) => { const s = String(v || '').trim(); if (!s) return ''; if (wsCodes.includes(s.toUpperCase())) return s.toUpperCase(); const i = wsNames.findIndex((x) => x.toLowerCase() === s.toLowerCase()); return i >= 0 ? wsCodes[i] : null; };   // never a guess: one shared word made "Zebra operations" Customer operations (Fable, 24 Dec 2026)
+  /** A code for each new workstream: its first three letters, or a number at the end when that is taken, in the list or in this same file. */
+  const newCodes = (names) => { const used = new Set([...wsCodes, 'PRG']); return names.map((v) => { const b = v.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'NEW'; let c = b; for (let k = 2; used.has(c); k++) c = b.slice(0, 2) + k; used.add(c); return [v, c]; }); };
   const wsNear = (v) => { const k = String(v || '').toLowerCase().trim(), hit = wsNames.map((x, i) => [x.toLowerCase(), i]).filter(([x, i]) => x && wsCodes[i] && k.length > 3 && (x.startsWith(k) || k.startsWith(x))); return hit.length === 1 ? wsCodes[hit[0][1]] : ''; };
   const people = store.has('tblPeople') ? store.records('tblPeople').map((r) => String(r.get('Name') || '').trim()).filter(Boolean) : [];
   const personOf = (raw) => { const n = String(raw || '').trim().toLowerCase(); return n ? people.find((p) => p.toLowerCase() === n) || null : null; };
@@ -166,6 +168,8 @@ export async function openTsaImport(ctx) {
       if (it.ccy && !ccys.includes(it.ccy)) warnings.push(`${line} (${name}): the currency ${it.ccy} isn't in your currencies list. Add it in the set-up wizard (Contract terms) with its rate, or the fee won't convert.`);
       items.push(it);
     });
+    // one spelling for each workstream name in the file ("zebra OPERATIONS" is "Zebra operations")
+    const first = new Map(); items.forEach((x) => { const k = x.wsRaw.toLowerCase().replace(/\s+/g, ' '); if (!first.has(k)) first.set(k, x.wsRaw); x.wsRaw = first.get(k); });
     // the choices: workstreams, entities, the fee period, and the match to the service library
     const lists = [];
     const wsVals = [...new Set(items.map((x) => x.wsRaw).filter((v) => v && wsOf(v) == null))];
@@ -173,6 +177,8 @@ export async function openTsaImport(ctx) {
     const noWs = items.filter((x) => !x.hit && !x.wsRaw);
     if (noWs.length && map.ws >= 0) warnings.push(`${plural(noWs.length, 'service')} without a workstream (${noWs.slice(0, 4).map((x) => x.name).join(', ')}${noWs.length > 4 ? '…' : ''}): each takes the workstream of the library service picked for it, or Programme if there is none. To choose another, fill it in the file first, because the TSA ID is made from it.`);
     if (offWs.length) warnings.push(`${offWs.map((c) => wsNames[wsCodes.indexOf(c)]).join(', ')}: switched off in set-up at the moment. Importing services for ${offWs.length > 1 ? 'them switches them' : 'it switches it'} on.`);
+    const fresh = newCodes(wsVals.filter((v) => (choices[`ws:${v}`] ?? (wsNear(v) || '+add')) === '+add'));
+    if (fresh.length) warnings.push(`New ${fresh.length > 1 ? 'workstreams get these codes' : 'workstream gets this code'}: ${fresh.map(([v, c]) => `${c} for ${v}`).join(', ')}. TSA IDs are made from ${fresh.length > 1 ? 'them' : 'it'}.`);
     if (wsVals.length) lists.push({ key: 'ws', title: 'Workstreams not in your list', values: wsVals, options: wsCodes, add: 'Add as a new workstream', suggest: (v) => wsNear(v) || '+add', label: (c) => `${c} · ${wsNames[wsCodes.indexOf(c)] || ''}` });
     const entVals = [...new Set(items.flatMap((x) => [[x.provRaw, x.provJ], [x.recipRaw, x.recipJ]]).filter(([a, b]) => (a || b) && entOf(a, b) == null).map(([a, b]) => a || b))];
     if (entVals.length) lists.push({ key: 'ent', title: 'Providers and recipients: which entity is each one?', values: entVals, options: ents.map((e) => e.code), suggest: () => '', label: (c) => { const e = ents.find((x) => x.code === c); return e ? `${c} · ${e.name} (${e.party})` : c; } });
@@ -219,11 +225,12 @@ export async function openTsaImport(ctx) {
     }
     // new workstreams first
     for (const raw of [...new Set(items.filter((x) => x.wsRaw && wsOf(x.wsRaw) == null && (choices[`ws:${x.wsRaw}`] ?? '+add') === '+add').map((x) => x.wsRaw))]) {
-      let code = raw.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'NEW';
-      for (let k = 2; (store.names.WS_Code || []).map(String).includes(code); k++) code = code.slice(0, 2) + k;
+      const code = newCodes([raw])[0][1];
       const i = await store.add('tblWorkstreams', { Code: code, Name: raw });
       await store.writeNameItem('WS_Active', i, 'Y').catch(() => {});
       wsCodes.push(code); wsNames.push(raw); wsRow.push(i); choices[`ws:${raw}`] = code;
+      // the names the next import reads: the browser preview does not work them out from the table
+      const N = store.names; if (Array.isArray(N.WS_Code) && !N.WS_Code.map(String).includes(code)) { N.WS_Code[i] = code; if (Array.isArray(N.WS_Name)) N.WS_Name[i] = raw; }
     }
     for (const c of new Set(items.map((x) => (x.wsRaw ? (wsOf(x.wsRaw) || choices[`ws:${x.wsRaw}`]) : '')))) {   // a workstream switched off in set-up comes back on with its services
       const i = c ? wsCodes.indexOf(c) : -1;

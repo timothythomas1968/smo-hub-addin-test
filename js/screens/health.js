@@ -1,12 +1,12 @@
 // Home's one-page health check: ten cards, each a number, a small chart and the few items that need attention.
 // Everything is worked out live from the workbook: alerts from today (asOf), reporting items from the reporting date (RD). Cards for parts of the Hub
 // a programme does not use (the Use_ set-up answers, or a tier without that sheet) are left out.
-import { markupRule, costLine, endedCosts, financeData } from '../findata.js?v=0.17.14.20261224203216';
-import { openCostEnds } from '../costends.js?v=0.17.14.20261224203216';
-import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.14.20261224203216';
-import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.14.20261224203216';
-import { readinessOf } from '../readiness.js?v=0.17.14.20261224203216';
-import { reportsIn, planLate, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.14.20261224203216';
+import { markupRule, costLine, endedCosts, financeData } from '../findata.js?v=0.17.15.20261225000500';
+import { openCostEnds } from '../costends.js?v=0.17.15.20261225000500';
+import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.15.20261225000500';
+import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.15.20261225000500';
+import { readinessOf } from '../readiness.js?v=0.17.15.20261225000500';
+import { reportsIn, planLate, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.15.20261225000500';
 
 export const HEALTH_TABLES = ['tblREG', 'tblTPC', 'tblOBL', 'tblActions', 'tblSLA', 'tblStatus', 'tblWorkstreams', 'tblDataReq', 'tblWO',
   'tblDay1', 'tblFirst100', 'tblPlan', 'tblChange', 'tblInvoices', 'tblCostLines', 'tblReadiness', 'tblPeople', 'tblTSA'];
@@ -105,7 +105,7 @@ export function healthCheck(ctx) {
       ...acts.filter((r) => !actLate.includes(r)).map((r) => ({ when: when(r.get('Due date')), what: `${r.get('AC ID')} ${r.get('Action')}` })),
       ...obl.sort((a, b) => num(a.get('Next due date')) - num(b.get('Next due date'))).map((r) => ({ when: when(r.get('Next due date')), late: num(r.get('Next due date')) < T, what: r.get('Description') }))];
     cards.push(card({
-      title: 'Due soon', big: String(acts.length + obl.length), bigSub: `${plural(acts.length, 'action')} due in 5 days${oblOn ? `, ${plural(obl.length, 'obligation')} in 60` : ''}`,
+      title: 'Due soon', big: String(acts.length + obl.length), bigSub: `${plural(acts.length, 'action')} overdue or due in 5 days${oblOn ? `, ${plural(obl.length, 'obligation')} in 60` : ''}`,
       tone: actLate.length ? 'red' : acts.length || obl.length ? 'amber' : 'ok',
       chart: stackBar([{ v: actLate.length, c: COL.r, label: 'Actions overdue' }, { v: acts.length - actLate.length, c: COL.a, label: 'Actions due in 5 days' }, { v: obl.length, c: COL.blue, label: 'Obligations due in 60 days' }], { width: 120, height: 12, label: 'Due soon' }),
       items, more: items.length - 4, open: () => go('raid', { tab: 'AC' }), openLabel: 'Actions'
@@ -230,7 +230,7 @@ export function healthCheck(ctx) {
     const lastP = periods.length ? Math.max(...periods) : 0;
     if (wsRows.length && lastP && lastP < M0) off.push({ when: 'Reports', late: true, what: `Workstream reports go up to ${fmtMonth(lastP)}` });
     if (store.has('tblSLA') && use('Use_SLA')) {
-      const ms = store.records('tblSLA').map((r) => monthStart(num(r.get('Latest month')))).filter(Boolean);
+      const ms = store.records('tblSLA').map((r) => monthStart(num(r.get('Latest month')) || null)).filter((m) => m > 20000);
       const behind = ms.filter((m) => m < M0);
       if (behind.length) {
         const latest = Math.max(...behind), most = behind.filter((m) => m === latest).length;

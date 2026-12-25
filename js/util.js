@@ -437,7 +437,7 @@ function addToList() {
   p.prepend(h('button.link-btn.to-list', { type: 'button', style: { alignSelf: 'flex-start', padding: '10px 16px 0' }, onclick: () => list.scrollIntoView({ block: 'start', behavior: 'smooth' }) }, '↑ Back to the list'));
 }
 /** In a narrow panel the details open under the list: bring them into view, with a way back (X1-117, XF-040, XF-118). */
-function revealPanel() {
+export function revealPanel() {
   const p = document.querySelector('#main .panel:not(.drawer), .page .panel:not(.drawer)'); if (!p) return;
   const list = p.previousElementSibling; if (!list) return;
   const r = p.getBoundingClientRect(), l = list.getBoundingClientRect();
