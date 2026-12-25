@@ -6,22 +6,22 @@
 // status updates (plan items, consents: leadedits.js) back as items on the submissions list; nothing is written to the Hub
 // from here, and nothing is kept on the web host. The plans, the TSA register, RAID and third parties open on the lead's
 // own workstream, with "All workstreams" beside it (Tim, 14 Dec 2026).
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.15.20261225000500';
-import { revealPanel, h, toast, markPlace, fmtDate, setEdition, ed, team, theTeam, localSerial, isoToSerial, installGuards, keepSplash, endSplash } from './util.js?v=0.17.15.20261225000500';
-import { GraphSource, Store } from './data.js?v=0.17.15.20261225000500';
-import myreport from './screens/myreport.js?v=0.17.15.20261225000500';
-import request from './screens/request.js?v=0.17.15.20261225000500';
-import execSummary from './screens/exec.js?v=0.17.15.20261225000500';
-import finance from './screens/finance.js?v=0.17.15.20261225000500';
-import plan from './screens/plan.js?v=0.17.15.20261225000500';
-import register from './screens/register.js?v=0.17.15.20261225000500';
-import raid from './screens/raid.js?v=0.17.15.20261225000500';
-import { day1, f100 } from './screens/checklist.js?v=0.17.15.20261225000500';
-import { thirdparties } from './screens/registers.js?v=0.17.15.20261225000500';
-import { mhome, mine, agenda, raise, decisions, people } from './screens/mobile.js?v=0.17.15.20261225000500';
-import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.17.15.20261225000500';
-import { pendingText } from './leadedits.js?v=0.17.15.20261225000500';
-import { requestLines } from './crform.js?v=0.17.15.20261225000500';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.16.20261225025204';
+import { plainName, revealPanel, h, toast, markPlace, fmtDate, setEdition, ed, team, theTeam, localSerial, isoToSerial, installGuards, keepSplash, endSplash } from './util.js?v=0.17.16.20261225025204';
+import { GraphSource, Store } from './data.js?v=0.17.16.20261225025204';
+import myreport from './screens/myreport.js?v=0.17.16.20261225025204';
+import request from './screens/request.js?v=0.17.16.20261225025204';
+import execSummary from './screens/exec.js?v=0.17.16.20261225025204';
+import finance from './screens/finance.js?v=0.17.16.20261225025204';
+import plan from './screens/plan.js?v=0.17.16.20261225025204';
+import register from './screens/register.js?v=0.17.16.20261225025204';
+import raid from './screens/raid.js?v=0.17.16.20261225025204';
+import { day1, f100 } from './screens/checklist.js?v=0.17.16.20261225025204';
+import { thirdparties } from './screens/registers.js?v=0.17.16.20261225025204';
+import { mhome, mine, agenda, raise, decisions, people } from './screens/mobile.js?v=0.17.16.20261225025204';
+import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.17.16.20261225025204';
+import { pendingText } from './leadedits.js?v=0.17.16.20261225025204';
+import { requestLines } from './crform.js?v=0.17.16.20261225025204';
 
 // The views, in the order of the row of buttons. On a phone-width screen the row becomes a bar at the foot of the screen with
 // Home, My items, Report and TSAs (the TSA register), and More for the rest (Tim, 14 Dec 2026: personal devices). Which layout shows
@@ -89,7 +89,7 @@ async function start() {
   keepSplash();
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.17.15.20261225000500')).json();
+    const schema = await (await fetch('data/schema.json?v=0.17.16.20261225025204')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {
@@ -157,7 +157,7 @@ function help() {
 }
 
 // Microsoft 365 may write a name with other capitals or a space at the end.
-const sameName = (a, b) => !!String(b || '').trim() && String(a || '').trim().toLowerCase() === String(b).trim().toLowerCase();
+const sameName = (a, b) => !!plainName(b) && plainName(a) === plainName(b);
 
 // The lead's own workstream: from the link (ws=), else the workstream the signed-in person leads on People.
 function myWs(s) {

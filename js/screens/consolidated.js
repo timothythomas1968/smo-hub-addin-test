@@ -1,10 +1,10 @@
 // Consolidated WS Reporting (0.10 item 5): every workstream's status for a month, side by side, with a month picker.
 // The reporting month comes from the workstream reports; earlier months are the stored history and are read-only.
 // The sheet behind it is Consolidated WS Reporting (tblStatus).
-import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.15.20261225000500';
-import { buildForm } from '../form.js?v=0.17.15.20261225000500';
-import { reportsIn } from '../counts.js?v=0.17.15.20261225000500';
-import { statusFor, isStored, saveHistory, asSaved, workOnMonth, gapMonth, canWorkOn, noteTyped, LIVE } from '../rollreports.js?v=0.17.15.20261225000500';
+import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.16.20261225025204';
+import { buildForm } from '../form.js?v=0.17.16.20261225025204';
+import { reportsIn } from '../counts.js?v=0.17.16.20261225025204';
+import { statusFor, isStored, saveHistory, asSaved, workOnMonth, gapMonth, canWorkOn, noteTyped, LIVE } from '../rollreports.js?v=0.17.16.20261225025204';
 
 const T = 'tblStatus';
 const ui = { period: null, sel: null };
@@ -98,6 +98,7 @@ function editPanel(ctx, r) {
   const save = async () => {
     const ch = form.collect();
     if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
+    if (ch.RAG === '' && (r.i >= LIVE || asSaved(store))) { toast(`Pick a rating: ${fmtMonth(r.get('Period'))} is saved in the history, so there is no suggestion to go back to.`, true); return; }
     // a box cleared on this month's card goes back to the Hub's suggestion, not to nothing (LX2, 24 Dec 2026). A month gone back to keeps what is typed
     const back = r.i < LIVE && !asSaved(store) ? Object.keys(ch).filter((c) => ch[c] === '' && ((store.t[T].cols || {})[c] || {}).t === 'D') : [], kept = Object.fromEntries(Object.entries(ch).filter(([c]) => !back.includes(c)));
     try {

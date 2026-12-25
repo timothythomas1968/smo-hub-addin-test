@@ -2,10 +2,10 @@
 // One model for every way in: the panel's Request a change screen, the standalone form file (crimport.js), and later the
 // Teams tab and web page (P8). A request is a plain object; requestRecord() turns it into a Change Requests row with status New.
 // Nothing here knows where the data lives: it works through the Store, whatever its source.
-import { h, ed, fmtDate, asOf, dateBox, dateProblem, isoToSerial, fieldBox, theTeam, okEmail, parseDate as parseTyped } from './util.js?v=0.17.15.20261225000500';
-import { impactOf } from './datechange.js?v=0.17.15.20261225000500';
-import { closest } from './importer.js?v=0.17.15.20261225000500';
-import { planNodes, knockOn, assess } from './planimpact.js?v=0.17.15.20261225000500';
+import { h, ed, fmtDate, asOf, dateBox, dateProblem, isoToSerial, fieldBox, theTeam, okEmail, parseDate as parseTyped } from './util.js?v=0.17.16.20261225025204';
+import { impactOf } from './datechange.js?v=0.17.16.20261225025204';
+import { closest } from './importer.js?v=0.17.16.20261225025204';
+import { planNodes, knockOn, assess } from './planimpact.js?v=0.17.16.20261225025204';
 
 /** The knock-on of moving a plan item to finish on `toDate`: the items downstream that move with it, and any service
  *  exits it now threatens (Tim, test 38: the form showed none). Returns text lines. */
@@ -211,11 +211,16 @@ export function requestForm(store, opts = {}) {
     fItemEl,
     fieldBox('What should change?', what),
     h('div.cr-row', fFrom, fTo, fFromD, fToD),
-    fieldBox('Why?', why),
+    fieldBox('Why? (needed)', why),
     fieldBox('Impact, if you know it', impact),
     live);
   update();
-  return { el, collect, refresh: update };
+  // what stopped the request stays in the form until something is typed; a message at the foot was missed (RX26, 24 Dec 2026)
+  const refuse = (msg) => {
+    live.replaceChildren(h('div', { role: 'alert', style: { color: 'var(--r-fg)', fontWeight: 600 } }, `Not sent. ${msg}`)); live.style.display = '';
+    const box = /why the change/.test(msg) ? why : /what should change/.test(msg) ? what : /who is asking/.test(msg) ? name : null; if (box) box.focus();
+  };
+  return { el, collect, refresh: update, refuse };
 }
 
 // "The programme office", or the team's own name (theTeam() in util.js, from the workbook)

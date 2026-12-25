@@ -1,12 +1,12 @@
 // Workstream report: each lead's monthly status, entered into their section of the Workstream Reports sheet
 // (from there it flows into Consolidated WS Reporting and the RAID logs). The programme's team (SMO, IMO, PMO...) sets the reporting date here.
-import { h, askYes, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle, askReport, monthly } from '../util.js?v=0.17.15.20261225000500';
-import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.15.20261225000500';
-import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.15.20261225000500';
-import { openReportImport } from '../wrimport.js?v=0.17.15.20261225000500';
-import { howToReport } from '../connected.js?v=0.17.15.20261225000500';
-import { reportsStale, startPeriod, touchStatus, reportedIn, fileEarlier } from '../rollreports.js?v=0.17.15.20261225000500';
-import { planLate } from '../counts.js?v=0.17.15.20261225000500';
+import { h, askYes, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle, askReport, monthly } from '../util.js?v=0.17.16.20261225025204';
+import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.16.20261225025204';
+import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.16.20261225025204';
+import { openReportImport } from '../wrimport.js?v=0.17.16.20261225025204';
+import { howToReport } from '../connected.js?v=0.17.16.20261225025204';
+import { reportsStale, startPeriod, touchStatus, reportedIn, fileEarlier } from '../rollreports.js?v=0.17.16.20261225025204';
+import { planLate } from '../counts.js?v=0.17.16.20261225025204';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35;
@@ -64,6 +64,7 @@ export default {
           [h('b', fmtDate(RD)), h('button.link-btn', { type: 'button', onclick: () => ctx.changeRD() }, 'Change')]),
           h('button.btn.btn-sm', { type: 'button', title: 'Bring in the report files the leads sent you', onclick: () => openReportImport(ctx, () => { ui.sec = null; ui.summ = null; }) }, 'Import reports')),
       // the sheet still holds an earlier period's reports (Tim, test 77: changing the reporting month seemed to do nothing)
+      ui.filed ? h('div.banner.info', { role: 'status' }, ui.filed, ' ', h('button.link-btn', { type: 'button', onclick: () => { ui.filed = null; ctx.rerender(); } }, 'OK')) : null,
       sheetP && RD && pk(RD) > pk(sheetP) ? h('div.banner.warn', `The reports on Workstream Reports are for ${periodLabel(sheetP)}, not ${periodLabel(RD)}. None of them counts for ${periodLabel(RD)}. When you save or import the first report for ${periodLabel(RD)}, they are kept in the history and cleared from the sheet.`) : null,
       h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' } },
         h('span.small', { style: { fontWeight: 700, color: 'var(--navy)' } }, `${nDone} of ${list.length} reports in`),
@@ -244,9 +245,10 @@ function form(ctx, w, wsRow, s) {
         const more = anyNew ? await toRegister() : { risk: 0, iss: 0, dec: 0 }; if (anyOpen) await saveOpen(store, E);
         ui.sec = null; ui.summ = null; ui.edit = null; ui.typed = false; box0()?.removeAttribute('data-unsaved');
         const said = `${w.name}: filed for ${periodLabel(was)}${more.risk + more.iss + more.dec ? ', with its new items in RAID' : ''}. The screen now shows ${periodLabel(nowRD)}.`;
-        ctx.rerender(); toast(said);
+        ui.filed = said; ctx.rerender(); toast(said);
         return;
       }
+      ui.filed = null;
       await startPeriod(store);   // the first report of a new period: last period's go to the history and off the sheet
       if (changed.length) await store.writeCells(SHEET, changed);
       // the reports on the sheet now belong to this reporting date (report history, build waves P6)

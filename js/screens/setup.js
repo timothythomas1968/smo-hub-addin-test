@@ -1,7 +1,7 @@
 // Set-up wizard: the Start Here questions, the people in each role, the services marked in the Library,
 // and the letterhead, in five steps. Every answer is written straight to the workbook cell the sheets use.
-import { h, fmtDate, toast, monthly, unit, reportingDates, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName, askYes } from '../util.js?v=0.17.15.20261225000500';
-import { buildForm, personLabel } from '../form.js?v=0.17.15.20261225000500';
+import { h, fmtDate, toast, monthly, unit, reportingDates, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName, askYes } from '../util.js?v=0.17.16.20261225025204';
+import { buildForm, personLabel } from '../form.js?v=0.17.16.20261225025204';
 
 const STEPS = [
   ['deal', 'The deal', ['About the programme', 'Key dates', 'Money']],
@@ -386,7 +386,7 @@ function servicesStep(ctx, lib, USE) {
   const wsList = [...new Set(use0.map((r) => r.get('Workstream')).filter(Boolean))];
   if (ui.libWs && !wsList.includes(ui.libWs)) ui.libWs = '';
   const rows = use0.filter((r) => (!ui.libWs || r.get('Workstream') === ui.libWs) && (!ui.libOnly || r.get(USE)) && (!q || String(r.get('Service')).toLowerCase().includes(q) || String(r.get('Description')).toLowerCase().includes(q) || String(r.get('Library ID')).toLowerCase().includes(q)));
-  const plain = (v) => (/^rTSA/.test(v || '') ? 'rTSA' : v ? 'TSA' : '');   // from 0.17.15 the mark carries its row on the TSA register: "TSA (9)"
+  const plain = (v) => (/^rTSA/.test(v || '') ? 'rTSA' : v ? 'TSA' : '');   // from 0.17.15 the mark carries its row on the TSA register, and from 0.17.16 its service: "TSA (9) CUS-003"
   const marks = Object.fromEntries(lib.map((r) => [r.i, plain(r.get(USE))])), hiddenMarked = lib.filter((r) => r.get(USE) && !rows.includes(r)).length;
   const setUse = async (r, v) => {
     // taking a mark away from a service that is on the register, with its fees and dates, asks first (P1-131)

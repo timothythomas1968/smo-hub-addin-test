@@ -2,8 +2,8 @@
 // page and sent to the programme office as one submission. It is the same report as the standalone report file and the
 // Workstream Reports sheet (wrblock.js), so the programme office takes it in the same way. It starts from what is already in
 // the workstream's section of the published Hub.
-import { h, toast, fmtMonth, ed, theTeam, dateBox, isoToSerial, serialToIso, periodLabel } from '../util.js?v=0.17.15.20261225000500';
-import { toBlock, fromBlock, TEXTS, ROWS, COLS } from '../wrblock.js?v=0.17.15.20261225000500';
+import { plainName, h, toast, fmtMonth, ed, theTeam, dateBox, isoToSerial, serialToIso, periodLabel } from '../util.js?v=0.17.16.20261225025204';
+import { toBlock, fromBlock, TEXTS, ROWS, COLS } from '../wrblock.js?v=0.17.16.20261225025204';
 
 const SHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const ui = { ws: null, r: null, sent: {} };
@@ -31,12 +31,12 @@ export default {
     const who = store.src.who || '';
     if (!ui.ws) {
       const q = new URLSearchParams(location.search).get('ws');
-      const mine = store.records('tblPeople').find((p) => who.trim() && String(p.get('Name') || '').trim().toLowerCase() === who.trim().toLowerCase() && /lead/i.test(p.get('Role')));
+      const mine = store.records('tblPeople').find((p) => plainName(who) && plainName(p.get('Name')) === plainName(who) && /lead/i.test(p.get('Role')));
       ui.ws = (list.find((w) => w.code === q) || list.find((w) => mine && w.code === mine.get('Workstream code')) || (who ? null : list[0]) || {}).code || '';   // never a workstream nobody chose
     }
     const w = list.find((x) => x.code === ui.ws);
     if (!w && list.length) {
-      const known = store.records('tblPeople').some((p) => String(p.get('Name')).trim().toLowerCase() === who.trim().toLowerCase());
+      const known = store.records('tblPeople').some((p) => plainName(p.get('Name')) === plainName(who));
       const pick = h('select', { 'aria-label': 'Workstream', onchange: (e) => { if (e.target.value) { ui.ws = e.target.value; ctx.rerender(); } } }, h('option', { value: '' }, 'Pick the workstream'), list.map((x) => h('option', { value: x.code }, `${x.name} (${x.code})`)));
       return h('div.page', h('div.page-head', h('h1', `My workstream report · ${periodLabel(RD)}`)), h('section.card',
         h('p', known ? `${who}, you are not down as a workstream's lead, so choose the workstream this report is for.` : `You are signed in as ${who}. That name is not on the Hub's People list, so the page can't tell which workstream is yours. Choose it here, and ask ${theTeam()} to add you to People with the same name as in Microsoft 365.`),

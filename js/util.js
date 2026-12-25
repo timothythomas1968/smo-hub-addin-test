@@ -456,6 +456,9 @@ export function officeName(store) {
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
 
 let toastTimer;
+/** A person's name for comparing: capitals and spaces of any kind don't matter. */
+export const plainName = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+
 export function toast(msg, err, action) {
   document.querySelectorAll('.toast').forEach((t) => t.remove());
   // Long enough to read (Tim, 15 Dec 2026: "all messages disappear too quickly"): a problem stays 30 s, anything else

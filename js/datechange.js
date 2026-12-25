@@ -3,9 +3,9 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.15.20261225000500';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.15.20261225000500';
-import { ptOn, markupRule } from './findata.js?v=0.17.15.20261225000500';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.16.20261225025204';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.16.20261225025204';
+import { ptOn, markupRule } from './findata.js?v=0.17.16.20261225025204';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -62,7 +62,7 @@ export function impactOf(store, rec, from, to) {
   }
   // the register's own limit for this service: past it, the contract gives no right to extend (Fable, 24 Dec 2026)
   const most = num(rec.get('Maximum extension (months)')), end0 = num(rec.get('Initial end date'));
-  if (later && most && end0) { const over = monthsBetween(end0, to) - most + (fromSerial(to).getUTCDate() > fromSerial(end0).getUTCDate() ? 1 : 0); if (over > 0) out.lines.push(`Longer than this service can be extended: at most ${plural(most, 'month')} after ${fmtDate(end0)}. The provider would have to agree to it.`); }
+  if (later) { if (pastMost(rec, to)) out.lines.push(`Longer than this service can be extended: at most ${plural(most, 'month')} after ${fmtDate(end0)}. The provider would have to agree to it.`); }
   const long = num(n.LongStop);
   if (long && to > long) out.lines.push(`Beyond the long-stop date (${fmtDate(long)}): this needs a special approval.`);
   const id = rec.get('TSA ID');
@@ -251,6 +251,12 @@ export async function logForecast(store, rec, from, to) {
 // date formula moves every one of them, and Key dates, readiness interviews and the exit plan follow.
 export const EXTEND_HELP = 'Use this when the parties jointly agree a contractual extension to the initial term, or to a term already extended. It moves the planned exit date of every service you pick by the same number of months.';
 
+/** Past the longest extension the register allows for this service? */
+function pastMost(rec, to) {
+  const most = Number(rec.get('Maximum extension (months)')) || 0, end0 = Number(rec.get('Initial end date')) || 0;
+  return !!(most && end0 && to > end0) && monthsBetween(end0, to) - most + (fromSerial(to).getUTCDate() > fromSerial(end0).getUTCDate() ? 1 : 0) > 0;
+}
+
 export function openExtension(ctx) {
   const { store } = ctx;
   const n = store.names, sym = n.CcySym || '', T = asOf(n);
@@ -264,9 +270,10 @@ export function openExtension(ctx) {
   const list = h('div', { style: { maxHeight: '38vh', overflowY: 'auto', border: '1px solid var(--line)', borderRadius: '8px' } });
   const longStop = h('div.banner.warn', { style: { display: 'none' } });   // N-R4-08
   const total = h('div.small', { style: { fontWeight: 600 } });
+  const tooLong = h('div.banner.warn', { style: { display: 'none' } });
   const draw = () => {
     const m = Math.max(0, Math.round(Number(months.value) || 0)), stop = Number(n.LongStop) || 0;
-    let fees = 0, income = 0, past = 0; const late = [];
+    let fees = 0, income = 0, past = 0; const late = [], over = [];
     list.replaceChildren(...open.map((r) => {
       const from = Number(r.get('Planned exit date')) || Number(r.get('Initial end date')) || 0;
       const d = fromSerial(from), to = from ? Math.round(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, d.getUTCDate()) / 864e5 + 25569) : 0;
@@ -274,6 +281,7 @@ export function openExtension(ctx) {
       const on = chosen.has(r.i), qual = r.get('Qualifies for extension') !== 'N';
       if (on) { if (weReceive(store, r)) income += fee; else fees += fee; }   // what we receive is not a cost (Fable, 24 Dec 2026)
       if (on && m && stop && to > stop) { past++; late.push(r.get('TSA ID')); }
+      if (on && m && pastMost(r, to)) over.push(`${r.get('TSA ID')} (${r.get('Maximum extension (months)')} months)`);
       const notice = Number(r.get('On-time exit notice (days)'));
       const cb = h('input', { type: 'checkbox', checked: on, 'aria-label': r.get('TSA ID') });
       cb.addEventListener('change', () => { cb.checked ? chosen.add(r.i) : chosen.delete(r.i); draw(); });
@@ -281,6 +289,8 @@ export function openExtension(ctx) {
         h('span', { style: { flex: '1 1 auto', fontSize: '12.5px' } }, h('b', r.get('TSA ID')), ' ', r.get('Service name'), qual ? null : h('span.small', { style: { color: 'var(--a-fg)' } }, ' · not extendable under the contract'),
           h('div.small.muted', from ? `${fmtDate(from)} → ${fmtDate(to)} · ${fmtMoney(fee, sym)} more${weReceive(store, r) ? ' received' : ''}${notice ? ` · exit notice by ${fmtDate(to - notice)}` : ''}` : 'No planned exit date')));
     }));
+    tooLong.style.display = over.length ? '' : 'none';
+    tooLong.textContent = `Longer than ${over.length === 1 ? 'this service' : 'these services'} can be extended after the initial end date: ${over.slice(0, 6).join(', ')}${over.length > 6 ? ` and ${over.length - 6} more` : ''}. The provider would have to agree to it.`;
     longStop.style.display = past ? '' : 'none';
     longStop.textContent = past ? `Past the long-stop date (${fmtDate(stop)}): ${plural(past, 'service')} (${late.slice(0, 6).join(', ')}${late.length > 6 ? ` and ${late.length - 6} more` : ''}). An exit after it needs a special approval.` : '';
     total.textContent = `${plural(chosen.size, 'service')} · about ${fmtMoney(fees, sym)} more in fees we pay${income ? `, and ${fmtMoney(income, sym)} more in fees we receive` : ''}`;
@@ -312,7 +322,7 @@ export function openExtension(ctx) {
       h('p.small.muted', { style: { margin: 0 } }, EXTEND_HELP),
       h('div.banner.warn', h('b', 'Only apply this after management or Legal confirm the extension has been agreed. '), 'Every service you pick gets an approved change request in Change Requests, and its planned exit date moves.'),
       h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' } }, h('span.small', { style: { fontWeight: 600 } }, 'Extend by'), months, h('span.small', 'months'), h('span.small', { style: { fontWeight: 600, marginLeft: '12px' } }, 'Agreed at'), forum),
-      h('div.small', 'Services (all open services that qualify are picked):'), list, total, longStop,
+      h('div.small', 'Services (all open services that qualify are picked):'), list, total, tooLong, longStop,
       h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px' } }, confirm, 'Management or Legal have confirmed the extension is agreed')),
     [h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Cancel'), go]);
   ['input', 'change'].forEach((ev) => back.addEventListener(ev, () => { back.__typed = true; }));   // asks before Escape or a click outside loses the choices

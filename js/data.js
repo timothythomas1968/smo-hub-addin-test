@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.15.20261225000500';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.15.20261225000500';
-import { LIVE } from './live.js?v=0.17.15.20261225000500';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.16.20261225025204';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.16.20261225025204';
+import { LIVE } from './live.js?v=0.17.16.20261225025204';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -844,18 +844,34 @@ export class Store {
     await this.need(['tblLibrary', 'tblTSA']);
     const L = this.t.tblLibrary, T = this.t.tblTSA, use = L.idx['Include as (TSA or rTSA)'];
     if (L.idx['Register row'] == null) return v;
-    const no = (r) => Number((/\((\d+)\)/.exec(String(r.v[use] ?? '')) || [])[1]) || 0;
+    const no = (r) => Number((/\((\d+)\)/.exec(String(r.v[use] ?? '')) || [])[1]) || 0, pick = L.idx['Pick TSA'];
+    // the end of the mark names the service, "TSA (9) CUS-003"; the Hub's own drop-down says whether this Hub writes it (from 0.17.16)
+    const own = pick == null ? '' : (/\)(.*)$/.exec(String((L.rows.find((r) => r.i === i) || { v: [] }).v[pick] ?? '')) || [])[1] || '';
     const all = L.rows.map(no).filter(Boolean), mine = no(L.rows.find((r) => r.i === i));
-    if (mine && all.filter((n) => n === mine).length === 1) return `${v} (${mine})`;
+    if (mine && all.filter((n) => n === mine).length === 1) return `${v} (${mine})${own}`;
     // the sheet's own answer; empty register rows are read without their formulas, so only it knows whether they are in place
     const at = (await this.src.readNames(['LIB_Next']).catch(() => ({}))).LIB_Next, next = Number(Array.isArray(at) ? at[0] : at) || 0;
     const id = T.idx['TSA ID'], typed = ['Monthly fee (key input)', 'Fee basis note', 'Comments', 'Actual exit date', 'Path to green', 'Move group'].map((x) => T.idx[x]).filter((x) => x != null);
     const k = T.rows.findIndex((r, n) => n + 1 >= next && !all.includes(n + 1) && [id, ...typed].every((c) => r.v[c] === '' || r.v[c] == null));
     if (k < 0) throw new Error('the TSA register has no free row');
-    return `${v} (${k + 1})`;
+    return `${v} (${k + 1})${own}`;
   }
   /** One at a time, number and all, so that marking several services quickly never gives two the same row. */
-  saveMark(i, v) { return this.queue(async () => { await this._fixServices(); return this._save('tblLibrary', i, { 'Include as (TSA or rTSA)': await this.libraryMark(i, v) }, { force: true }); }); }
+  saveMark(i, v) { return this.queue(async () => { await this._fixServices();
+    const k = await this._save('tblLibrary', i, { 'Include as (TSA or rTSA)': await this.libraryMark(i, v) }, { force: true });
+    if (v) await this.ownServiceId();
+    return k; }); }
+  /** A suggested TSA ID must not be one already in use. Hubs from before 0.17.16 count the services above and miss the typed ones (Fable, 24 Dec 2026). */
+  async ownServiceId() {
+    this.stale.add('tblTSA'); await this.need(['tblTSA']);
+    const T = this.t.tblTSA, id = T.idx['TSA ID'], of = (r) => String(r.v[id] ?? '').trim(), all = T.rows.map(of).filter(Boolean);
+    for (const r of T.rows) {
+      const was = of(r), m = r.f[id] && /^(.*-)(\d+)$/.exec(was);
+      if (!m || all.filter((x) => x === was).length < 2) continue;
+      const top = Math.max(...all.filter((x) => x.startsWith(m[1])).map((x) => Number(x.slice(m[1].length)) || 0)), now = m[1] + String(top + 1).padStart(m[2].length, '0');
+      all.push(now); await this._save('tblTSA', r.i, { 'TSA ID': now }, { force: true });
+    }
+  }
 
   /** Several rows at once (People: Paste from Excel). list: [{i, changes}], i null for a new record in the next empty row.
    *  Writes every row, then re-reads once. Returns {added, updated}. */

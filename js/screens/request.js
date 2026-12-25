@@ -1,9 +1,9 @@
 // Request a change (P1, Tim 20 Nov 2026): anyone can ask the programme office for a change to the TSA or the exit plan.
 // The request is saved in Change Requests with status New; the programme office reviews it there (crreview.js).
 // The form itself is in crform.js, so the Teams tab and the web page (P8) can use the same one.
-import { h, toast, ed, theTeam, plural } from '../util.js?v=0.17.15.20261225000500';
-import { requestForm, saveRequest } from '../crform.js?v=0.17.15.20261225000500';
-import { openCRImport } from '../crimport.js?v=0.17.15.20261225000500';
+import { h, toast, ed, theTeam, plural } from '../util.js?v=0.17.16.20261225025204';
+import { requestForm, saveRequest } from '../crform.js?v=0.17.16.20261225025204';
+import { openCRImport } from '../crimport.js?v=0.17.16.20261225025204';
 
 const ui = { sent: null };
 
@@ -43,7 +43,7 @@ export default {
         ui.sent = { id: rec ? rec.get('CR ID') : '', title: rec ? rec.get('Title') : 'Your request' };
         toast(`Change request ${ui.sent.id || ''} saved as New`.replace('  ', ' '));
         ctx.rerender();
-      } catch (e) { send.disabled = false; toast(e.message || String(e), true); }
+      } catch (e) { send.disabled = false; form.refuse(e.message || String(e)); toast(e.message || String(e), true); }
     });
     return h('div.page', head,
       h('div.card', { 'data-form': '1', style: { padding: '16px 18px', maxWidth: '860px' } },
