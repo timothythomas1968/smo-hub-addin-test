@@ -3,9 +3,9 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.16.20261225025204';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.16.20261225025204';
-import { ptOn, markupRule } from './findata.js?v=0.17.16.20261225025204';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.17.20261225061205';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.17.20261225061205';
+import { ptOn, markupRule } from './findata.js?v=0.17.17.20261225061205';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -62,7 +62,8 @@ export function impactOf(store, rec, from, to) {
   }
   // the register's own limit for this service: past it, the contract gives no right to extend (Fable, 24 Dec 2026)
   const most = num(rec.get('Maximum extension (months)')), end0 = num(rec.get('Initial end date'));
-  if (later) { if (pastMost(rec, to)) out.lines.push(`Longer than this service can be extended: at most ${plural(most, 'month')} after ${fmtDate(end0)}. The provider would have to agree to it.`); }
+  if (later && rec.get('Qualifies for extension') === 'N' && end0 && to > end0) out.lines.push('The register says this service can\'t be extended under the contract. The provider would have to agree to it.');
+  else if (later) { if (pastMost(rec, to)) out.lines.push(`Longer than this service can be extended: at most ${plural(most, 'month')} after ${fmtDate(end0)}. The provider would have to agree to it.`); }
   const long = num(n.LongStop);
   if (long && to > long) out.lines.push(`Beyond the long-stop date (${fmtDate(long)}): this needs a special approval.`);
   const id = rec.get('TSA ID');
@@ -253,8 +254,8 @@ export const EXTEND_HELP = 'Use this when the parties jointly agree a contractua
 
 /** Past the longest extension the register allows for this service? */
 function pastMost(rec, to) {
-  const most = Number(rec.get('Maximum extension (months)')) || 0, end0 = Number(rec.get('Initial end date')) || 0;
-  return !!(most && end0 && to > end0) && monthsBetween(end0, to) - most + (fromSerial(to).getUTCDate() > fromSerial(end0).getUTCDate() ? 1 : 0) > 0;
+  const typed = rec.get('Maximum extension (months)'), most = Number(typed) || 0, end0 = Number(rec.get('Initial end date')) || 0;
+  return !!(typed !== '' && typed != null && end0 && to > end0) && monthsBetween(end0, to) - most + (fromSerial(to).getUTCDate() > fromSerial(end0).getUTCDate() ? 1 : 0) > 0;
 }
 
 export function openExtension(ctx) {

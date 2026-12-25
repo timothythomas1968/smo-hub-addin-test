@@ -1,10 +1,10 @@
 // Consolidated WS Reporting (0.10 item 5): every workstream's status for a month, side by side, with a month picker.
 // The reporting month comes from the workstream reports; earlier months are the stored history and are read-only.
 // The sheet behind it is Consolidated WS Reporting (tblStatus).
-import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam } from '../util.js?v=0.17.16.20261225025204';
-import { buildForm } from '../form.js?v=0.17.16.20261225025204';
-import { reportsIn } from '../counts.js?v=0.17.16.20261225025204';
-import { statusFor, isStored, saveHistory, asSaved, workOnMonth, gapMonth, canWorkOn, noteTyped, LIVE } from '../rollreports.js?v=0.17.16.20261225025204';
+import { h, fmtMonth, toast, ed, fromSerial, toSerial, theTeam, askYes } from '../util.js?v=0.17.17.20261225061205';
+import { buildForm } from '../form.js?v=0.17.17.20261225061205';
+import { reportsIn } from '../counts.js?v=0.17.17.20261225061205';
+import { statusFor, isStored, saveHistory, asSaved, workOnMonth, gapMonth, canWorkOn, noteTyped, typedCells, LIVE } from '../rollreports.js?v=0.17.17.20261225061205';
 
 const T = 'tblStatus';
 const ui = { period: null, sel: null };
@@ -63,7 +63,12 @@ export default {
         past ? null : h('button.link-btn', { type: 'button', style: { marginTop: '8px' }, onclick: (e) => { e.stopPropagation(); go('report', { ws }); } }, 'Open the workstream report ›'));
     };
 
-    const workOn = (label, said) => h('button.drill', { type: 'button', onclick: async (e) => { e.currentTarget.disabled = true; try { await workOnMonth(store); toast(said); } catch (x) { toast('Could not do that: ' + (x.message || x), true); } ctx.rerender(); } }, label);
+    const workOn = (label, said) => h('button.drill', { type: 'button', onclick: async (e) => { const b = e.currentTarget; b.disabled = true;
+      if (!gapMonth(store)) {
+        const kept = Object.entries(typedCells(store)).map(([ws, c]) => `${ws} (${c.map((x) => ed(x)).join(', ')})`);
+        if (!(await askYes('Work the cards out again?', `The ${fmtMonth(RP)} cards go back to what the reports and the registers say now. ${kept.length ? `What was typed on these cards is put back: ${kept.join('; ')}.` : 'No typed wording is on record for this month.'} Any other wording saved for ${fmtMonth(RP)} is replaced.`, 'Work them out again'))) { b.disabled = false; return; }
+      }
+      try { await workOnMonth(store); toast(said); } catch (x) { toast('Could not do that: ' + (x.message || x), true); } ctx.rerender(); } }, label);
     const panel = !past && sel ? editPanel(ctx, sel) : null;
     return h('div.page',
       h('div.page-head',

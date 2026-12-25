@@ -2,7 +2,7 @@
 // one period of reports. Before a new period starts, the finished one is saved to the history (rows of values under the live rows on
 // Consolidated WS Reporting, as the sheet's own note says to do by hand); the first report of the new period then clears the old ones,
 // so last period's reports are never counted, or shown, as this period's.
-import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.16.20261225025204';
+import { fromSerial, toSerial, periodStart, isUS, fmtMonth } from './util.js?v=0.17.17.20261225061205';
 
 export const RSHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const T = 'tblStatus';
@@ -77,15 +77,22 @@ export async function touchStatus(store, code) {
   if (!asSaved(store)) return;
   const n = note(store); if (!(n.touched || []).includes(String(code))) await store.src.setSetting(SM, { ...n, touched: [...(n.touched || []), String(code)] });
 }
+/** What was typed on the cards of the reporting month, before it was left and since it was gone back to: {workstream: [headings]}. Each month's is
+ *  kept (owns), or typing in a later month lost an earlier month's (Fable, 24 Dec 2026). */
+export function typedCells(store) {
+  const n = note(store), k = mKey(num(store.names.RD)), own = n.own && n.own.m === k ? n.own.cells : (n.owns || {})[k] || {}, cells = {};
+  for (const ws of new Set([...Object.keys(own), ...Object.keys(n.typed || {})])) if (!(n.touched || []).includes(ws)) cells[ws] = [...new Set([...(own[ws] || []), ...((n.typed || {})[ws] || [])])];
+  return cells;
+}
 /** "This is the month I am working on": its cards are live again, worked out from the reports and the registers, with everything that
  *  had been typed on them put back from the history (except where a report has come in since). */
 export async function workOnMonth(store) {
+  await freshNote(store);
   const n = note(store), k = mKey(num(store.names.RD));
   if (gapMonth(store)) { await store.src.setSetting(SM, { ...n, live: k, back: null, touched: [], typed: null }); return; }
-  const own = n.own && n.own.m === k ? n.own.cells : {}, cells = {};
-  for (const ws of new Set([...Object.keys(own), ...Object.keys(n.typed || {})])) if (!(n.touched || []).includes(ws)) cells[ws] = [...new Set([...(own[ws] || []), ...((n.typed || {})[ws] || [])])];
-  await putBack(store, cells);
-  await store.src.setSetting(SM, { top: k, back: null, touched: [], own: null, typed: null, live: null });
+  await putBack(store, typedCells(store));
+  const { [k]: gone, ...rest } = n.owns || {};
+  await store.src.setSetting(SM, { top: k, back: null, touched: [], own: null, typed: null, live: null, owns: rest });
 }
 /** What had been typed on the reporting month's cards goes back on them, from the history. cells: {workstream: [headings]} */
 async function putBack(store, cells) {
@@ -109,8 +116,10 @@ export async function leaveMonth(store, to) {
   if (!gap && mStart(num(store.names.WR_Period)) <= R && (back ? (n.touched || []).length : V > R || typed.length)) kept = await saveHistory(store);
   // one note for the move, written once: where it leaves from, and what the month it goes to will be
   const top = [n.top || '', mKey(R)].sort().pop(), k = mKey(V), older = k < top;
-  await store.src.setSetting(SM, { top: older ? top : k, back: older && isStored(store, V) ? k : null, touched: [], typed: null, live: null,
-    own: !back && kept && typed.length && top === mKey(R) ? { m: mKey(R), cells: Object.fromEntries(typed.map((x) => [String(x.r.get('Workstream')), x.cols])) } : n.own || null });
+  const cellsOf = Object.fromEntries(typed.map((x) => [String(x.r.get('Workstream')), x.cols]));
+  const owns = Object.fromEntries(Object.entries({ ...(n.owns || {}), ...(!back && kept && typed.length ? { [mKey(R)]: cellsOf } : {}) }).sort().slice(-6));
+  await store.src.setSetting(SM, { owns, top: older ? top : k, back: older && isStored(store, V) ? k : null, touched: [], typed: null, live: null,
+    own: !back && kept && typed.length && top === mKey(R) ? { m: mKey(R), cells: cellsOf } : n.own || null });
   // the cards go back to their formulas (what was typed is in the history); the internal cost note, which has no formula, is emptied
   if (kept || back) {
     const cells = liveRows(store).flatMap((r) => [...OWN.filter((c) => !r.sugg(c)), ...(String(r.get('Cost commentary') ?? '') !== '' ? ['Cost commentary'] : [])].map((c) => ({ i: r.i, h: c })));
