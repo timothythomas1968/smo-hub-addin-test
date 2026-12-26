@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.20.20261225204230';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.20.20261225204230';
-import { LIVE } from './live.js?v=0.17.20.20261225204230';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.21.20261226020908';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.21.20261226020908';
+import { LIVE } from './live.js?v=0.17.21.20261226020908';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -816,7 +816,17 @@ export class Store {
     if (must && !(must in vals) && !(md && (md.t === 'C' || md.t === 'D'))) throw new Error(`${ed(must)} is missing, so this could not be added`);
     if (name === 'tblTSA' && !('Library ID' in vals) && 'Library ID' in t.idx) vals['Library ID'] = '';   // a service of their own: this row must not take the next one marked in the Library
     await this._save(name, empty.i, vals, { unhide: true, force: true });
+    if (name === 'tblTSA') await this.fillGaps(empty.i, vals);
     return empty.i;
+  }
+
+  /** A row cleared on the sheet with Delete has lost its suggestions: a service added there had no planned exit date and showed as overdue (W20, 25 Dec 2026). */
+  async fillGaps(i, given) {
+    await this.need(['tblTSA']); const t = this.t.tblTSA, r = t.rows.find((x) => x.i === i);
+    const back = ['Service start', 'Initial term (months)', 'Planned exit date', 'Forecast exit date', 'Fee currency'].filter((h) => t.idx[h] != null && !(h in given) && r && !r.f[t.idx[h]] && (r.v[t.idx[h]] === '' || r.v[t.idx[h]] == null));
+    if (!back.length) return;
+    await this.src.resetToFormula('tblTSA', back.map((h) => ({ row: i, col: t.idx[h] })), t.rows.length);
+    this.stale.add('tblTSA'); await this.need(['tblTSA']);
   }
 
   /** The TSA register lists the services marked in the Library, by formula. Once anything is typed against them, each service's ID and

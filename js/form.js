@@ -1,8 +1,8 @@
 // Builds an edit form from the workbook's own column definitions (schema.json, generated from the builder).
 // Inputs (I) and suggested values (D) are editable; calculated columns (C) are shown read-only.
 // Values the workbook works out (scores, statuses, due dates) update as you type: see live.js.
-import { h, usDates, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.20.20261225204230';
-import { LIVE } from './live.js?v=0.17.20.20261225204230';
+import { h, usDates, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.21.20261226020908';
+import { LIVE } from './live.js?v=0.17.21.20261226020908';
 
 export function display(store, col, v, rec) {
   if (v === '' || v == null) return '';

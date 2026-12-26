@@ -1,9 +1,9 @@
 // Change log (audit trail, Stage 3b; build waves P6): every change saved through the panel, from the Change Log sheet
 // (tblChangeLog): when, who, where, item, field, old value and new value. Newest first; search by item, field or person.
 // Changes typed straight into the sheets are not here: Excel's own Review › Show Changes records those for a Hub in OneDrive or SharePoint.
-import { h, fmtDate, plural, localSerial, ed } from '../util.js?v=0.17.20.20261225204230';
-import { logPlace } from '../data.js?v=0.17.20.20261225204230';
-import { CONTRACT_TERMS } from './setup.js?v=0.17.20.20261225204230';
+import { h, fmtDate, plural, localSerial, ed } from '../util.js?v=0.17.21.20261226020908';
+import { logPlace } from '../data.js?v=0.17.21.20261226020908';
+import { CONTRACT_TERMS } from './setup.js?v=0.17.21.20261226020908';
 
 const ui = { q: '', where: '', limit: 200 };
 const when = (v) => { const n = Number(v); if (!n) return String(v || ''); const d = new Date(Math.round((n - 25569) * 864e5)); return `${fmtDate(localSerial(d))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };   // the reader's own time (the sheet keeps UTC)
