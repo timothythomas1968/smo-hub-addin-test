@@ -2,10 +2,11 @@
 // (the same rules as the Teams Finance tab's data, design/mockup-spokes/make_data.py, without the simulated parts).
 // A service is "running" in a month from its first month (service start, or closing) until it exits: the actual exit date,
 // or else the date being compared (forecast exit, the current plan's planned exit, or the contract's initial end).
-// Fees are the monthly fee in the reporting currency, with the extension mark-ups from Start Here after a service's initial
+// Fees are the monthly fee in force each month (fees.js: a changed fee applies from its month on), in the reporting currency, with the extension mark-ups from Start Here after a service's initial
 // term, as on the TSA Cost Tracker (Tim, 9 Dec 2026; before 0.13.6 the panel left them out). Months inside an approved
 // extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests) use that rate instead.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.17.21.20261226020908';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.17.22.20261226184343';
+import { feeRule, startFee, feeNow, requestFor } from './fees.js?v=0.17.22.20261226184343';
 
 const num = (v) => Number(v) || 0;
 const mdiff = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (x.getUTCFullYear() - y.getUTCFullYear()) * 12 + x.getUTCMonth() - y.getUTCMonth(); };
@@ -62,9 +63,11 @@ export function financeData(store) {
   // every screen that calls this must load MONEY_TABLES: Finance opened first was 12,600 too high without the agreed mark-ups (Fable, 23 Dec 2026)
   const n = store.names, T = asOf(n), RD = num(n.RD), close = num(n.CloseDate);
   const tsa = store.records('tblTSA').filter((r) => r.get('TSA ID'));
+  // the current plan keeps the fees agreed when its baseline was made, so a fee changed since shows as a difference against it
+  const base = currentBaseline(store), inPlan = (r) => (c) => { const cr = base && base.on ? requestFor(store, r.get('TSA ID'), c.m) : null; return !!cr && num(cr.get('Decision date')) > 0 && num(cr.get('Decision date')) <= base.on; };
   const rec = tsa.map((r) => ({
     id: r.get('TSA ID'), name: r.get('Service name'), dir: r.get('Direction') || 'Forward', status: r.get('Status'),
-    fee: num(r.get('Monthly fee (reporting currency)')), ccy: String(r.get('Fee currency') || ''), mks: num(r.get('Mark-up starts')), start: mStart(num(r.get('Service start')) || close),
+    fee: feeNow(store, r), feeAt: feeRule(r), planFee: feeRule(r, inPlan(r)), fee0: startFee(r), ccy: String(r.get('Fee currency') || ''), mks: num(r.get('Mark-up starts')), start: mStart(num(r.get('Service start')) || close),
     actual: num(r.get('Actual exit date')), fc: num(r.get('Forecast exit date')) || num(r.get('Planned exit date')), plan: num(r.get('Planned exit date')), contract: num(r.get('Initial end date')),
     ws: r.get('Workstream'), drag: r.get('Service delivery RAG'), xrag: r.get('Exit readiness RAG'), ptg: r.get('Path to green')
   }));
@@ -138,11 +141,11 @@ export function financeData(store) {
     let due = 0;   // forecast of the services whose invoice for the month is still expected
     const row = { m, fwd: { fc: 0, plan: 0, contract: 0 }, n: { fc: 0, plan: 0, contract: 0 }, rev: 0, act: act[m] ?? null, wo: wo[m] || 0, oc: oc[m] || 0, pt: pt[m] || 0 };
     rec.forEach((x) => {
-      const f = x.fee * MK.mult(x.id, m, x.mks);
+      const mu = MK.mult(x.id, m, x.mks), f = x.feeAt(m) * mu;
       if (x.dir === 'Reverse') { if (running(x, m, 'fc')) row.rev += f; return; }
-      for (const k of ['fc', 'plan', 'contract']) if (running(x, m, k)) { row.fwd[k] += f; row.n[k]++; }
+      for (const k of ['fc', 'plan', 'contract']) if (running(x, m, k)) { row.fwd[k] += k === 'contract' ? x.fee0 * mu : k === 'plan' ? x.planFee(m) * mu : f; row.n[k]++; }   // the original contract keeps the fee it was signed at
       if (waiting[m] && waiting[m].has(x.ccy) && running(x, m, 'fc')) due += f;
-      if (running(x, m, 'fc')) mkSaved += x.fee * (MK.contract(m, x.mks) - MK.mult(x.id, m, x.mks));
+      if (running(x, m, 'fc')) mkSaved += x.feeAt(m) * (MK.contract(m, x.mks) - mu);
     });
     // what we expect to pay: the invoiced amount where the month is invoiced, else the forecast
     row.fees = row.act != null && m <= RD ? row.act + due : row.fwd.fc;

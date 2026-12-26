@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.21.20261226020908';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.21.20261226020908';
-import { LIVE } from './live.js?v=0.17.21.20261226020908';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.22.20261226184343';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.22.20261226184343';
+import { LIVE } from './live.js?v=0.17.22.20261226184343';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -258,6 +258,22 @@ export class ExcelSource {
     });
   }
 
+  /** A forecast month on the TSA Cost Tracker back to its formula, copied from another month on the same row that still has it (or from
+   *  any other service's row). c: {row, col}. */
+  async restoreForecast(sheet, c) {
+    return Excel.run(async (ctx) => {
+      const ws = ctx.workbook.worksheets.getItem(sheet), months = ws.getRange(`X${c.row}:CE${c.row}`).load('formulasR1C1'), other = ws.getRange('X14:CE14').load('formulasR1C1');
+      await ctx.sync();
+      const f = [...months.formulasR1C1[0], ...other.formulasR1C1[0]].find((x) => typeof x === 'string' && x.startsWith('='));
+      if (!f) throw new Error('no forecast formula is left to copy');
+      // the same fee filled along the row goes with it, up to the next different fee
+      const row = months.formulasR1C1[0], k0 = c.col - 24, isF = (x) => typeof x === 'string' && x.startsWith('=');
+      pause(ctx);
+      for (let k = k0; k < row.length && (k === k0 || (!isF(row[k]) && row[k] === row[k0])); k++) ws.getCell(c.row - 1, 23 + k).formulasR1C1 = [[f]];
+      await ctx.sync();
+    });
+  }
+
   async showRange(sheet, addr) {
     return Excel.run(async (ctx) => {
       let ws = ctx.workbook.worksheets.getItemOrNullObject(sheet);
@@ -437,6 +453,7 @@ export class PreviewSource {
   reporting(r, writes) {
     const H = this.snap.tables.tblTSA.headers, a = H.indexOf('Monthly fee (key input)'), b = H.indexOf('Monthly fee (reporting currency)'), w = writes.find((x) => x.col === a);
     if (w && b >= 0 && Number(r.v[a]) && Number(r.v[b])) r.v[b] = Number(w.value) * r.v[b] / r.v[a];
+    const c = H.indexOf('Monthly fee now (reporting currency)'); if (w && c >= 0 && !r.v[H.indexOf('Fee changes')]) r.v[c] = r.v[b];
   }
   async readRange(sheet, addr) {
     const cells = (this.snap.cells || {})[sheet] || {};
@@ -467,8 +484,22 @@ export class PreviewSource {
     // Named cells the screens write directly (in Excel the name follows the cell by itself).
     const named = { 'Consolidated WS Reporting!B5': 'RD', 'Home!L1': 'RD' };
     list.forEach((c) => { const n = named[sheet + '!' + c.addr]; if (n) this.snap.names[n] = c.value; });
+    if (sheet === 'TSA Cost Tracker') list.forEach((c) => this.typedFee(c.addr, c.value));
     // a report's summary is what makes it "in" (WRS_Sum reads those cells on the sheet)
     if (sheet === 'Workstream Reports' && Array.isArray(this.snap.names.WRS_Sum)) list.forEach((c) => { const m = /^C(\d+)$/.exec(c.addr), k = m ? (Number(m[1]) - 15) / 35 : -1; if (Number.isInteger(k) && k >= 0 && k < this.snap.names.WRS_Sum.length) this.snap.names.WRS_Sum[k] = c.value; });
+  }
+  async restoreForecast(sheet, c) { this.typedFee(colName(c.col) + c.row, null); }
+  /** What the workbook works out from a fee typed on the Cost Tracker: the register's Fee changes and Monthly fee now (fees.js). */
+  typedFee(addr, value) {
+    const x = /^([A-Z]+)(\d+)$/.exec(addr), t = this.snap.tables.tblTSA; if (!x || !t || !t.full) return;
+    const k = colNum(x[1]) - 24, i = (Number(x[2]) - 14) / 2, r = t.full[i], H = t.headers, a = H.indexOf('Fee changes'), b = H.indexOf('Monthly fee now (reporting currency)'); if (!r || a < 0 || k < 0 || k > 59) return;
+    const st = fromSerial(this.snap.names.FEE_Start), ym = (j) => new Date(Date.UTC(st.getUTCFullYear(), st.getUTCMonth() + j, 1)).toISOString().slice(0, 7);
+    const m = Object.fromEntries(String(r.v[a] || '').split('; ').filter(Boolean).map((s) => s.split('=')));
+    const sh = (h) => Number(r.v[H.indexOf(h)]) || 0, d = Date.parse(ym(k) + '-01') / 864e5 + 25569;
+    const mu = this.markup ? this.markup(String(r.v[H.indexOf('TSA ID')]), d, sh('Mark-up starts')) : 1;
+    if (value == null || value === '') delete m[ym(k)]; else m[ym(k)] = String(Math.round(Number(value) / (mu || 1) * 1e6) / 1e6);
+    const keys = Object.keys(m).sort(); r.v[a] = keys.map((q) => `${q}=${m[q]}`).join('; ');
+    const now = fromSerial(this.snap.names.Today).toISOString().slice(0, 7), at = keys.filter((q) => q <= now).pop(); if (b >= 0) r.v[b] = at ? Number(m[at]) : sh('Monthly fee (reporting currency)');
   }
   async clearReports(sheet, secs) {
     const cells = this.snap.cells && this.snap.cells[sheet]; if (!cells) return;
@@ -1070,6 +1101,14 @@ export class Store {
     this.lastWrite = Date.now();
     Object.keys(this.t).forEach((n) => this.stale.add(n));   // formulas elsewhere depend on these cells
     await this.reloadNames();
+  }
+  /** A fee change taken off the TSA Cost Tracker (feechange.js): the cell's own formula comes back. */
+  restoreForecast(sheet, c, log) {
+    return this.queue(async () => {
+      this.lastWrite = Date.now(); await this.src.restoreForecast(sheet, c);
+      await this.writeLog([{ where: sheet, ...log }]); this.lastWrite = Date.now();
+      Object.keys(this.t).forEach((n) => this.stale.add(n)); await this.reloadNames();
+    });
   }
   showRange(sheet, addr) { return this.src.showRange(sheet, addr); }
   /** cells: [{i, h}] of a table back to their formulas; say: the line for the change log. */

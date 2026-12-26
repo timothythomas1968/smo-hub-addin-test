@@ -1,12 +1,13 @@
 // Home's one-page health check: ten cards, each a number, a small chart and the few items that need attention.
 // Everything is worked out live from the workbook: alerts from today (asOf), reporting items from the reporting date (RD). Cards for parts of the Hub
 // a programme does not use (the Use_ set-up answers, or a tier without that sheet) are left out.
-import { markupRule, costLine, endedCosts, financeData } from '../findata.js?v=0.17.21.20261226020908';
-import { openCostEnds } from '../costends.js?v=0.17.21.20261226020908';
-import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.21.20261226020908';
-import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.21.20261226020908';
-import { readinessOf } from '../readiness.js?v=0.17.21.20261226020908';
-import { reportsIn, planLate, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.21.20261226020908';
+import { feeRule } from '../fees.js?v=0.17.22.20261226184343';
+import { markupRule, costLine, endedCosts, financeData } from '../findata.js?v=0.17.22.20261226184343';
+import { openCostEnds } from '../costends.js?v=0.17.22.20261226184343';
+import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.22.20261226184343';
+import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.22.20261226184343';
+import { readinessOf } from '../readiness.js?v=0.17.22.20261226184343';
+import { reportsIn, planLate, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.22.20261226184343';
 
 export const HEALTH_TABLES = ['tblREG', 'tblTPC', 'tblOBL', 'tblActions', 'tblSLA', 'tblStatus', 'tblWorkstreams', 'tblDataReq', 'tblWO',
   'tblDay1', 'tblFirst100', 'tblPlan', 'tblChange', 'tblInvoices', 'tblCostLines', 'tblReadiness', 'tblPeople', 'tblTSA'];
@@ -69,12 +70,12 @@ export function healthCheck(ctx) {
   if (tsa.length && !noFin) {
     const SD = feeSides(store), y0 = yearOf(T), MK = markupRule(store);   // with the extension mark-ups, as the sheet's Home and the Cost Tracker (9 Dec 2026)
     const feeIn = (year, dir) => tsa.filter((r) => r.get('Direction') === dir).reduce((sum, r) => {
-      const fee = num(r.get('Monthly fee (reporting currency)')), s = monthStart(num(r.get('Service start')) || num(n.CloseDate));
+      const fee = feeRule(r), s = monthStart(num(r.get('Service start')) || num(n.CloseDate));
       const end = monthStart(num(r.get('Actual exit date')) || num(r.get('Forecast exit date')) || num(r.get('Planned exit date')));
-      if (!fee || !s || !end) return sum;
+      if (!s || !end) return sum;
       let m = 0;
-      for (let k = 0; k < 12; k++) { const ms = toSerial(new Date(Date.UTC(year, k, 1))); if (ms >= s && ms < end) m += MK.mult(r.get('TSA ID'), ms, num(r.get('Mark-up starts'))); }
-      return sum + fee * m;
+      for (let k = 0; k < 12; k++) { const ms = toSerial(new Date(Date.UTC(year, k, 1))); if (ms >= s && ms < end) m += fee(ms) * MK.mult(r.get('TSA ID'), ms, num(r.get('Mark-up starts'))); }
+      return sum + m;
     }, 0);
     const fwd0 = feeIn(y0, 'Forward'), fwd1 = feeIn(y0 + 1, 'Forward'), rev0 = feeIn(y0, 'Reverse'), rev1 = feeIn(y0 + 1, 'Reverse');
     const oneOff = store.records('tblCostLines').reduce((a, r) => a + costLine(store, r).share, 0);
@@ -204,7 +205,7 @@ export function healthCheck(ctx) {
     need.forEach(([k, label]) => { if (k in n && (n[k] === '' || n[k] == null)) gaps.push({ when: 'Set-up', what: ed(label) + ' not answered' }); });
     const liveTsa = tsa.filter((r) => !/Exited|Terminated/.test(r.get('Status')));
     // the workbook's DQ-10 rule: a fee, or a fee basis note, or "No charge" as the charging basis
-    const noFee = liveTsa.filter((r) => !num(r.get('Monthly fee (key input)')) && !String(r.get('Fee basis note') || '').trim() && !/^(No charge|Pass-through)$/.test(r.get('Charging basis'))).length;
+    const noFee = liveTsa.filter((r) => !num(r.get('Monthly fee (key input)')) && !r.get('Fee changes') && !String(r.get('Fee basis note') || '').trim() && !/^(No charge|Pass-through)$/.test(r.get('Charging basis'))).length;
     const noOwner = liveTsa.filter((r) => !r.get('Provider service owner') || !r.get('Recipient service owner')).length;
     const noExit = liveTsa.filter((r) => !num(r.get('Forecast exit date'))).length;
     if (noFee) gaps.push({ when: 'Services', what: `${plural(noFee, 'service')} with no monthly fee and no fee basis note` });

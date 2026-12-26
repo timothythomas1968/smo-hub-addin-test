@@ -6,8 +6,10 @@
 // Dates: the import writes Service start and Initial term (worked out from the seller's terminate date when only that is
 // given). It doesn't overwrite Planned exit date: that column follows approved change requests, so the contract end comes
 // from the start and the term, and any row where the Hub's end date differs from the seller's is flagged.
-import { ed, plural, isUS, fmtDate, fmtMoney, asOf } from './util.js?v=0.17.21.20261226020908';
-import { importWizard, parseDate } from './importer.js?v=0.17.21.20261226020908';
+import { feeNowOwn, feeRate, hasFeeMonths } from './fees.js?v=0.17.22.20261226184343';
+import { chargedMonths, feeRequest, writeFee } from './feechange.js?v=0.17.22.20261226184343';
+import { ed, plural, isUS, fmtDate, fmtMonth, fmtMoney, asOf } from './util.js?v=0.17.22.20261226184343';
+import { importWizard, parseDate } from './importer.js?v=0.17.22.20261226184343';
 
 const F = (key, label, syn, extra = {}) => ({ key, label, syn, ...extra });
 export const TSA_FIELDS = [
@@ -33,6 +35,7 @@ export const TSA_FIELDS = [
   F('notes', 'Comments', /(comment|note|remark)/)
 ];
 
+const FEE = 'Monthly fee (key input)';
 export const TSA_PROMPT = 'Your TSA schedule is in Word or PDF? Give the document to your AI assistant (for example Copilot in Word) with this prompt (also on the AI Prompts sheet):\n\n' +
   '"From the attached TSA schedule, make a table with one row per service and these columns: Workstream, Service ID, Service name, Description, ' +
   'Service term (months), Terminate date, Commencement date, Service fee, Fee currency, Fee period (monthly, quarterly, annual or whole term), ' +
@@ -196,12 +199,19 @@ export async function openTsaImport(ctx) {
       const cmp = (label, a, b, fmt = String) => { if (b !== '' && b != null && String(a ?? '') !== String(b)) ch.push({ label, from: a, to: b, text: `${label}: ${a === '' || a == null ? '(blank)' : fmt(a)} → ${fmt(b)}` }); };
       cmp('Service name', r.get('Service name'), x.name);
       if (x.desc) cmp('Service description', r.get('Service description'), x.desc, (v) => (String(v).length > 60 ? String(v).slice(0, 57) + '…' : v));
-      if (x.amount != null) cmp('Monthly fee (key input)', num(r.get('Monthly fee (key input)')) || '', Math.round(x.amount * 100) / 100, (v) => fmtMoney(v, ''));
+      if (x.amount != null) cmp('Monthly fee (key input)', feeNowOwn(store, r) || '', Math.round(x.amount * 100) / 100, (v) => fmtMoney(v, ''));
       if (x.term) cmp('Initial term (months)', num(r.get('Initial term (months)')) || '', x.term);
       if (x.sla) cmp('Service levels', r.get('Service levels'), x.sla, (v) => (String(v).length > 60 ? String(v).slice(0, 57) + '…' : v));
       x.changes = ch;
       if (ch.length) warnings.push(`Changed, ${r.get('TSA ID')} (${x.ref}): ${ch.map((c) => c.text).join('; ')}.`);
     });
+    // a new fee for a service already in the register applies from a month: the months before it, and what was invoiced, keep the old fee (Tim, 26 Dec 2026)
+    const newFee = items.filter((x) => x.hit && hasFeeMonths(store) && num(x.hit.get('Monthly fee (key input)')) && x.changes.some((c) => c.label === FEE));
+    if (newFee.length) {
+      const all = [...new Set(newFee.flatMap((x) => chargedMonths(store, x.hit)))].sort((a, b) => a - b), T = asOf(store.names), next = all.find((m) => m > T) || all[all.length - 1];
+      lists.push({ key: 'feefrom', title: 'These fees have changed. From which month does the new fee apply? Earlier months keep the old one', values: newFee.map((x) => x.ref),
+        options: [...all.map(String), 'start'], suggest: (ref) => { const own = chargedMonths(store, items.find((i) => i.ref === ref).hit); return String(own.includes(next) ? next : own[own.length - 1] || 'start'); }, label: (m) => (m === 'start' ? 'Every month (the old fee was wrong)' : fmtMonth(Number(m))) });
+    }
     const gone = [...byRef.entries()].filter(([ref]) => !inFile.has(ref)).map(([ref, r]) => ({ ref, r }));
     gone.forEach((g) => warnings.push(`Not in this version: ${g.r.get('TSA ID')} ${g.r.get('Service name')} (${g.ref}). It stays in the register and is marked for review.`));
     const out = { items, errors, warnings, lists, gone };
@@ -250,7 +260,7 @@ export async function openTsaImport(ctx) {
     let added = 0, updated = 0, logged = 0, vendors = 0;
     // Everything is collected first and written in one pass per table (saveMany re-reads once at the end).
     // Adding one row at a time re-read the whole register after each row: a real schedule took about 30 minutes (Tim, test 49).
-    const tsaRows = [], changeRows = [], tpcRows = [];
+    const newFees = [], tsaRows = [], changeRows = [], tpcRows = [];
     for (const x of news) {
       const libId = choices[`lib:${x.ref}`] ?? libraryMatch(x.name, x.desc, lib);
       const prov = ent(x.provRaw, x.provJ), recip = ent(x.recipRaw, x.recipJ);
@@ -287,9 +297,12 @@ export async function openTsaImport(ctx) {
     // a new version: apply the changes (when chosen) and log each one
     if (mode === 'update') {
       for (const x of items.filter((i) => i.hit && i.changes && i.changes.length)) {
-        const r = x.hit, ch = Object.fromEntries(x.changes.map((c) => [c.label, c.to]));
-        tsaRows.push({ i: r.i, changes: ch }); updated++;
+        const r = x.hit, fc = x.changes.find((c) => c.label === FEE), when = fc && hasFeeMonths(store) && num(r.get(FEE)) ? choices[`feefrom:${x.ref}`] : null, later = !!when && when !== 'start';
+        const ch = Object.fromEntries(x.changes.filter((c) => !(later && c === fc)).map((c) => [c.label, c.to]));
+        if (Object.keys(ch).length) tsaRows.push({ i: r.i, changes: ch }); updated++;
+        if (later) { const rep = Math.round((monthly(x) ?? fc.to) * 100) / 100 * (feeRate(store, r) || 1); newFees.push([r, Number(when), rep]); changeRows.push({ i: null, changes: feeRequest(store, r, Number(when), rep, { why: `From the seller's schedule${meta.file ? ` (${meta.file})` : ''}` }) }); logged++; }
         for (const c of x.changes) {
+          if (later && c === fc) continue;
           changeRows.push({ i: null, changes: { 'Request type': 'Change', 'TSA ID': String(r.get('TSA ID')), Title: `Schedule${meta.file ? ` ${meta.file}` : ''}: ${c.label.replace(' (key input)', '').toLowerCase()} changed`, 'Raised on': today,
             'Impact summary': c.text, Status: 'Implemented', Decision: 'Taken from the seller\'s schedule', 'Decision date': today } }); logged++;
         }
@@ -297,6 +310,7 @@ export async function openTsaImport(ctx) {
       const a = (meta.analysis && meta.analysis.gone) || [];
       for (const g of a) { const c = String(g.r.get('Comments') || ''); if (!/not in the schedule/i.test(c)) tsaRows.push({ i: g.r.i, changes: { Comments: `${c ? c + '. ' : ''}Review: not in the schedule${meta.file ? ` ${meta.file}` : ''} (${fmtDate(today)})` } }); }
     }
+    for (const [r, m, f] of newFees) await writeFee(store, r, m, f);
     if (tsaRows.length) await store.saveMany('tblTSA', tsaRows);
     if (changeRows.length) await store.saveMany('tblChange', changeRows);
     if (tpcRows.length) await store.saveMany('tblTPC', tpcRows);

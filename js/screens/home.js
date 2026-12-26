@@ -1,11 +1,12 @@
 // Home: the month at a glance, built live from the workbook.
-import { MONEY_TABLES } from '../findata.js?v=0.17.21.20261226020908';
-import { statusRows, statusNote } from '../rollreports.js?v=0.17.21.20261226020908';
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail, askReport, reportsAsk } from '../util.js?v=0.17.21.20261226020908';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate, needsConsent, consentOpen } from '../counts.js?v=0.17.21.20261226020908';
-import { readinessOf } from '../readiness.js?v=0.17.21.20261226020908';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.21.20261226020908';
-import * as C from '../connected.js?v=0.17.21.20261226020908';
+import { unrecordedBanner } from '../feechange.js?v=0.17.22.20261226184343';
+import { MONEY_TABLES } from '../findata.js?v=0.17.22.20261226184343';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.22.20261226184343';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail, askReport, reportsAsk } from '../util.js?v=0.17.22.20261226184343';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate, needsConsent, consentOpen } from '../counts.js?v=0.17.22.20261226184343';
+import { readinessOf } from '../readiness.js?v=0.17.22.20261226184343';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.22.20261226184343';
+import * as C from '../connected.js?v=0.17.22.20261226184343';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's
@@ -188,6 +189,7 @@ export default {
     const newRI = (ws) => ['tblRisks', 'tblIssues'].reduce((a, t) => a + store.records(t).filter((r) => r.get('Workstream') === ws && Number(r.get('Date raised')) >= periods[0]).length, 0);
     const wsList = h('section.card', { style: { flex: '1 1 320px' } },
       h('div', { style: { display: 'flex', alignItems: 'center', marginBottom: '8px' } }, h('h2.cap', { style: { flex: '1 1 auto' } }, `Workstream status · ${fmtMonth(periods[0])}`)),
+      unrecordedBanner(ctx),
       statusNote(store) ? h('div.banner.warn', { style: { marginBottom: '8px' } }, statusNote(store)) : null,
       cur.length ? cur.map((r) => {
         const ws = r.get('Workstream'), rag = r.get('RAG'), p = prev[ws];

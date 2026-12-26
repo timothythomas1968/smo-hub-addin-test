@@ -439,13 +439,13 @@
     "sec": "Dates (calculated)"
    },
    {
-    "k": "FeeRep",
-    "h": "Monthly fee (reporting currency)",
+    "k": "FeeNow",
+    "h": "Monthly fee now (reporting currency)",
     "t": "C",
     "f": "money",
     "dv": null,
-    "n": "",
-    "sec": "Cost"
+    "n": "The monthly fee in force today, before any extension mark-up. It is the fee at the start unless a new one was typed on the TSA Cost Tracker, on the Forecast row, in the month it started.",
+    "sec": "Money"
    },
    {
     "k": "DRAG",
@@ -605,8 +605,26 @@
     "t": "I",
     "f": "money",
     "dv": null,
-    "n": "KEY INPUT: the monthly fee from the TSA schedule, in the fee currency. TSA fees, the executive summary and the invoices all depend on it. Leave blank only if the fee is not a fixed amount, and explain in the fee basis note.",
+    "n": "KEY INPUT: the monthly fee at the start of the service, from the TSA schedule, in the fee currency. If the fee changes later, leave this as it is and type the new fee on the TSA Cost Tracker, in the month it starts. TSA fees, the executive summary and the invoices all depend on it. Leave blank only if the fee is not a fixed amount, and explain in the fee basis note.",
     "sec": "Cost"
+   },
+   {
+    "k": "FeeRep",
+    "h": "Monthly fee (reporting currency)",
+    "t": "C",
+    "f": "money",
+    "dv": null,
+    "n": "",
+    "sec": "Cost"
+   },
+   {
+    "k": "FeeChg",
+    "h": "Fee changes",
+    "t": "C",
+    "f": "text",
+    "dv": null,
+    "n": "Each new monthly fee typed on the TSA Cost Tracker and the month it starts (year-month = fee in the reporting currency, before mark-ups).",
+    "sec": "Money"
    },
    {
     "k": "FeeNote",
@@ -3536,6 +3554,62 @@
     "f": "money",
     "dv": null,
     "n": "What the agreed mark-up (or no charge) saves against the contract fees and mark-up.",
+    "sec": "Calculated"
+   },
+   {
+    "k": "FeeFrom",
+    "h": "New fee applies from",
+    "t": "I",
+    "f": "month",
+    "dv": {
+     "date": true
+    },
+    "n": "Fee change requests: the first month at the new fee, the same month as on the TSA Cost Tracker. The fees before and after are then filled in from the tracker.",
+    "sec": "Fee change"
+   },
+   {
+    "k": "OldFee",
+    "h": "Monthly fee before (reporting currency)",
+    "t": "D",
+    "f": "money",
+    "dv": null,
+    "n": "Suggested: the fee in force the month before, from the TSA Cost Tracker.",
+    "sec": "Fee change"
+   },
+   {
+    "k": "NewFee",
+    "h": "New monthly fee (reporting currency)",
+    "t": "D",
+    "f": "money",
+    "dv": null,
+    "n": "Suggested: the fee typed on the TSA Cost Tracker for that month.",
+    "sec": "Fee change"
+   },
+   {
+    "k": "FeeM",
+    "h": "Fee change month",
+    "t": "C",
+    "f": "month",
+    "dv": null,
+    "n": "",
+    "sec": "Calculated"
+   },
+   {
+    "k": "FeeOn",
+    "h": "Fee change recorded",
+    "t": "C",
+    "f": "text",
+    "dv": null,
+    "n": "",
+    "sec": "Calculated"
+   },
+   {
+    "k": "FeeAt",
+    "h": "Monthly fee in the months moved",
+    "t": "C",
+    "f": "money",
+    "dv": null,
+    "n": "",
     "sec": "Calculated"
    }
   ]

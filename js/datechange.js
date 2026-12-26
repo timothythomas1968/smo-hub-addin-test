@@ -3,9 +3,11 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.21.20261226020908';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.21.20261226020908';
-import { ptOn, markupRule } from './findata.js?v=0.17.21.20261226020908';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.22.20261226184343';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.22.20261226184343';
+import { ptOn, markupRule } from './findata.js?v=0.17.22.20261226184343';
+import { feeRule } from './fees.js?v=0.17.22.20261226184343';
+import { openFeeChange } from './feechange.js?v=0.17.22.20261226184343';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -29,14 +31,14 @@ export function impactOf(store, rec, from, to) {
   if (!from || !to || from === to) return out;
   out.months = monthsBetween(from, to);
   // the fees for the months added or removed, with the contract's extension mark-ups (as the Cost Tracker; 9 Dec 2026)
-  const fee = num(rec.get('Monthly fee (reporting currency)')), mks = num(rec.get('Mark-up starts')), MK = markupRule(store);
+  const feeAt = feeRule(rec), mks = num(rec.get('Mark-up starts')), MK = markupRule(store);
   const ms = (d) => { const x = fromSerial(d); return Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), 1) / 864e5 + 25569; };
   // a month is charged when it starts before the exit, as on the Cost Tracker: so count the first days of months between the two dates
   const a = Math.min(from, to), b = Math.max(from, to), lo = ms(a) === a ? a : (() => { const x = fromSerial(a); return Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 1) / 864e5 + 25569; })();
   const k = lo < b ? monthsBetween(lo, b) + (ms(b) === b ? 0 : 1) : 0;
   out.feeMonths = Math.sign(to - from) * k;
   let plain = 0, marked = 0;
-  for (let i = 0; i < k; i++) { const x = fromSerial(lo); const m = Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + i, 1) / 864e5 + 25569; plain += fee; marked += fee * MK.contract(m, mks); }
+  for (let i = 0; i < k; i++) { const x = fromSerial(lo); const m = Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + i, 1) / 864e5 + 25569; const fee = feeAt(m); plain += fee; marked += fee * MK.contract(m, mks); }
   const sign = Math.sign(to - from), whole = fromSerial(from).getUTCDate() === fromSerial(to).getUTCDate() && out.months !== 0;
   out.fees = sign * marked; out.plain = sign * plain; out.markup = sign * (marked - plain);
   const later = to > from;
@@ -236,6 +238,11 @@ export function openDecision(ctx, cr) {
         else msg = ok ? 'Approved. Change the answer on Start Here.' : 'Rejected. The set-up answer stays as it was.';
       } else if (type === 'Date change') msg = ok ? `Approved. ${await applyApprovedDate(store, cr) || 'Change the date on its register.'}` : 'Rejected. The date stays as it was.';
       back.remove();
+      if (type === 'Fee change' && ok) {   // agreed: now put it on the TSA Cost Tracker, from its month
+        const svc = store.records('tblTSA').find((r) => r.get('TSA ID') === cr.get('TSA ID')), now = store.records('tblChange').find((r) => r.i === cr.i);
+        ctx.rerender();
+        if (svc) { toast('Approved. Now pick the month the new fee starts.'); openFeeChange(ctx, svc, { cr: now || cr }); return; }
+      }
       toast(msg);
       ctx.rerender();
     } catch (e) { toast('Could not record it: ' + (e.message || e), true); }

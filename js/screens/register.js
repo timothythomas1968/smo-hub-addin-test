@@ -1,9 +1,11 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.17.21.20261226020908';
-import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam } from '../util.js?v=0.17.21.20261226020908';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.17.21.20261226020908';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.21.20261226020908';
-import { buildForm } from '../form.js?v=0.17.21.20261226020908';
+import { openTsaImport } from '../tsaimport.js?v=0.17.22.20261226184343';
+import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam, fmtMonth, discardTyped } from '../util.js?v=0.17.22.20261226184343';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.17.22.20261226184343';
+import { feeNow, feeChanges, hasFeeMonths, TRACKER, FIRST_ROW } from '../fees.js?v=0.17.22.20261226184343';
+import { openFeeChange, askWhichFee, unrecordedBanner, keepBilled } from '../feechange.js?v=0.17.22.20261226184343';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.22.20261226184343';
+import { buildForm } from '../form.js?v=0.17.22.20261226184343';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);
@@ -24,7 +26,7 @@ const TABS = {
 };
 
 export default {
-  tables: [T, 'tblChange', 'tblPlan', 'tblPassThrough'],
+  tables: [T, 'tblChange', 'tblPlan', 'tblPassThrough', 'tblInvoices'],
   render(ctx) {
     const { store, arg } = ctx;
     const lead = !!ctx.connected;   // the leads' page: read-only (Tim, 14 Dec 2026)
@@ -80,6 +82,7 @@ export default {
         h('button.btn', { type: 'button', 'data-leaves': '', title: 'Ask for a change to this service: dates, fees, scope or service levels', onclick: () => ctx.go('request', { tsa: sel ? sel.get('TSA ID') : '' }) }, 'Request a change'),
         lead ? null : h('button.btn', { type: 'button', onclick: () => openTsaImport(ctx), title: "Bring in the seller's TSA schedule, or a new version of it, from Excel or a .csv file" }, 'Import the schedule'),
         lead ? null : h('button.btn.btn-primary', { type: 'button', onclick: () => { ui.adding = true; ui.sel = null; rerender(); } }, '+ Add a service')),
+      unrecordedBanner(ctx),
       h('div.filters',
         h('label.sr', { for: 'reg-q' }, 'Search services'),
         (() => {
@@ -107,7 +110,7 @@ export default {
             h('td.id', id, h('div.small.muted', { style: { fontWeight: 400 } }, r.get('Workstream'))),
             h('td', h('span', { style: { fontWeight: 600 } }, r.get('Service name')), r.get('Direction') === 'Reverse' ? h('span.small.muted', ' · reverse') : null),
             h('td.nowrap', fmtDate(r.get('Forecast exit date'))),
-            h('td.num', fmtMoney(r.get('Monthly fee (reporting currency)'), sym) || '–'),
+            h('td.num', fmtMoney(feeNow(store, r), sym) || '–'),
             h('td', h('div', { style: { display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start' } }, ragChip(r.get('Service delivery RAG'), 'Delivery'), ragChip(r.get('Exit readiness RAG'), 'Readiness'))),
             h('td', { style: { color: 'var(--heading)' } }, r.get('Status')));
           tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') tr.click(); });
@@ -159,6 +162,18 @@ function detailPanel(ctx, rec) {
       const end = toSerial(new Date(Date.UTC(closed.getUTCFullYear() + 5, closed.getUTCMonth(), 1)));
       if (f0 > end) { toast(`The Hub's figures run for five years from closing, to ${fmtDate(end)}. Give an exit date no later than that.`, true); return; }
     }
+    // the fee box is the fee at the start: a new fee agreed later belongs to its month, or every month already invoiced changes too (Tim, 26 Dec 2026)
+    const K = 'Monthly fee (key input)', f2 = Number(ch[K]), f9 = Number(rec.get(K)) || 0, begun = (Number(rec.get('Service start')) || Number(store.names.CloseDate) || 0) <= asOf(store.names);
+    if (K in ch && hasFeeMonths(store) && f9 && f2 !== f9 && begun) {
+      const a = await askWhichFee(store, rec, f2); if (!a) return;
+      if (a === 'fix') await keepBilled(store, rec, 0).catch(() => {});
+      if (a === 'change') {
+        delete ch[K]; delete ui.pending[K];
+        if (Object.keys(ch).length) await store.save(T, rec.i, ch, { was });
+        ui.pending = {}; ui.was = {}; discardTyped(); await ctx.rerender();
+        openFeeChange(ctx, store.records(T).find((r) => r.i === rec.i) || rec, { fee: f2 }); return;
+      }
+    }
     try {
       const n = await store.save(T, rec.i, ch, { was });
       ui.pending = {}; ui.was = {};
@@ -194,6 +209,15 @@ function detailPanel(ctx, rec) {
         h('span.chip.Amber', cr.get('Status') || 'Pending'),
         h('span.small', { style: { flex: '1 1 200px' } }, `${cr.get('CR ID')} → ${fmtDate(cr.get('Proposed exit date'))} · ${cr.get('Approval forum') || 'forum to pick'}`),
         h('button.btn.btn-sm', { type: 'button', onclick: () => openDecision(ctx, cr) }, 'Record decision'))));
+  }
+  if (ui.tab === 'Costs' && hasFeeMonths(store)) {   // the fee month by month (Tim, 26 Dec 2026)
+    const sym = store.names.CcySym || '', list = feeChanges(rec);
+    exitBox = h('div.card', { style: { padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '6px', background: 'var(--page)' } },
+      h('div', h('b', `Monthly fee now: ${fmtMoney(feeNow(store, rec), sym) || '–'}`), list.length ? null : h('span.small.muted', ' (no change since the start)')),
+      list.map((c) => h('div.small', `${fmtMoney(c.fee, sym)} a month from ${fmtMonth(c.m)}`)),
+      h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, h('button.btn', { type: 'button', onclick: () => openFeeChange(ctx, rec), title: 'A new fee has been agreed: it applies from the month you pick to the end of the term, and is recorded on Change Requests' }, 'Change the fee'),
+        h('button.btn', { type: 'button', onclick: () => store.showRange(TRACKER, `G${FIRST_ROW + 2 * rec.i}:CE${FIRST_ROW + 2 * rec.i}`).catch((e) => toast(e.message, true)), title: 'Go to this service\'s Forecast row on the TSA Cost Tracker' }, 'Show its forecast row'),
+        h('span.small.muted', { style: { flex: '1 1 220px' } }, 'Or type the new fee on the TSA Cost Tracker, on this service\'s Forecast row, in the month it starts.')));
   }
   return h('aside.panel', { 'aria-label': 'Service details' },
     h('div.panel-head',

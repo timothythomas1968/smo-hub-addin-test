@@ -433,6 +433,24 @@
 "kw": "move reschedule date meeting calendar level 1 without panel"
 },
 {
+"title": "Change a service's fee",
+"text": "When the parties agree a new monthly fee: on the TSA Cost Tracker, find the service's Forecast row and type the new fee in the month it starts. It carries forward to the end of the term; earlier months keep the old fee. In the panel: TSA register, Costs tab, Change the fee, which also adds the change request and can update the service description. Without the panel, add a Fee change on Change Requests yourself: the service and New fee applies from; the old and new fees fill themselves in. To undo on the sheet, copy the forecast cell before it and paste it over the new fee.",
+"kind": "How to",
+"screen": "register",
+"screenLabel": "TSA register",
+"sheet": "TSA Cost Tracker",
+"kw": "fee price cost reduce increase decrease new amount monthly forecast reprice renegotiate"
+},
+{
+"title": "Move money from one service to another",
+"text": "Change both fees from the same month: lower one service's fee and raise the other's by the same amount, on their Forecast rows on the TSA Cost Tracker or with Change the fee (TSA register, Costs tab). Update both service descriptions if the scope moved too.",
+"kind": "How to",
+"screen": "register",
+"screenLabel": "TSA register",
+"sheet": "TSA Cost Tracker",
+"kw": "fee move transfer reallocate shift between services scope"
+},
+{
 "title": "Waive or reduce an extension mark-up",
 "text": "Change requests, Record decision on an Extend request: Extension mark-up: As in the contract, Mark-up waived (0%), Another rate, or No charge for these months (the extension months cost nothing). The Cost Tracker forecast, Finance and Home use the agreed rate for the extension months, and the Cost Tracker shows the total saved. Without the panel, type the rate in the Mark-up agreed (%) column of Change Requests (0 = mark-up waived, -100% = no charge).",
 "kind": "How to",

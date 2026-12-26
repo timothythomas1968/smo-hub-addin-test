@@ -2,10 +2,11 @@
 // (cr_file_part.py) has a hidden Services sheet that the "Which service?" box lists; here the panel fills it with
 // "TSA ID name" for every service in the register and saves the result for the programme office to send to leads.
 // Nothing leaves the computer: the blank form comes with the add-in's own files, and the new file is saved to Downloads.
-import { unzip } from './xlsxread.js?v=0.17.21.20261226020908';
-import { zip } from './pptx.js?v=0.17.21.20261226020908';
-import { h, isUS, saveBlob, toast } from './util.js?v=0.17.21.20261226020908';
-import { exitOf } from './crform.js?v=0.17.21.20261226020908';
+import { feeNowOwn } from './fees.js?v=0.17.22.20261226184343';
+import { unzip } from './xlsxread.js?v=0.17.22.20261226184343';
+import { zip } from './pptx.js?v=0.17.22.20261226184343';
+import { h, isUS, saveBlob, toast } from './util.js?v=0.17.22.20261226184343';
+import { exitOf } from './crform.js?v=0.17.22.20261226184343';
 
 const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const COLS = 'ABCDEFGHI';   // the Services sheet's columns: keep in step with SV_HEAD in cr_file_part.py
@@ -84,7 +85,7 @@ async function saveForm(store, withFees) {
     if (!recs.length) { toast('The TSA register has no services yet.', true); return; }
     const num = (v) => (Number(v) ? Number(v) : '');
     const rows = recs.map((r) => [String(r.get('TSA ID')), String(r.get('Service name')), String(r.get('Service description') || ''),
-      exitOf(r) || '', withFees ? num(r.get('Monthly fee (key input)')) : '', withFees ? String(r.get('Fee currency') || '') : '',
+      exitOf(r) || '', withFees ? num(feeNowOwn(store, r)) : '', withFees ? String(r.get('Fee currency') || '') : '',
       String(r.get('Provider entity') || ''), String(r.get('Recipient entity') || '')]);
     const ed = isUS() ? 'US' : 'UK';
     const res = await fetch(`assets/forms/change-request-${ed}.xlsx`);
