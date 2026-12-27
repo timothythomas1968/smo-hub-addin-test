@@ -1,13 +1,15 @@
 // Change the reporting date: one dialog, opened from the title bar, Home or the workstream report.
 // The date lives in the name RD: typed in Home's title band since workbook v0.11 (before that, 'Consolidated WS Reporting'!B5).
 // It is written by name, so both work; every screen reports to its month.
-import { leaveMonth, enterMonth } from './rollreports.js?v=0.17.22.20261226184343';
-import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates, dateProblem, askYes, ed } from './util.js?v=0.17.22.20261226184343';
+import { leaveMonth, enterMonth } from './rollreports.js?v=0.17.23.20261227002021';
+import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates, dateProblem, askYes, ed } from './util.js?v=0.17.23.20261227002021';
 
 const monthNo = (n) => { const d = fromSerial(n); return d ? d.getUTCFullYear() * 12 + d.getUTCMonth() : 0; };
 
+let saving = false;   // a month being saved or opened: a second change waits for it
 /** after(): called once the date is saved and the workbook re-read. */
 export function openRDDialog(store, after) {
+  if (saving) { toast('The reporting date is still being changed. Wait for it to finish, then try again.', true); return; }
   document.querySelector('.modal-back')?.remove();
   const RD = Number(store.names.RD) || 0;
   const input = dateBox(RD, { 'aria-label': 'Reporting date' });
@@ -41,7 +43,7 @@ export function openRDDialog(store, after) {
     if (!v) { toast('Pick a date', true); return; }
     const knew = isBack && told; check(); if (isBack && (!knew || Date.now() - told < 120)) return;   // the warning has only just appeared (a date typed and entered in one go): it is read first
     if (isFar && !(await askYes('Outside the programme', ed(`${fmtDate(v)} is outside the programme's own dates. Is that the date you want?`), setBtn.textContent, 'Cancel', true))) return;   // X1-120
-    setBtn.disabled = true; busy = true; const no = back.querySelector('.btn:not(.btn-primary):not(.btn-sm)'); if (no) no.disabled = true;
+    if (busy || saving) return; setBtn.disabled = true; busy = saving = true; const no = back.querySelector('.btn:not(.btn-primary):not(.btn-sm)'); if (no) no.disabled = true;
     try {
       // a finished month is kept before the date moves on: its live rows still read as they did (P2-190, XF-055)
       let kept = 0;
@@ -56,9 +58,10 @@ if (RD && monthNo(v) !== monthNo(RD)) { setBtn.textContent = `Saving ${fmtMonth(
       busy = false; close();
       toast(`Reporting date set to ${fmtDate(v)}. Every screen now reports to ${monthly() ? '' : 'the '}${periodLabel(v)}.${kept ? ` ${fmtMonth(RD)} is saved in the history.` : ''}`);
       if (after) await after();
+      saving = false;
       // Connected level: leads and executives see the new period straight away (Tim, 4 Dec 2026)
-      import('./connected.js?v=0.17.22.20261226184343').then(async (C) => { if (!C.autoOn(C.connectConfig(store))) return; const line = C.autoLine(await C.autoPublish(store, 'new reporting date')); if (line) toast(line); }).catch(() => {});
-    } catch (e) { busy = false; if (no) no.disabled = false; setBtn.disabled = false; toast('Could not set the date: ' + (e.message || e), true); }
+      import('./connected.js?v=0.17.23.20261227002021').then(async (C) => { if (!C.autoOn(C.connectConfig(store))) return; const line = C.autoLine(await C.autoPublish(store, 'new reporting date')); if (line) toast(line); }).catch(() => {});
+    } catch (e) { busy = saving = false; if (no) no.disabled = false; setBtn.disabled = false; toast('Could not set the date: ' + (e.message || e), true); }
   });
   const back = h('div.modal-back', { onclick: (e) => { if (e.target === back) close(); } },
     h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Reporting date' },

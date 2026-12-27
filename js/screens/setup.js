@@ -1,7 +1,7 @@
 // Set-up wizard: the Start Here questions, the people in each role, the services marked in the Library,
 // and the letterhead, in five steps. Every answer is written straight to the workbook cell the sheets use.
-import { h, fmtDate, toast, monthly, unit, reportingDates, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName, askYes } from '../util.js?v=0.17.22.20261226184343';
-import { buildForm, personLabel } from '../form.js?v=0.17.22.20261226184343';
+import { h, fmtDate, toast, monthly, unit, reportingDates, isoToSerial, serialToIso, plural, ed, isUS, fieldBox, dateBox, team, fromSerial, asOf, readLogo, safeLogo, classLine, blockBadDate, blockBadNumber, officeName, askYes } from '../util.js?v=0.17.23.20261227002021';
+import { buildForm, personLabel } from '../form.js?v=0.17.23.20261227002021';
 
 const STEPS = [
   ['deal', 'The deal', ['About the programme', 'Key dates', 'Money']],
@@ -397,7 +397,7 @@ function servicesStep(ctx, lib, USE) {
       const live = store.has('tblTSA') && store.records('tblTSA').find((x) => (x.get('Library ID') && String(x.get('Library ID')) === String(r.get('Library ID'))) || String(x.get('Service name')).trim().toLowerCase() === String(r.get('Service')).trim().toLowerCase());
       if (live) {
         const back = h('div.modal-back', h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Take this service off?' }, h('h2', `Mark ${r.get('Service')} as not used?`),
-          h('p', `It is on the TSA register as ${live.get('TSA ID')}. Marking it Not used clears its row on the register, with its fees, dates and owners. If the service has ended, leave it marked and enter its actual exit date instead.`),
+          h('p', `It is on the TSA register as ${live.get('TSA ID')}. Marking it Not used clears its row on the register, with its fees, dates and owners. If the service has ended, leave it marked and enter its actual exit date instead. If fees have been changed on the TSA Cost Tracker, check the other services' fees there afterwards.`),
           h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, h('button.btn', { type: 'button', onclick: () => back.remove() }, 'Keep it'),
             h('button.btn', { type: 'button', style: { color: 'var(--r-fg)' }, onclick: () => { back.remove(); r.__sure = live; setUse(r, v); } }, 'Mark as not used'))));
         back.addEventListener('keydown', (e) => { if (e.key === 'Escape') back.remove(); });

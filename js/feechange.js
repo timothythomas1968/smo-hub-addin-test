@@ -1,11 +1,11 @@
 // Change the fee (Tim, 26 Dec 2026): the parties agree a new monthly fee from a month on. This does in one step what the programme office does
 // on the sheet: the new fee goes in that month's cell on the TSA Cost Tracker's Forecast row, where it carries forward to the end of the term;
 // a Fee change request records it, as already agreed; and the change log shows it. The service description can change with it.
-import { h, toast, fmtDate, fmtMonth, fmtMoney, plural, asOf, dateBox, isoToSerial, askYes } from './util.js?v=0.17.22.20261226184343';
-import { markupRule } from './findata.js?v=0.17.22.20261226184343';
-import { feeChanges, feeRule, feeRate, startFee, requestFor, hasFeeMonths, firstOfMonth, unrecorded, TRACKER, FIRST_ROW, FIRST_COL } from './fees.js?v=0.17.22.20261226184343';
-import { fromSerial, toSerial } from './util.js?v=0.17.22.20261226184343';
-import { colName } from './data.js?v=0.17.22.20261226184343';
+import { h, toast, fmtDate, fmtMonth, fmtMoney, plural, asOf, dateBox, isoToSerial, askYes } from './util.js?v=0.17.23.20261227002021';
+import { markupRule } from './findata.js?v=0.17.23.20261227002021';
+import { feeChanges, feeRule, feeRate, startFee, requestFor, hasFeeMonths, firstOfMonth, unrecorded, TRACKER, FIRST_ROW, FIRST_COL } from './fees.js?v=0.17.23.20261227002021';
+import { fromSerial, toSerial } from './util.js?v=0.17.23.20261227002021';
+import { colName } from './data.js?v=0.17.23.20261227002021';
 
 const num = (v) => Number(v) || 0;
 const addM = (m, k) => { const d = fromSerial(m); return toSerial(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + k, 1))); };
@@ -80,18 +80,27 @@ export async function removeFee(store, rec, m) {
   if (cr) await store.save('tblChange', cr.i, { Status: 'Withdrawn', Decision: 'The fee change was taken off the TSA Cost Tracker' });
 }
 
+/** A fee request already approved for this service whose fee has not been changed yet: the change completes it, rather than adding a second one. */
+export const agreedRequest = (store, id) => (store.has('tblChange') ? store.records('tblChange') : []).find((r) => r.get('Request type') === 'Fee change' && r.get('TSA ID') === id && r.get('Status') === 'Approved'
+  && !(num(r.get('New fee applies from')) && feeChanges(store.records('tblTSA').find((x) => x.get('TSA ID') === id)).some((c) => c.m === firstOfMonth(num(r.get('New fee applies from')))))) || null;
+
 /** "Change the fee" for one service. opts: cr (an approved Fee change request), fee (own currency), month; record: a change already typed on the tracker. */
 export function openFeeChange(ctx, rec, opts = {}) {
-  const { store } = ctx, n = store.names, sym = n.CcySym || '', id = rec.get('TSA ID'), cr = opts.cr || null, record = opts.record || null;
+  const { store } = ctx, n = store.names, sym = n.CcySym || '', id = rec.get('TSA ID'), cr = opts.cr || (opts.record ? null : agreedRequest(store, id)), record = opts.record || null;
   if (!hasFeeMonths(store)) { toast('This Hub holds one fee for the whole term. Bring your data into the latest Hub to change a fee part-way through.', true); return null; }
   const own = String(rec.get('Fee currency') || n.RepCcy || ''), rate = feeRate(store, rec), months = chargedMonths(store, rec);
   if (!months.length) { toast('Give the service a start and an exit date first, so the Hub knows which months it is charged for.', true); return null; }
   const T = asOf(n), wanted = record ? record.m : opts.month || (cr && num(cr.get('New fee applies from')) && firstOfMonth(num(cr.get('New fee applies from')))) || months.find((m) => m > T) || months[months.length - 1];
   const from = h('select', { 'aria-label': 'First month at the new fee', disabled: !!record }, months.map((m) => h('option', { value: m }, fmtMonth(m)))); from.value = String(months.includes(wanted) ? wanted : months[months.length - 1]);
-  const asked = cr ? Number(String(cr.get('Change to') || '').replace(/[^\d.]/g, '')) || '' : '';
+  // from an approved request: only what is certain is filled in. The fee and month from their own columns, or a "to" that is a figure and nothing
+  // else; words ("41,000 a month from Jan 2027", "36k") are shown for the user to read, never turned into a figure (Fable's C22, 26 Dec 2026)
+  const crM = cr && num(cr.get('New fee applies from')) ? firstOfMonth(num(cr.get('New fee applies from'))) : 0, crF = crM ? num(cr.get('New monthly fee (reporting currency)')) : 0;
+  const plain = cr ? /^\s*(?:[A-Z]{3}\s*)?[£$€]?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*(?:a|per|\/)?\s*(?:month)?\s*$/i.exec(String(cr.get('Change to') || '')) : null;
+  const inRep = !!crF && Math.abs(crF - feeRule(rec)(crM)) >= 0.005, asked = inRep ? crF : plain ? Number(plain[1].replace(/,/g, '') + (plain[2] || '')) : '';
+  if (cr && !crM && !opts.month) { from.prepend(h('option', { value: '' }, 'Pick the month…')); from.value = ''; }
   const fee = h('input', { type: 'number', min: '0', step: 'any', 'aria-label': 'New monthly fee', value: record ? round2(record.fee) : opts.fee ?? asked, disabled: !!record, style: { maxWidth: '150px' } });
   const ccys = [...new Set(record || !rate || own === n.RepCcy ? [n.RepCcy] : [own, n.RepCcy])];
-  const ccy = h('select', { 'aria-label': 'Currency' }, ccys.map((c) => h('option', { value: c }, c)));
+  const ccy = h('select', { 'aria-label': 'Currency' }, ccys.map((c) => h('option', { value: c }, c))); if (inRep) ccy.value = n.RepCcy;
   const why = h('textarea', { rows: 2, placeholder: 'For example: scope reduced, claims reporting no longer needed' });
   if (cr) why.value = [cr.get('Requested by') ? `Asked by ${cr.get('Requested by')}.` : '', cr.get('Reason for the change') || ''].filter(Boolean).join(' ');
   const forums = store.options({ h: 'Approval forum', t: 'I', dv: { name: 'L_Forum' } }) || [];
@@ -108,9 +117,10 @@ export function openFeeChange(ctx, rec, opts = {}) {
       out.replaceChildren(h('div', `Already on the TSA Cost Tracker: ${fmtMoney(before, sym)} a month until ${fmtMonth(addM(m, -1))}, then ${fmtMoney(record.fee, sym)} from ${fmtMonth(m)}. This adds the change request that records it.`)); return;
     }
     if (Number.isNaN(f)) { out.replaceChildren(h('div', 'Type the new fee to see what it does.')); return; }
+    if (!m) { out.replaceChildren(h('div', 'Pick the first month at the new fee to see what it does.')); return; }
     const im = feeImpact(store, rec, m, f), last = im.next ? addM(im.next, -1) : months[months.length - 1], mu = markupRule(store).mult(id, m, num(rec.get('Mark-up starts')));
     if (m > months[0]) L.push(`Up to ${fmtMonth(addM(m, -1))}: no change (${fmtMoney(im.before, sym)} a month in ${fmtMonth(addM(m, -1))}).`);
-    L.push(`${fmtMonth(m)} to ${fmtMonth(last)}: ${fmtMoney(f, sym)} a month${im.next ? `. From ${fmtMonth(im.next)} the change already on the tracker applies` : ', the end of the term'}.`);
+    L.push(`${m === last ? fmtMonth(m) : `${fmtMonth(m)} to ${fmtMonth(last)}`}: ${fmtMoney(f, sym)} a month${im.next ? `. From ${fmtMonth(im.next)} the change already on the tracker applies` : ', the end of the term'}.`);
     if (mu !== 1) L.push(mu ? `An extension mark-up of ${Math.round((mu - 1) * 1000) / 10}% is added on top in ${fmtMonth(m)}.` : `⚠ No charge was agreed for ${fmtMonth(m)} when the service was extended. This charges it.`);
     const t = im.total, inc = income(store, rec);
     L.push(!Math.round(t) ? 'This is the fee already in force.' : inc ? `${t > 0 ? 'Adds' : 'Removes'} ${fmtMoney(Math.abs(t), sym)} ${t > 0 ? 'to' : 'from'} the fees we receive over ${plural(im.months, 'month')}.` : `${t > 0 ? 'Adds' : 'Saves'} ${fmtMoney(Math.abs(t), sym)} ${t > 0 ? 'to' : 'in'} the fees we pay over ${plural(im.months, 'month')}.`);
@@ -122,6 +132,7 @@ export function openFeeChange(ctx, rec, opts = {}) {
   go.addEventListener('click', async () => {
     const m = num(from.value), f = record ? record.fee : rep();
     if (Number.isNaN(f) || f < 0) { toast('Type the new monthly fee', true); return; }
+    if (!m) { toast('Pick the first month at the new fee', true); return; }
     const d = isoToSerial(on.value); if (!d) { toast('Pick the date it was agreed', true); return; }
     if (!record && Math.abs(f - feeRule(rec)(m)) < 0.005) { toast(`${fmtMoney(f, sym)} is already the fee in ${fmtMonth(m)}.`, true); return; }
     const inv = record ? [] : invoicedFrom(store, rec, m);
@@ -145,6 +156,7 @@ export function openFeeChange(ctx, rec, opts = {}) {
     h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Change the fee', style: { maxWidth: '580px' } }, h('h2', record ? 'Record a fee change' : 'Change the fee'),
       h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
         h('p.small.muted', { style: { margin: 0 } }, `${id} ${rec.get('Service name')}. ${record ? '' : 'Use this when a new fee has been agreed. The months before it keep the fee they had. To move money between services, change each service\'s fee from the same month.'}`),
+        cr ? h('div.banner.info', { 'data-asked': '1' }, h('b', `${cr.get('CR ID') || 'The request'}: `), [cr.get('Title'), cr.get('What should change'), cr.get('Change from') ? `from ${cr.get('Change from')}` : '', cr.get('Change to') ? `to ${cr.get('Change to')}` : ''].filter(Boolean).join('. ')) : null,
         h('div.grid2', h('div.field', h('label.field-label', 'New monthly fee'), h('div', { style: { display: 'flex', gap: '6px' } }, fee, ccys.length > 1 ? ccy : h('span.small.muted', { style: { alignSelf: 'center' } }, ccys[0]))), h('div.field', h('label.field-label', 'First month at the new fee'), from)),
         out,
         h('div.field', h('label.field-label', 'Why'), why),
@@ -177,8 +189,8 @@ export function askWhichFee(store, rec, to) {
 
 /** A line for fees typed on the Cost Tracker that no change request records yet. null when there are none. */
 export function unrecordedBanner(ctx) {
-  if (ctx.connected) return null;
-  const list = unrecorded(ctx.store), sym = ctx.store.names.CcySym || ''; if (!list.length) return null;
+  if (ctx.connected) return '';
+  const list = unrecorded(ctx.store), sym = ctx.store.names.CcySym || ''; if (!list.length) return '';
   return h('div.banner.warn', { style: { marginBottom: '8px' }, 'data-fees': '1' }, h('b', `${plural(list.length, 'fee change')} on the TSA Cost Tracker ${list.length === 1 ? 'has' : 'have'} no change request yet.`),
     list.slice(0, 5).map((c) => h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' } }, h('span', { style: { flex: '1 1 auto' } }, `${c.rec.get('TSA ID')} ${c.rec.get('Service name')}: ${fmtMoney(c.fee, sym)} a month from ${fmtMonth(c.m)}`),
       h('button.btn.btn-sm', { type: 'button', onclick: () => openFeeChange(ctx, c.rec, { record: c }) }, 'Record it'))), list.length > 5 ? h('div.small', `and ${list.length - 5} more`) : null);

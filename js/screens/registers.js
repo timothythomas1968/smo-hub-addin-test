@@ -1,18 +1,19 @@
 // The other registers (0.10 item 2): one screen design, set up per table. A searchable list with status filters,
 // and the same edit panel as the TSA register, built from the workbook's column definitions (schema.json).
 // Each has a worksheet behind it, so the workbook still works without the add-in.
-import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.22.20261226184343';
-import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.22.20261226184343';
-import { buildForm, personLabel } from '../form.js?v=0.17.22.20261226184343';
-import { LIVE } from '../live.js?v=0.17.22.20261226184343';
-import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.22.20261226184343';
-import { openReview, isNew } from '../crreview.js?v=0.17.22.20261226184343';
-import { makeServicesForm } from '../crformfile.js?v=0.17.22.20261226184343';
-import { openCRImport } from '../crimport.js?v=0.17.22.20261226184343';
-import { openReportImport } from '../wrimport.js?v=0.17.22.20261226184343';
-import * as CN from '../connected.js?v=0.17.22.20261226184343';
-import { requestLines } from '../crform.js?v=0.17.22.20261226184343';
-import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.22.20261226184343';
+import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.23.20261227002021';
+import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.23.20261227002021';
+import { buildForm, personLabel } from '../form.js?v=0.17.23.20261227002021';
+import { LIVE } from '../live.js?v=0.17.23.20261227002021';
+import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.23.20261227002021';
+import { openFeeChange, agreedRequest } from '../feechange.js?v=0.17.23.20261227002021';
+import { openReview, isNew } from '../crreview.js?v=0.17.23.20261227002021';
+import { makeServicesForm } from '../crformfile.js?v=0.17.23.20261227002021';
+import { openCRImport } from '../crimport.js?v=0.17.23.20261227002021';
+import { openReportImport } from '../wrimport.js?v=0.17.23.20261227002021';
+import * as CN from '../connected.js?v=0.17.23.20261227002021';
+import { requestLines } from '../crform.js?v=0.17.23.20261227002021';
+import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.23.20261227002021';
 
 /** cfg: t (table), title, lede, id (ID column), name (title column), cols [[header, label, kind]], status (column),
  *  search [headers], use (set-up answer that switches the module on), late(r, T) for the "Overdue" filter. */
@@ -232,7 +233,9 @@ export const changes = registerScreen({
   // New: the programme office's review. Then the forum's decision on anything waiting (exit date changes also from the TSA register)
   actions: (ctx, rec) => (isNew(rec) ? [h('button.btn', { type: 'button', style: { background: 'var(--a-bg)' }, onclick: () => openReview(ctx, rec), title: requestLines(rec).join(' ') }, 'Review')]
     : OPEN_CR.test(String(rec.get('Status'))) && String(rec.get('Request type')) !== 'Forecast change'
-      ? h('button.btn', { type: 'button', onclick: () => openDecision(ctx, rec) }, 'Record decision') : null)
+      ? h('button.btn', { type: 'button', onclick: () => openDecision(ctx, rec) }, 'Record decision')
+      : rec.get('Request type') === 'Fee change' && rec.get('Status') === 'Approved' && ctx.store.has('tblTSA') && ctx.store.records('tblTSA').some((x) => x.get('TSA ID') === rec.get('TSA ID') && (agreedRequest(ctx.store, x.get('TSA ID')) || {}).i === rec.i)
+        ? h('button.btn', { type: 'button', title: 'Approved, and the fee has not been changed yet', onclick: () => openFeeChange(ctx, ctx.store.records('tblTSA').find((x) => x.get('TSA ID') === rec.get('TSA ID')), { cr: rec }) }, 'Change the fee') : null)
 });
 export const invoices = registerScreen({
   t: 'tblInvoices', title: 'Invoices log', one: 'an invoice', id: 'Invoice ID', name: 'Their invoice number', status: 'Status', live: 'Service month', use: 'Use_INV',

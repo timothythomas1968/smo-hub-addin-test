@@ -6,22 +6,22 @@
 // status updates (plan items, consents: leadedits.js) back as items on the submissions list; nothing is written to the Hub
 // from here, and nothing is kept on the web host. The plans, the TSA register, RAID and third parties open on the lead's
 // own workstream, with "All workstreams" beside it (Tim, 14 Dec 2026).
-import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.22.20261226184343';
-import { plainName, revealPanel, h, toast, markPlace, fmtDate, setEdition, ed, team, theTeam, localSerial, isoToSerial, installGuards, keepSplash, endSplash } from './util.js?v=0.17.22.20261226184343';
-import { GraphSource, Store } from './data.js?v=0.17.22.20261226184343';
-import myreport from './screens/myreport.js?v=0.17.22.20261226184343';
-import request from './screens/request.js?v=0.17.22.20261226184343';
-import execSummary from './screens/exec.js?v=0.17.22.20261226184343';
-import finance from './screens/finance.js?v=0.17.22.20261226184343';
-import plan from './screens/plan.js?v=0.17.22.20261226184343';
-import register from './screens/register.js?v=0.17.22.20261226184343';
-import raid from './screens/raid.js?v=0.17.22.20261226184343';
-import { day1, f100 } from './screens/checklist.js?v=0.17.22.20261226184343';
-import { thirdparties } from './screens/registers.js?v=0.17.22.20261226184343';
-import { mhome, mine, agenda, raise, decisions, people } from './screens/mobile.js?v=0.17.22.20261226184343';
-import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.17.22.20261226184343';
-import { pendingText } from './leadedits.js?v=0.17.22.20261226184343';
-import { requestLines } from './crform.js?v=0.17.22.20261226184343';
+import { SITE_DEFAULTS } from './siteconfig.js?v=0.17.23.20261227002021';
+import { plainName, revealPanel, h, toast, markPlace, fmtDate, setEdition, ed, team, theTeam, localSerial, isoToSerial, installGuards, keepSplash, endSplash } from './util.js?v=0.17.23.20261227002021';
+import { GraphSource, Store } from './data.js?v=0.17.23.20261227002021';
+import myreport from './screens/myreport.js?v=0.17.23.20261227002021';
+import request from './screens/request.js?v=0.17.23.20261227002021';
+import execSummary from './screens/exec.js?v=0.17.23.20261227002021';
+import finance from './screens/finance.js?v=0.17.23.20261227002021';
+import plan from './screens/plan.js?v=0.17.23.20261227002021';
+import register from './screens/register.js?v=0.17.23.20261227002021';
+import raid from './screens/raid.js?v=0.17.23.20261227002021';
+import { day1, f100 } from './screens/checklist.js?v=0.17.23.20261227002021';
+import { thirdparties } from './screens/registers.js?v=0.17.23.20261227002021';
+import { mhome, mine, agenda, raise, decisions, people } from './screens/mobile.js?v=0.17.23.20261227002021';
+import { PUBLISHED, fromLeadsAddress } from './connected.js?v=0.17.23.20261227002021';
+import { pendingText } from './leadedits.js?v=0.17.23.20261227002021';
+import { requestLines } from './crform.js?v=0.17.23.20261227002021';
 
 // The views, in the order of the row of buttons. On a phone-width screen the row becomes a bar at the foot of the screen with
 // Home, My items, Report and TSAs (the TSA register), and More for the rest (Tim, 14 Dec 2026: personal devices). Which layout shows
@@ -89,7 +89,7 @@ async function start() {
   keepSplash();
   say('Opening TransitionSuite…');
   try {
-    const schema = await (await fetch('data/schema.json?v=0.17.22.20261226184343')).json();
+    const schema = await (await fetch('data/schema.json?v=0.17.23.20261227002021')).json();
     const g = await client();
     // A browser blocks a sign-in pop-up that a page opens by itself: in a web page, sign in from a button click.
     if (g.host && g.host.kind === 'web' && !g.signedIn) {

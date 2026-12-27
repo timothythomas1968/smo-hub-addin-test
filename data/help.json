@@ -442,6 +442,24 @@
 "kw": "fee price cost reduce increase decrease new amount monthly forecast reprice renegotiate"
 },
 {
+"title": "Take a fee change off, or put a fee right",
+"text": "In the panel: TSA register, Costs tab, Change the fee, then Take it off beside the change. The earlier fee carries forward again and the change request is marked Withdrawn. On the sheet: copy the forecast cell before it on the TSA Cost Tracker and paste it over the typed fee. Changing a month that was already invoiced is allowed: the Hub warns you, the invoice stays as it was billed, and the Invoices log shows the difference.",
+"kind": "How to",
+"screen": "register",
+"screenLabel": "TSA register",
+"sheet": "TSA Cost Tracker",
+"kw": "undo reverse fee change take it off withdrawn invoiced month wrong fee"
+},
+{
+"title": "Data quality: fee change with no change request (DQ-51) or a forecast cell that is ignored (DQ-52)",
+"text": "DQ-51: a new fee was typed on the TSA Cost Tracker and nothing on Change Requests records it. In the panel, Home and the TSA register offer Record it; on the sheet, add a Fee change with the service and New fee applies from. DQ-52: a forecast cell was cleared, holds words, or is outside the months the service runs, so it does nothing. Copy the forecast cell before it and paste it over the red one.",
+"kind": "How to",
+"screen": "dq",
+"screenLabel": "Data quality",
+"sheet": "Data Quality",
+"kw": "DQ-51 DQ-52 red cell forecast ignored"
+},
+{
 "title": "Move money from one service to another",
 "text": "Change both fees from the same month: lower one service's fee and raise the other's by the same amount, on their Forecast rows on the TSA Cost Tracker or with Change the fee (TSA register, Costs tab). Update both service descriptions if the scope moved too.",
 "kind": "How to",

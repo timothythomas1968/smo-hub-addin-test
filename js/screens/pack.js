@@ -1,11 +1,11 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { statusRows, statusNote } from '../rollreports.js?v=0.17.22.20261226184343';
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.22.20261226184343';
-import { packDeck } from '../packdeck.js?v=0.17.22.20261226184343';
-import { financeData, MONEY_TABLES } from '../findata.js?v=0.17.22.20261226184343';
-import { countTests, serviceCounts, COUNT_RULES, feeSides, needsConsent, consentOpen, exitText, expectedNote } from '../counts.js?v=0.17.22.20261226184343';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.22.20261226184343';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.23.20261227002021';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.23.20261227002021';
+import { packDeck } from '../packdeck.js?v=0.17.23.20261227002021';
+import { financeData, MONEY_TABLES } from '../findata.js?v=0.17.23.20261227002021';
+import { countTests, serviceCounts, COUNT_RULES, feeSides, needsConsent, consentOpen, exitText, expectedNote } from '../counts.js?v=0.17.23.20261227002021';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.23.20261227002021';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [

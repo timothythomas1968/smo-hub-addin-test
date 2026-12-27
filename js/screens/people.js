@@ -2,8 +2,8 @@
 // Click a cell and type; Tab moves along, Enter moves down. Each row saves when you leave it (only the cells you changed).
 // The empty row at the bottom adds a person. "Paste from Excel" adds or updates several people at once, after a preview.
 // The full edit panel (stakeholder analysis, forums) is one click away for the rarely used columns.
-import { h, toast, ed, askUnsaved } from '../util.js?v=0.17.22.20261226184343';
-import { PEOPLE_CFG, editPanel, removeRecord, OWNED } from './registers.js?v=0.17.22.20261226184343';
+import { h, toast, ed, askUnsaved } from '../util.js?v=0.17.23.20261227002021';
+import { PEOPLE_CFG, editPanel, removeRecord, OWNED } from './registers.js?v=0.17.23.20261227002021';
 
 const T = 'tblPeople';
 // [header, label, kind, width]

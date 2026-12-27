@@ -1,11 +1,11 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.17.22.20261226184343';
-import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam, fmtMonth, discardTyped } from '../util.js?v=0.17.22.20261226184343';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.17.22.20261226184343';
-import { feeNow, feeChanges, hasFeeMonths, TRACKER, FIRST_ROW } from '../fees.js?v=0.17.22.20261226184343';
-import { openFeeChange, askWhichFee, unrecordedBanner, keepBilled } from '../feechange.js?v=0.17.22.20261226184343';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.22.20261226184343';
-import { buildForm } from '../form.js?v=0.17.22.20261226184343';
+import { openTsaImport } from '../tsaimport.js?v=0.17.23.20261227002021';
+import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam, fmtMonth, discardTyped } from '../util.js?v=0.17.23.20261227002021';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.17.23.20261227002021';
+import { feeNow, feeChanges, hasFeeMonths, TRACKER, FIRST_ROW } from '../fees.js?v=0.17.23.20261227002021';
+import { openFeeChange, askWhichFee, unrecordedBanner, keepBilled } from '../feechange.js?v=0.17.23.20261227002021';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.23.20261227002021';
+import { buildForm } from '../form.js?v=0.17.23.20261227002021';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);
@@ -103,14 +103,14 @@ export default {
     const table = h('div.tbl-wrap',
       h('table.grid',
         // Fits a half-screen panel (evaluation G): the workstream sits under the ID, and the two RAGs share a column.
-        h('thead', h('tr', ['TSA ID', 'Service', 'Forecast exit', 'Monthly fee', 'Delivery / readiness', 'Status'].map((c, i) => h('th', { style: i === 3 ? { textAlign: 'right' } : null }, c)))),
+        h('thead', h('tr', ['TSA ID', 'Service', 'Forecast exit', 'Monthly fee now', 'Delivery / readiness', 'Status'].map((c, i) => h('th', { style: i === 3 ? { textAlign: 'right' } : null }, c)))),
         h('tbody', rows.map((r) => {
           const id = r.get('TSA ID');
           const tr = h('tr.pick', { class: sel && sel.i === r.i ? 'sel' : null, tabindex: '0', onclick: () => { ui.sel = id; ui.adding = false; rerender(); } },
             h('td.id', id, h('div.small.muted', { style: { fontWeight: 400 } }, r.get('Workstream'))),
             h('td', h('span', { style: { fontWeight: 600 } }, r.get('Service name')), r.get('Direction') === 'Reverse' ? h('span.small.muted', ' · reverse') : null),
             h('td.nowrap', fmtDate(r.get('Forecast exit date'))),
-            h('td.num', fmtMoney(feeNow(store, r), sym) || '–'),
+            h('td.num', (feeNow(store, r) || feeChanges(r).length ? fmtMoney(feeNow(store, r), sym) : '') || '–'),
             h('td', h('div', { style: { display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start' } }, ragChip(r.get('Service delivery RAG'), 'Delivery'), ragChip(r.get('Exit readiness RAG'), 'Readiness'))),
             h('td', { style: { color: 'var(--heading)' } }, r.get('Status')));
           tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') tr.click(); });
