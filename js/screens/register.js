@@ -1,11 +1,11 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.17.24.20261227030947';
-import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam, fmtMonth, discardTyped } from '../util.js?v=0.17.24.20261227030947';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.17.24.20261227030947';
-import { feeNow, feeChanges, hasFeeMonths, TRACKER, FIRST_ROW } from '../fees.js?v=0.17.24.20261227030947';
-import { openFeeChange, askWhichFee, unrecordedBanner, keepBilled } from '../feechange.js?v=0.17.24.20261227030947';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.24.20261227030947';
-import { buildForm } from '../form.js?v=0.17.24.20261227030947';
+import { openTsaImport } from '../tsaimport.js?v=0.17.25.20261227052551';
+import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam, fmtMonth, discardTyped } from '../util.js?v=0.17.25.20261227052551';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.17.25.20261227052551';
+import { feeNow, feeChanges, hasFeeMonths, TRACKER, FIRST_ROW } from '../fees.js?v=0.17.25.20261227052551';
+import { openFeeChange, askWhichFee, unrecordedBanner, keepBilled } from '../feechange.js?v=0.17.25.20261227052551';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.25.20261227052551';
+import { buildForm } from '../form.js?v=0.17.25.20261227052551';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);

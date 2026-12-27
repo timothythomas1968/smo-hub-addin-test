@@ -1,11 +1,11 @@
 // Change the fee (Tim, 26 Dec 2026): the parties agree a new monthly fee from a month on. This does in one step what the programme office does
 // on the sheet: the new fee goes in that month's cell on the TSA Cost Tracker's Forecast row, where it carries forward to the end of the term;
 // a Fee change request records it, as already agreed; and the change log shows it. The service description can change with it.
-import { h, toast, fmtDate, fmtMonth, fmtMoney, plural, asOf, dateBox, isoToSerial, askYes } from './util.js?v=0.17.24.20261227030947';
-import { markupRule } from './findata.js?v=0.17.24.20261227030947';
-import { feeChanges, feeRule, feeRate, startFee, requestFor, hasFeeMonths, firstOfMonth, unrecorded, TRACKER, FIRST_ROW, FIRST_COL } from './fees.js?v=0.17.24.20261227030947';
-import { fromSerial, toSerial } from './util.js?v=0.17.24.20261227030947';
-import { colName } from './data.js?v=0.17.24.20261227030947';
+import { h, toast, fmtDate, fmtMonth, fmtMoney, plural, asOf, dateBox, isoToSerial, askYes } from './util.js?v=0.17.25.20261227052551';
+import { markupRule } from './findata.js?v=0.17.25.20261227052551';
+import { feeChanges, feeRule, feeRate, startFee, requestFor, hasFeeMonths, firstOfMonth, unrecorded, TRACKER, FIRST_ROW, FIRST_COL } from './fees.js?v=0.17.25.20261227052551';
+import { fromSerial, toSerial } from './util.js?v=0.17.25.20261227052551';
+import { colName } from './data.js?v=0.17.25.20261227052551';
 
 const num = (v) => Number(v) || 0;
 const addM = (m, k) => { const d = fromSerial(m); return toSerial(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + k, 1))); };
@@ -84,6 +84,13 @@ export async function removeFee(store, rec, m) {
 export const agreedRequest = (store, id) => (store.has('tblChange') ? store.records('tblChange') : []).find((r) => r.get('Request type') === 'Fee change' && r.get('TSA ID') === id && r.get('Status') === 'Approved'
   && !(num(r.get('New fee applies from')) && feeChanges(store.records('tblTSA').find((x) => x.get('TSA ID') === id)).some((c) => c.m === firstOfMonth(num(r.get('New fee applies from')))))) || null;
 
+/** The request in one line, for the user to read: its title, what should change (once), and "From x to y". */
+export function askedWords(cr) {
+  const t = (k) => String(cr.get(k) || '').trim().replace(/[.;,\s]+$/, ''), a = t('Title'), b = t('What should change'), f = t('Change from'), to = t('Change to'), low = (x) => x.toLowerCase();
+  const first = b && low(a).includes(low(b)) ? [a] : a && low(b).includes(low(a)) ? [b] : [a, b];
+  return [...first, f && to ? `From ${f} to ${to}` : f ? `From ${f}` : to ? `To ${to}` : ''].filter(Boolean).join('. ') + '.';
+}
+
 /** "Change the fee" for one service. opts: cr (an approved Fee change request), fee (own currency), month; record: a change already typed on the tracker. */
 export function openFeeChange(ctx, rec, opts = {}) {
   const { store } = ctx, n = store.names, sym = n.CcySym || '', id = rec.get('TSA ID'), cr = opts.cr || (opts.record ? null : agreedRequest(store, id)), record = opts.record || null;
@@ -97,7 +104,7 @@ export function openFeeChange(ctx, rec, opts = {}) {
   const crM = cr && num(cr.get('New fee applies from')) ? firstOfMonth(num(cr.get('New fee applies from'))) : 0, crF = cr ? num(cr.get('New monthly fee (reporting currency)')) : 0;
   const plain0 = cr ? /^\s*([A-Z]{3}\s*)?([£$€])?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s*(?:a|per|\/)?\s*(?:month)?\s*$/i.exec(String(cr.get('Change to') || '')) : null;
   // a bare year, or an amount in another currency than the service's, isn't a fee we can be sure of
-  const plain = plain0 && !(!plain0[2] && !plain0[1] && /^20\d\d$/.test(plain0[3]) && !plain0[4]) && (!plain0[1] || plain0[1].trim().toUpperCase() === own) && (!plain0[2] || ({ GBP: '£', EUR: '€' }[own] || '$') === plain0[2]) ? plain0 : null;
+  const plain = plain0 && !(!plain0[2] && !plain0[1] && /^20\d\d(\d{4})?$/.test(plain0[3]) && !plain0[4]) && (!plain0[1] || plain0[1].trim().toUpperCase() === own) && (!plain0[2] || ({ GBP: '£', EUR: '€' }[own] || '$') === plain0[2]) ? plain0 : null;
   const inRep = !!crF && (!crM || Math.abs(crF - feeRule(rec)(crM)) >= 0.005), asked = inRep ? crF : plain ? Number(plain[3].replace(/,/g, '') + (plain[4] || '')) : '';
   if (cr && !crM && !opts.month) { from.prepend(h('option', { value: '' }, 'Pick the month…')); from.value = ''; }
   const fee = h('input', { type: 'number', min: '0', step: 'any', 'aria-label': 'New monthly fee', value: record ? round2(record.fee) : opts.fee ?? asked, disabled: !!record, style: { maxWidth: '150px' } });
@@ -130,6 +137,7 @@ export function openFeeChange(ctx, rec, opts = {}) {
     out.replaceChildren(...L.map((x) => h('div', x)), ...(inv.length ? [h('div', { style: { color: 'var(--r-fg)', fontWeight: 600, marginTop: '4px' } }, `⚠ Already invoiced: ${inv.map((x) => fmtMonth(x)).join(', ')}. The invoice stays as it was billed, and the Invoices log will show the difference: agree a credit or a further charge.`)] : []));
   };
   [from, fee, ccy].forEach((el) => { el.addEventListener('input', show); el.addEventListener('change', show); });
+  const loaded = () => store.need(['tblInvoices', 'tblChange']).catch(() => {});
   const go = h('button.btn.btn-primary', { type: 'button' }, record ? 'Record it' : 'Change the fee');
   go.addEventListener('click', async () => {
     const m = num(from.value), f = record ? record.fee : rep();
@@ -137,6 +145,7 @@ export function openFeeChange(ctx, rec, opts = {}) {
     if (!m) { toast('Pick the first month at the new fee', true); return; }
     const d = isoToSerial(on.value); if (!d) { toast('Pick the date it was agreed', true); return; }
     if (!record && Math.abs(f - feeRule(rec)(m)) < 0.005) { toast(`${fmtMoney(f, sym)} is already the fee in ${fmtMonth(m)}.`, true); return; }
+    if (!record) { go.disabled = true; await loaded(); go.disabled = false; }
     const inv = record ? [] : invoicedFrom(store, rec, m);
     if (inv.length && !(await askYes('Change the fee for months already invoiced?', `${inv.map((x) => fmtMonth(x)).join(', ')} ${inv.length === 1 ? 'has' : 'have'} already been invoiced at the old fee. Do this only if the new fee was agreed for ${inv.length === 1 ? 'that month' : 'those months'} too. The invoices stay as they were billed.`, 'Yes, from ' + fmtMonth(m)))) return;
     go.disabled = true;
@@ -158,7 +167,7 @@ export function openFeeChange(ctx, rec, opts = {}) {
     h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Change the fee', style: { maxWidth: '580px' } }, h('h2', record ? 'Record a fee change' : 'Change the fee'),
       h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
         h('p.small.muted', { style: { margin: 0 } }, `${id} ${rec.get('Service name')}. ${record ? '' : 'Use this when a new fee has been agreed. The months before it keep the fee they had. To move money between services, change each service\'s fee from the same month.'}`),
-        cr ? h('div.banner.info', { 'data-asked': '1' }, h('b', `${cr.get('CR ID') || 'The request'}: `), [cr.get('Title'), cr.get('What should change'), cr.get('Change from') ? `from ${cr.get('Change from')}` : '', cr.get('Change to') ? `to ${cr.get('Change to')}` : ''].filter(Boolean).map((x) => String(x).trim().replace(/[.;,\s]+$/, '')).join('. ') + '.') : null,
+        cr ? h('div.banner.info', { 'data-asked': '1' }, h('b', `${cr.get('CR ID') || 'The request'}: `), askedWords(cr)) : null,
         h('div.grid2', h('div.field', h('label.field-label', 'New monthly fee'), h('div', { style: { display: 'flex', gap: '6px' } }, fee, ccys.length > 1 ? ccy : h('span.small.muted', { style: { alignSelf: 'center' } }, ccys[0]))), h('div.field', h('label.field-label', 'First month at the new fee'), from)),
         out,
         h('div.field', h('label.field-label', 'Why'), why),
@@ -173,6 +182,7 @@ export function openFeeChange(ctx, rec, opts = {}) {
   back.addEventListener('keydown', (e) => { if (e.key === 'Escape') back.remove(); });
   document.querySelector('.modal-back')?.remove(); document.body.appendChild(back);
   show(); if (!record) fee.focus();
+  loaded().then(() => { if (back.isConnected) show(); });   // the screen behind may not have read the invoices, so the window reads them itself (Fable's C24)
   return back;
 }
 
