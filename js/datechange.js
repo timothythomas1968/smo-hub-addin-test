@@ -3,11 +3,11 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.23.20261227002021';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.23.20261227002021';
-import { ptOn, markupRule } from './findata.js?v=0.17.23.20261227002021';
-import { feeRule } from './fees.js?v=0.17.23.20261227002021';
-import { openFeeChange } from './feechange.js?v=0.17.23.20261227002021';
+import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.24.20261227030947';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.24.20261227030947';
+import { ptOn, markupRule } from './findata.js?v=0.17.24.20261227030947';
+import { feeRule } from './fees.js?v=0.17.24.20261227030947';
+import { openFeeChange } from './feechange.js?v=0.17.24.20261227030947';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };

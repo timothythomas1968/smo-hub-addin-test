@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.23.20261227002021';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.23.20261227002021';
-import { LIVE } from './live.js?v=0.17.23.20261227002021';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.24.20261227030947';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.24.20261227030947';
+import { LIVE } from './live.js?v=0.17.24.20261227030947';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
@@ -1031,6 +1031,7 @@ export class Store {
 
   async writeLog(entries, where, tries = {}) {
     if (!entries || !entries.length) return;
+    if (typeof document !== 'undefined' && entries.some((e) => (e.where || where) === 'TSA Register')) document.dispatchEvent(new Event('ts-fees'));   // app.js: the fees it compares with are read again
     try {
       // read once, then kept up to date here (only the panel writes the log), so a save doesn't re-read 3,000 rows
       if (!this.t.tblChangeLog) await this.need(['tblChangeLog']).catch(() => {});

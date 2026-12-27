@@ -3,12 +3,12 @@
 // and Who's who. (Services was dropped for the TSA register, Tim, 14 Dec 2026.) They run on the leads' page only (Teams tab or web page, phone,
 // tablet or computer); the layout follows the screen's width, not the device. Nothing here writes to the Hub: a raised
 // risk or issue is sent as a submission, which the panel brings into RAID as New (Import reports).
-import { plainName, h, toast, fmtDate, ed, theTeam, asOf, dateBox, isoToSerial, fieldBox } from '../util.js?v=0.17.23.20261227002021';
-import { reportsIn } from '../counts.js?v=0.17.23.20261227002021';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.23.20261227002021';
-import { events, TYPES } from './dates.js?v=0.17.23.20261227002021';
-import { reportedStatus } from '../leadedits.js?v=0.17.23.20261227002021';
-import { sentReports } from './myreport.js?v=0.17.23.20261227002021';
+import { plainName, h, toast, fmtDate, ed, theTeam, asOf, dateBox, isoToSerial, fieldBox } from '../util.js?v=0.17.24.20261227030947';
+import { reportsIn } from '../counts.js?v=0.17.24.20261227030947';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.24.20261227030947';
+import { events, TYPES } from './dates.js?v=0.17.24.20261227030947';
+import { reportedStatus } from '../leadedits.js?v=0.17.24.20261227030947';
+import { sentReports } from './myreport.js?v=0.17.24.20261227030947';
 
 const num = (v) => Number(v) || 0;
 const norm = plainName;

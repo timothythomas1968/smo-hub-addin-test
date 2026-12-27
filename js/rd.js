@@ -1,8 +1,8 @@
 // Change the reporting date: one dialog, opened from the title bar, Home or the workstream report.
 // The date lives in the name RD: typed in Home's title band since workbook v0.11 (before that, 'Consolidated WS Reporting'!B5).
 // It is written by name, so both work; every screen reports to its month.
-import { leaveMonth, enterMonth } from './rollreports.js?v=0.17.23.20261227002021';
-import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates, dateProblem, askYes, ed } from './util.js?v=0.17.23.20261227002021';
+import { leaveMonth, enterMonth } from './rollreports.js?v=0.17.24.20261227030947';
+import { h, toast, fmtDate, fmtMonth, serialToIso, isoToSerial, fromSerial, dateBox, unit, monthly, periodLabel, reportingDates, dateProblem, askYes, ed } from './util.js?v=0.17.24.20261227030947';
 
 const monthNo = (n) => { const d = fromSerial(n); return d ? d.getUTCFullYear() * 12 + d.getUTCMonth() : 0; };
 
@@ -60,7 +60,7 @@ if (RD && monthNo(v) !== monthNo(RD)) { setBtn.textContent = `Saving ${fmtMonth(
       if (after) await after();
       saving = false;
       // Connected level: leads and executives see the new period straight away (Tim, 4 Dec 2026)
-      import('./connected.js?v=0.17.23.20261227002021').then(async (C) => { if (!C.autoOn(C.connectConfig(store))) return; const line = C.autoLine(await C.autoPublish(store, 'new reporting date')); if (line) toast(line); }).catch(() => {});
+      import('./connected.js?v=0.17.24.20261227030947').then(async (C) => { if (!C.autoOn(C.connectConfig(store))) return; const line = C.autoLine(await C.autoPublish(store, 'new reporting date')); if (line) toast(line); }).catch(() => {});
     } catch (e) { busy = saving = false; if (no) no.disabled = false; setBtn.disabled = false; toast('Could not set the date: ' + (e.message || e), true); }
   });
   const back = h('div.modal-back', { onclick: (e) => { if (e.target === back) close(); } },

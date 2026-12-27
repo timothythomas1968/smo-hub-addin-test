@@ -1,11 +1,11 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.17.23.20261227002021';
-import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam, fmtMonth, discardTyped } from '../util.js?v=0.17.23.20261227002021';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.17.23.20261227002021';
-import { feeNow, feeChanges, hasFeeMonths, TRACKER, FIRST_ROW } from '../fees.js?v=0.17.23.20261227002021';
-import { openFeeChange, askWhichFee, unrecordedBanner, keepBilled } from '../feechange.js?v=0.17.23.20261227002021';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.23.20261227002021';
-import { buildForm } from '../form.js?v=0.17.23.20261227002021';
+import { openTsaImport } from '../tsaimport.js?v=0.17.24.20261227030947';
+import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam, fmtMonth, discardTyped } from '../util.js?v=0.17.24.20261227030947';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.17.24.20261227030947';
+import { feeNow, feeChanges, hasFeeMonths, TRACKER, FIRST_ROW } from '../fees.js?v=0.17.24.20261227030947';
+import { openFeeChange, askWhichFee, unrecordedBanner, keepBilled } from '../feechange.js?v=0.17.24.20261227030947';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.24.20261227030947';
+import { buildForm } from '../form.js?v=0.17.24.20261227030947';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);
@@ -213,7 +213,7 @@ function detailPanel(ctx, rec) {
   if (ui.tab === 'Costs' && hasFeeMonths(store)) {   // the fee month by month (Tim, 26 Dec 2026)
     const sym = store.names.CcySym || '', list = feeChanges(rec);
     exitBox = h('div.card', { style: { padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '6px', background: 'var(--page)' } },
-      h('div', h('b', `Monthly fee now: ${fmtMoney(feeNow(store, rec), sym) || '–'}`), list.length ? null : h('span.small.muted', ' (no change since the start)')),
+      h('div', h('b', `Monthly fee now: ${(feeNow(store, rec) || list.length ? fmtMoney(feeNow(store, rec), sym) : '') || '–'}`), list.length ? null : h('span.small.muted', ' (no change since the start)')),
       list.map((c) => h('div.small', `${fmtMoney(c.fee, sym)} a month from ${fmtMonth(c.m)}`)),
       h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, h('button.btn', { type: 'button', onclick: () => openFeeChange(ctx, rec), title: 'A new fee has been agreed: it applies from the month you pick to the end of the term, and is recorded on Change Requests' }, 'Change the fee'),
         h('button.btn', { type: 'button', onclick: () => store.showRange(TRACKER, `G${FIRST_ROW + 2 * rec.i}:CE${FIRST_ROW + 2 * rec.i}`).catch((e) => toast(e.message, true)), title: 'Go to this service\'s Forecast row on the TSA Cost Tracker' }, 'Show its forecast row'),

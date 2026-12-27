@@ -38,7 +38,7 @@
 },
 {
 "title": "Record a decision on a change request",
-"text": "Change requests: pick the request, set its decision and date. For a date change, Record decision moves the planned exit date to the approved one.",
+"text": "Change requests: pick the request, set its decision and date. For a date change, Record decision moves the planned exit date to the approved one. For a fee change, it opens Change the fee, so you can check the new fee and pick the month it starts.",
 "kind": "How to",
 "screen": "changes",
 "screenLabel": "Change requests",
@@ -458,6 +458,15 @@
 "screenLabel": "Data quality",
 "sheet": "Data Quality",
 "kw": "DQ-51 DQ-52 red cell forecast ignored"
+},
+{
+"title": "Data quality: invoice no longer matches the fees (DQ-53), or its total was never typed (DQ-54)",
+"text": "DQ-53: the fees for a month already invoiced have changed since, usually because a fee was typed over on the TSA Register. If a new fee was agreed, put the old one back and type the new one on the TSA Cost Tracker, in the month it starts. If the invoice is right as it is, type a reason in Variance accepted. DQ-54: type the total from the invoice in Total billed, so it stays as it was billed.",
+"kind": "How to",
+"screen": "dq",
+"screenLabel": "Data quality",
+"sheet": "Data Quality",
+"kw": "DQ-53 DQ-54 invoice variance fee typed over already invoiced"
 },
 {
 "title": "Move money from one service to another",
