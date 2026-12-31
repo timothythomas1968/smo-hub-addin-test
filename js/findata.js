@@ -5,8 +5,8 @@
 // Fees are the monthly fee in force each month (fees.js: a changed fee applies from its month on), in the reporting currency, with the extension mark-ups from Start Here after a service's initial
 // term, as on the TSA Cost Tracker (Tim, 9 Dec 2026; before 0.13.6 the panel left them out). Months inside an approved
 // extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests) use that rate instead.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.17.26.20261231010405';
-import { feeRule, startFee, feeNow, requestFor } from './fees.js?v=0.17.26.20261231010405';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.17.27.20261231203608';
+import { feeRule, startFee, feeNow, requestFor } from './fees.js?v=0.17.27.20261231203608';
 
 const num = (v) => Number(v) || 0;
 const mdiff = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (x.getUTCFullYear() - y.getUTCFullYear()) * 12 + x.getUTCMonth() - y.getUTCMonth(); };

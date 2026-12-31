@@ -3,7 +3,7 @@
 // needed; grey = set-up, rarely needed. (Before 0.13.5 the panel hid all but the main sheets; Tim found himself unhiding
 // sheets to see them.) When the workbook opens, the panel shows any tab an earlier version hid and sets the colours, so a Hub
 // built before the colours changed gets them too. The Hub's own working sheets stay hidden.
-import { ed } from './util.js?v=0.17.26.20261231010405';
+import { ed } from './util.js?v=0.17.27.20261231203608';
 
 export const MAIN = ['Home', 'Contents', 'Calendar', 'TSA Register', 'TSA Cost Tracker', 'One-off Costs', 'Consolidated WS Reporting', 'RAID Summary',
   'Actions', 'Plan & Gantt', 'Readiness Interview'];
@@ -37,7 +37,6 @@ export const GROUPS = [
   ['Main sheets', [['Home', 'Where the programme office starts each day: this month\'s workflow, the health check and what is coming up.'],
     ['Overview', 'The programme on one page: exits, workstream status and every cost by year.'],
     ['Calendar', 'Every date in one calendar: click one to change it. Add your own dates below it.'],
-    ['Meetings', 'Every forum meeting, with the place to type a new date.'],
     ['TSA Register', 'Every service: owners, fees, exit dates, notice deadlines and RAG.'],
     ['TSA Cost Tracker', 'TSA fees by month, forecast and actual, against the fee cap.'],
     ['Pass-through Expenses', 'Costs passed on at cost, outside the TSA fees.'],
@@ -68,6 +67,7 @@ export const GROUPS = [
     ['Baselines', 'The agreed plans the reports measure against.'],
     ['Data Quality', 'What the Hub\'s own checks have found, and how to fix it.']]],
   ['Set-up', [['Start Here', 'The set-up questions, answered once.'],
+    ['Meetings', 'Every forum meeting, with the place to type a new date.'],
     ['Lists', 'Yours to fill in: workstreams, entities, currencies, forums and agreements.'],
     ['Library', 'The library of standard TSA services to start from.'],
     ['Standard Lists', 'Exit routes, roles, regulators, plan templates and drop-down values. Already filled in.'],

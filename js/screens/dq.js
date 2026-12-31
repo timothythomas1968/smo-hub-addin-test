@@ -1,7 +1,7 @@
 // Data quality: the Hub's own checks (the Data Quality sheet, one row for each that found something, from row 12; an older Hub lists every check: B check, C severity, D count, E what it looks for,
 // F where to look), in the panel. Checks that find something come first, errors before warnings. Fixing happens on the sheets
 // (or the panel screen for that register); this screen says what to fix and opens the check's row on the sheet.
-import { h, toast, plural } from '../util.js?v=0.17.26.20261231010405';
+import { h, toast, plural } from '../util.js?v=0.17.27.20261231203608';
 
 const SHEET = 'Data Quality', FIRST = 12, LAST = 80;
 const ui = { all: false };

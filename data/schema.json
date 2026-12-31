@@ -2558,28 +2558,6 @@
     "sec": "Risk"
    },
    {
-    "k": "WS",
-    "h": "Workstream",
-    "t": "D",
-    "f": "text",
-    "dv": {
-     "name": "L_WSP"
-    },
-    "n": "",
-    "sec": "Risk"
-   },
-   {
-    "k": "Owner",
-    "h": "Owner",
-    "t": "D",
-    "f": "text",
-    "dv": {
-     "name": "L_People"
-    },
-    "n": "",
-    "sec": "Risk"
-   },
-   {
     "k": "L",
     "h": "Likelihood (1-5)",
     "t": "I",
@@ -2614,6 +2592,17 @@
     "sec": "Assessment"
    },
    {
+    "k": "Owner",
+    "h": "Owner",
+    "t": "D",
+    "f": "text",
+    "dv": {
+     "name": "L_People"
+    },
+    "n": "",
+    "sec": "Assessment"
+   },
+   {
     "k": "Resp",
     "h": "Mitigation / response",
     "t": "I",
@@ -2638,7 +2627,18 @@
      ]
     },
     "n": "Suggested risks from the starter library show \"Suggested\": change to Open to adopt one, or Remove to drop it. Suggested items stay out of reports and checks.",
-    "sec": "Tracking"
+    "sec": "Assessment"
+   },
+   {
+    "k": "WS",
+    "h": "Workstream",
+    "t": "D",
+    "f": "text",
+    "dv": {
+     "name": "L_WSP"
+    },
+    "n": "",
+    "sec": "Assessment"
    },
    {
     "k": "Score",
@@ -2778,28 +2778,6 @@
     "sec": "Issue"
    },
    {
-    "k": "WS",
-    "h": "Workstream",
-    "t": "D",
-    "f": "text",
-    "dv": {
-     "name": "L_WSP"
-    },
-    "n": "",
-    "sec": "Issue"
-   },
-   {
-    "k": "Owner",
-    "h": "Owner",
-    "t": "D",
-    "f": "text",
-    "dv": {
-     "name": "L_People"
-    },
-    "n": "",
-    "sec": "Issue"
-   },
-   {
     "k": "Pri",
     "h": "Priority",
     "t": "D",
@@ -2815,17 +2793,6 @@
     "sec": "Tracking"
    },
    {
-    "k": "Raised",
-    "h": "Date raised",
-    "t": "I",
-    "f": "date",
-    "dv": {
-     "date": true
-    },
-    "n": "",
-    "sec": "Tracking"
-   },
-   {
     "k": "Due",
     "h": "Due date",
     "t": "D",
@@ -2834,6 +2801,31 @@
      "date": true
     },
     "n": "Suggested from the priority: 7, 14 or 30 days after raising.",
+    "sec": "Tracking"
+   },
+   {
+    "k": "Owner",
+    "h": "Owner",
+    "t": "D",
+    "f": "text",
+    "dv": {
+     "name": "L_People"
+    },
+    "n": "",
+    "sec": "Tracking"
+   },
+   {
+    "k": "XP",
+    "h": "Other party must act",
+    "t": "D",
+    "f": "text",
+    "dv": {
+     "list": [
+      "Y",
+      "N"
+     ]
+    },
+    "n": "",
     "sec": "Tracking"
    },
    {
@@ -2855,6 +2847,28 @@
     "sec": "Tracking"
    },
    {
+    "k": "WS",
+    "h": "Workstream",
+    "t": "D",
+    "f": "text",
+    "dv": {
+     "name": "L_WSP"
+    },
+    "n": "",
+    "sec": "Tracking"
+   },
+   {
+    "k": "Raised",
+    "h": "Date raised",
+    "t": "I",
+    "f": "date",
+    "dv": {
+     "date": true
+    },
+    "n": "",
+    "sec": "Tracking"
+   },
+   {
     "k": "Closed",
     "h": "Closed date",
     "t": "I",
@@ -2871,20 +2885,6 @@
     "t": "I",
     "f": "long",
     "dv": null,
-    "n": "",
-    "sec": "Tracking"
-   },
-   {
-    "k": "XP",
-    "h": "Other party must act",
-    "t": "D",
-    "f": "text",
-    "dv": {
-     "list": [
-      "Y",
-      "N"
-     ]
-    },
     "n": "",
     "sec": "Tracking"
    },
@@ -2975,45 +2975,21 @@
     "sec": "Decision"
    },
    {
+    "k": "Ctx",
+    "h": "Context",
+    "t": "I",
+    "f": "long",
+    "dv": null,
+    "n": "What the forum needs to know to decide.",
+    "sec": "Decision"
+   },
+   {
     "k": "TSA",
     "h": "TSA ID",
     "t": "I",
     "f": "text",
     "dv": {
      "name": "TSA_ID"
-    },
-    "n": "",
-    "sec": "Decision"
-   },
-   {
-    "k": "WS",
-    "h": "Workstream",
-    "t": "D",
-    "f": "text",
-    "dv": {
-     "name": "L_WSP"
-    },
-    "n": "",
-    "sec": "Decision"
-   },
-   {
-    "k": "Owner",
-    "h": "Owner",
-    "t": "D",
-    "f": "text",
-    "dv": {
-     "name": "L_People"
-    },
-    "n": "",
-    "sec": "Decision"
-   },
-   {
-    "k": "Forum",
-    "h": "Decided by",
-    "t": "D",
-    "f": "text",
-    "dv": {
-     "name": "L_Forum"
     },
     "n": "",
     "sec": "Decision"
@@ -3030,22 +3006,33 @@
     "sec": "Outcome"
    },
    {
+    "k": "Forum",
+    "h": "Decided by",
+    "t": "D",
+    "f": "text",
+    "dv": {
+     "name": "L_Forum"
+    },
+    "n": "",
+    "sec": "Outcome"
+   },
+   {
+    "k": "Owner",
+    "h": "Owner",
+    "t": "D",
+    "f": "text",
+    "dv": {
+     "name": "L_People"
+    },
+    "n": "",
+    "sec": "Outcome"
+   },
+   {
     "k": "Dec",
     "h": "Decision",
     "t": "I",
     "f": "long",
     "dv": null,
-    "n": "",
-    "sec": "Outcome"
-   },
-   {
-    "k": "DecOn",
-    "h": "Decided on",
-    "t": "I",
-    "f": "date",
-    "dv": {
-     "date": true
-    },
     "n": "",
     "sec": "Outcome"
    },
@@ -3061,6 +3048,28 @@
       "Made",
       "Withdrawn"
      ]
+    },
+    "n": "",
+    "sec": "Outcome"
+   },
+   {
+    "k": "WS",
+    "h": "Workstream",
+    "t": "D",
+    "f": "text",
+    "dv": {
+     "name": "L_WSP"
+    },
+    "n": "",
+    "sec": "Outcome"
+   },
+   {
+    "k": "DecOn",
+    "h": "Decided on",
+    "t": "I",
+    "f": "date",
+    "dv": {
+     "date": true
     },
     "n": "",
     "sec": "Outcome"
@@ -7234,6 +7243,33 @@
     "dv": null,
     "n": "Suggested: the summary from the workstream report, otherwise the key figures. Overwrite with two or three sentences on progress. When the month is final, paste values so the history stays as written.",
     "sec": "Status"
+   },
+   {
+    "k": "CRAG",
+    "h": "RAG, earlier month",
+    "t": "C",
+    "f": "text",
+    "dv": null,
+    "n": "The RAG for the month in Compare with, above.",
+    "sec": "Earlier month"
+   },
+   {
+    "k": "CSum",
+    "h": "Summary, earlier month",
+    "t": "C",
+    "f": "long",
+    "dv": null,
+    "n": "The summary for the month in Compare with, above.",
+    "sec": "Earlier month"
+   },
+   {
+    "k": "CNext",
+    "h": "Next steps, earlier month",
+    "t": "C",
+    "f": "long",
+    "dv": null,
+    "n": "What the workstream said it would do next, in the month in Compare with. Set it against this month's achievements.",
+    "sec": "Earlier month"
    },
    {
     "k": "Ach",

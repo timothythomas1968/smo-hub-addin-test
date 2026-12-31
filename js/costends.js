@@ -1,7 +1,7 @@
 // One-off cost lines whose Spend to month has passed with some of the estimate not spent (Tim, 23 Dec 2026). The forecast keeps the
 // unspent amount until the programme office says what happened, so the figures are never quietly too low. This says so and does it.
-import { h, toast, fmtMoney, fmtMonth, fromSerial, toSerial, plural } from './util.js?v=0.17.26.20261231010405';
-import { endedCosts } from './findata.js?v=0.17.26.20261231010405';
+import { h, toast, fmtMoney, fmtMonth, fromSerial, toSerial, plural } from './util.js?v=0.17.27.20261231203608';
+import { endedCosts } from './findata.js?v=0.17.27.20261231203608';
 
 const T = 'tblCostLines';
 const first = (s) => { const d = fromSerial(s); return toSerial(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))); };

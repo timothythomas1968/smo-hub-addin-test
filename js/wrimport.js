@@ -4,10 +4,10 @@
 // new risks, issues and decisions appear as they would after a paste. Several files can be picked at once.
 // The cells read are the report file's Export block A3:H30 (workbook/builder/wr_file_part.py); the paste area is L:S of each
 // section, from row s+5 (wr_part.py PASTE_OFF = 10). Keep the three in step.
-import { startPeriod, touchStatus } from './rollreports.js?v=0.17.26.20261231010405';
-import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.17.26.20261231010405';
-import { fromBlock } from './wrblock.js?v=0.17.26.20261231010405';
-import { open as openBook } from './xlsxread.js?v=0.17.26.20261231010405';
+import { startPeriod, touchStatus } from './rollreports.js?v=0.17.27.20261231203608';
+import { h, toast, plural, fmtMonth, theTeam, asOf } from './util.js?v=0.17.27.20261231203608';
+import { fromBlock } from './wrblock.js?v=0.17.27.20261231203608';
+import { open as openBook } from './xlsxread.js?v=0.17.27.20261231203608';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35, ROWS = 28, COLS = 'ABCDEFGH';
@@ -57,12 +57,15 @@ export function otherMonth(store, month) {
 /** A report's risks, issues and decisions go into the logs as New (as when a report is saved in the panel; evaluation D),
  *  unless the log already has an item of that workstream with the same title. Returns {risk, iss, dec, titles}. */
 const RAID_REG = { risk: ['tblRisks', 'Risk'], iss: ['tblIssues', 'Issue'], dec: ['tblDecisions', 'Decision needed'] };
+/** The Decisions log has its own Context column since 0.17.27; an older Hub keeps the context after the title. */
+export const withContext = (store, title, ctx) => (store.t.tblDecisions && store.t.tblDecisions.idx.Context != null ? { 'Decision needed': title, Context: ctx ?? '' }
+  : { 'Decision needed': [title, ctx].filter((v) => String(v || '').trim()).join(': ') });
 /** One risk, issue or decision into its RAID log as New (from a report, or raised on the leads' page). */
 async function addOne(store, k, code, x, today) {
   let rec;
   if (k === 'risk') rec = { Risk: x.Title, Description: x.Desc, 'TSA ID': x.TSA, 'Likelihood (1-5)': x.L, 'Impact (1-5)': x.I, Owner: x.Owner, 'Mitigation / response': x.Resp, 'Status (adopt or remove)': 'New', Workstream: code, 'Date raised': today };
   if (k === 'iss') rec = { Issue: x.Title, Description: x.Desc, 'TSA ID': x.TSA, Priority: x.Pri, 'Due date': x.Due, Owner: x.Owner, 'Other party must act': x.XP, Status: 'New', Workstream: code, 'Date raised': today, 'Latest update': x.Resp };
-  if (k === 'dec') rec = { 'Decision needed': [x.Title, x.Desc].filter((v) => String(v || '').trim()).join(': '), 'TSA ID': x.TSA, 'Needed by': x.Due, 'Decided by': x.Forum, Owner: x.Owner, Decision: x.Dec, Status: 'New', Workstream: code };
+  if (k === 'dec') rec = { ...withContext(store, x.Title, x.Desc), 'TSA ID': x.TSA, 'Needed by': x.Due, 'Decided by': x.Forum, Owner: x.Owner, Decision: x.Dec, Status: 'New', Workstream: code };
   const t = RAID_REG[k][0], T = store.t[t];
   await store.add(t, Object.fromEntries(Object.entries(rec).filter(([h, v]) => T.idx[h] != null && v !== undefined && !(T.cols[h] && T.cols[h].t === 'C'))));
 }
@@ -170,7 +173,7 @@ export function openReportImport(ctx, onDone, opts = {}) {
   }
 
   async function loadSubs() {
-    C = await import('./connected.js?v=0.17.26.20261231010405');
+    C = await import('./connected.js?v=0.17.27.20261231203608');
     if (!C.isSetUp(C.connectConfig(store))) { subList.replaceChildren(); subSec.hidden = true; return; }
     subSec.hidden = false;
     subList.replaceChildren(h('div.loading', h('div.spinner'), 'Checking what leads have sent…'));

@@ -433,6 +433,33 @@
 "kw": "move date calendar meeting change reschedule"
 },
 {
+"title": "Move every meeting of one forum",
+"text": "Meetings sheet: pick the forum with the arrow in the heading, type a formula in its first New date (for example =C6+1 for a day later), and copy it down the column. The Calendar follows.",
+"kind": "How to",
+"screen": null,
+"screenLabel": null,
+"sheet": "Meetings",
+"kw": "all meetings forum weekday thursday copy down formula"
+},
+{
+"title": "See an earlier month beside this one",
+"text": "Consolidated WS Reporting sheet: pick a month in Compare with, above the table. Three columns show its RAG, summary and next steps beside this month. In the panel, Consolidated reporting has a month picker.",
+"kind": "How to",
+"screen": "consolidated",
+"screenLabel": "Consolidated reporting",
+"sheet": "Consolidated WS Reporting",
+"kw": "previous last month history compare report"
+},
+{
+"title": "Copy a risk, issue or decision from a report into its log",
+"text": "Without the panel: Workstream Reports, copy the whole row (first column to Workstream), then in the log use Paste Values in the first empty row, from column B. The columns are in the same order. With the panel they go in by themselves.",
+"kind": "How to",
+"screen": "raid",
+"screenLabel": "RAID and actions",
+"sheet": "Workstream Reports",
+"kw": "paste values risk issue decision log columns"
+},
+{
 "title": "Add a date of your own to the calendar",
 "text": "Calendar sheet, Your own dates (below the month): type the date, what it is and who owns it. It shows on the calendar, on Home and in the panel.",
 "kind": "How to",
@@ -443,7 +470,7 @@
 },
 {
 "title": "Bring in a workstream report without the panel",
-"text": "Open the report file, sheet For the Hub, copy its grey row, and paste it (Paste Values) in the first empty row of the Report Log sheet. The log keeps every month; change the reporting date on Home to see an earlier one.",
+"text": "Open the report file, sheet For the Hub, copy its grey row, and paste it (Paste Values) in the first empty row of the Report Log sheet. The log keeps every month; to see an earlier one beside this month, pick it in Compare with on Consolidated WS Reporting.",
 "kind": "How to",
 "screen": null,
 "screenLabel": null,
@@ -1165,12 +1192,6 @@
 "sheet": "Calendar"
 },
 {
-"title": "Meetings",
-"text": "Every forum meeting, with the place to type a new date.",
-"kind": "Sheet",
-"sheet": "Meetings"
-},
-{
 "title": "TSA Register",
 "text": "Every service: owners, fees, exit dates, notice deadlines and RAG.",
 "kind": "Sheet",
@@ -1349,6 +1370,12 @@
 "text": "The set-up questions, answered once.",
 "kind": "Sheet",
 "sheet": "Start Here"
+},
+{
+"title": "Meetings",
+"text": "Every forum meeting, with the place to type a new date.",
+"kind": "Sheet",
+"sheet": "Meetings"
 },
 {
 "title": "Lists",

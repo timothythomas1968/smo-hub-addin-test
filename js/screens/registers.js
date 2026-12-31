@@ -1,19 +1,19 @@
 // The other registers (0.10 item 2): one screen design, set up per table. A searchable list with status filters,
 // and the same edit panel as the TSA register, built from the workbook's column definitions (schema.json).
 // Each has a worksheet behind it, so the workbook still works without the add-in.
-import { h, fmtDate, fmtMonth, fmtMoney, toast, sure, ed, asOf, theTeam } from '../util.js?v=0.17.26.20261231010405';
-import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.26.20261231010405';
-import { buildForm, personLabel } from '../form.js?v=0.17.26.20261231010405';
-import { LIVE } from '../live.js?v=0.17.26.20261231010405';
-import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.26.20261231010405';
-import { openFeeChange, agreedRequest } from '../feechange.js?v=0.17.26.20261231010405';
-import { openReview, isNew } from '../crreview.js?v=0.17.26.20261231010405';
-import { makeServicesForm } from '../crformfile.js?v=0.17.26.20261231010405';
-import { openCRImport } from '../crimport.js?v=0.17.26.20261231010405';
-import { openReportImport } from '../wrimport.js?v=0.17.26.20261231010405';
-import * as CN from '../connected.js?v=0.17.26.20261231010405';
-import { requestLines } from '../crform.js?v=0.17.26.20261231010405';
-import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.26.20261231010405';
+import { h, fmtDate, fmtMonth, fmtMoney, toast, sure, ed, asOf, theTeam } from '../util.js?v=0.17.27.20261231203608';
+import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.27.20261231203608';
+import { buildForm, personLabel } from '../form.js?v=0.17.27.20261231203608';
+import { LIVE } from '../live.js?v=0.17.27.20261231203608';
+import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.27.20261231203608';
+import { openFeeChange, agreedRequest } from '../feechange.js?v=0.17.27.20261231203608';
+import { openReview, isNew } from '../crreview.js?v=0.17.27.20261231203608';
+import { makeServicesForm } from '../crformfile.js?v=0.17.27.20261231203608';
+import { openCRImport } from '../crimport.js?v=0.17.27.20261231203608';
+import { openReportImport } from '../wrimport.js?v=0.17.27.20261231203608';
+import * as CN from '../connected.js?v=0.17.27.20261231203608';
+import { requestLines } from '../crform.js?v=0.17.27.20261231203608';
+import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.27.20261231203608';
 
 /** cfg: t (table), title, lede, id (ID column), name (title column), cols [[header, label, kind]], status (column),
  *  search [headers], use (set-up answer that switches the module on), late(r, T) for the "Overdue" filter. */

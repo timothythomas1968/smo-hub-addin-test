@@ -2,7 +2,7 @@
 // office types the new fee on the TSA Cost Tracker's Forecast row, in the month it starts, and it carries forward to the end of the term;
 // earlier months keep the fee they had. The register's "Fee changes" column (worked out by the workbook) lists them: "2026-10=3000; 2027-01=2500",
 // in the reporting currency, before any extension mark-up. Everything in the panel that needs a fee asks here, for a month.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.17.26.20261231010405';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.17.27.20261231203608';
 
 const num = (v) => Number(v) || 0;
 export const TRACKER = 'TSA Cost Tracker', FIRST_ROW = 14, FIRST_COL = 24;   // the Forecast row of the register's first service; X = the closing month

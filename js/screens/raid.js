@@ -1,8 +1,8 @@
 // RAID and actions: risks, issues, decisions, assumptions and dependencies, and the action log, in one list.
-import { h, fmtDate, toast, toSerial, ed, asOf, theTeam } from '../util.js?v=0.17.26.20261231010405';
-import { leadUpdated, LEAD_CLOSE } from '../counts.js?v=0.17.26.20261231010405';
-import { buildForm } from '../form.js?v=0.17.26.20261231010405';
-import { LIVE } from '../live.js?v=0.17.26.20261231010405';
+import { h, fmtDate, toast, toSerial, ed, asOf, theTeam } from '../util.js?v=0.17.27.20261231203608';
+import { leadUpdated, LEAD_CLOSE } from '../counts.js?v=0.17.27.20261231203608';
+import { buildForm } from '../form.js?v=0.17.27.20261231203608';
+import { LIVE } from '../live.js?v=0.17.27.20261231203608';
 
 const TYPES = {
   RSK: { t: 'tblRisks', one: 'Risk', many: 'Risks', id: 'Risk ID', title: 'Risk', st: 'Status (adopt or remove)', raised: 'Date raised' },

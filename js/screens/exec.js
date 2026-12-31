@@ -4,15 +4,15 @@
 // Improved for the executives (Tim, 20 Nov 2026; build waves P2): the status trend over the last six reporting periods,
 // the top risks by score, cost against the fee cap and the budget, exits in the next 90 days with their readiness,
 // extensions requested and their cost, milestones slipping, and decisions overdue.
-import { statusRows, statusNote } from '../rollreports.js?v=0.17.26.20261231010405';
-import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.26.20261231010405';
-import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.26.20261231010405';
-import { financeData, MONEY_TABLES } from '../findata.js?v=0.17.26.20261231010405';
-import { serviceCounts, feeSides, expectedNote } from '../counts.js?v=0.17.26.20261231010405';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.26.20261231010405';
-import { publishBar } from '../comments.js?v=0.17.26.20261231010405';
-import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.26.20261231010405';
-import { mshort } from './health.js?v=0.17.26.20261231010405';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.27.20261231203608';
+import { h, fmtDate, fmtMonth, fmtMoney, ed, team, theTeam, printNode, asOf, periodStart, periodLabel, plural, realToday, monthly, classLine } from '../util.js?v=0.17.27.20261231203608';
+import { COL, donut, columns, meter, legend } from '../charts.js?v=0.17.27.20261231203608';
+import { financeData, MONEY_TABLES } from '../findata.js?v=0.17.27.20261231203608';
+import { serviceCounts, feeSides, expectedNote } from '../counts.js?v=0.17.27.20261231203608';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.27.20261231203608';
+import { publishBar } from '../comments.js?v=0.17.27.20261231203608';
+import { getLayout, drawBlocks, reportBody, reportButtons, layoutName } from '../reportblocks.js?v=0.17.27.20261231203608';
+import { mshort } from './health.js?v=0.17.27.20261231203608';
 
 
 export default {

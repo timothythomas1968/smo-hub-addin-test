@@ -1,12 +1,12 @@
 // Workstream report: each lead's monthly status, entered into their section of the Workstream Reports sheet
 // (from there it flows into Consolidated WS Reporting and the RAID logs). The programme's team (SMO, IMO, PMO...) sets the reporting date here.
-import { h, askYes, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle, askReport, monthly } from '../util.js?v=0.17.26.20261231010405';
-import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.26.20261231010405';
-import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.26.20261231010405';
-import { openReportImport } from '../wrimport.js?v=0.17.26.20261231010405';
-import { howToReport } from '../connected.js?v=0.17.26.20261231010405';
-import { reportsStale, startPeriod, touchStatus, reportedIn, fileEarlier } from '../rollreports.js?v=0.17.26.20261231010405';
-import { planLate } from '../counts.js?v=0.17.26.20261231010405';
+import { h, askYes, fmtDate, fmtMonth, toast, isoToSerial, serialToIso, theTeam, fieldBox, asOf, dateBox, unit, periodLabel, periodStart, ed, monthly as monthlyCycle, askReport, monthly } from '../util.js?v=0.17.27.20261231203608';
+import { personLabel, SCALE_WORDS } from '../form.js?v=0.17.27.20261231203608';
+import { LEAD_UPD, LEAD_CLOSE } from '../counts.js?v=0.17.27.20261231203608';
+import { openReportImport, withContext } from '../wrimport.js?v=0.17.27.20261231203608';
+import { howToReport } from '../connected.js?v=0.17.27.20261231203608';
+import { reportsStale, startPeriod, touchStatus, reportedIn, fileEarlier } from '../rollreports.js?v=0.17.27.20261231203608';
+import { planLate } from '../counts.js?v=0.17.27.20261231203608';
 
 const SHEET = 'Workstream Reports';
 const SEC0 = 9, SECH = 35;
@@ -215,7 +215,7 @@ function form(ctx, w, wsRow, s) {
         let rec;
         if (k === 'risk') rec = ['tblRisks', { Risk: vals[0], Description: val(vals, k, 'Description'), 'TSA ID': val(vals, k, 'TSA ID'), 'Likelihood (1-5)': val(vals, k, 'Likelihood (1-5)'), 'Impact (1-5)': val(vals, k, 'Impact (1-5)'), Owner: val(vals, k, 'Owner'), 'Mitigation / response': val(vals, k, 'Mitigation / response'), 'Status (adopt or remove)': 'New', Workstream: w.code, 'Date raised': today }];
         if (k === 'iss') rec = ['tblIssues', { Issue: vals[0], Description: val(vals, k, 'Description'), 'TSA ID': val(vals, k, 'TSA ID'), Priority: val(vals, k, 'Priority'), 'Due date': val(vals, k, 'Due date'), Owner: val(vals, k, 'Owner'), 'Other party must act': val(vals, k, 'Other party must act'), Status: 'New', Workstream: w.code, 'Date raised': today }];
-        if (k === 'dec') rec = ['tblDecisions', { 'Decision needed': [vals[0], val(vals, k, 'Context')].filter(Boolean).join(': '), 'TSA ID': val(vals, k, 'TSA ID'), 'Needed by': val(vals, k, 'Needed by'), 'Decided by': val(vals, k, 'Decided by'), Owner: val(vals, k, 'Owner'), Decision: val(vals, k, 'Decision'), Status: 'New', Workstream: w.code }];
+        if (k === 'dec') rec = ['tblDecisions', { ...withContext(store, vals[0], val(vals, k, 'Context')), 'TSA ID': val(vals, k, 'TSA ID'), 'Needed by': val(vals, k, 'Needed by'), 'Decided by': val(vals, k, 'Decided by'), Owner: val(vals, k, 'Owner'), Decision: val(vals, k, 'Decision'), Status: 'New', Workstream: w.code }];
         await store.add(rec[0], rec[1]); out[k]++;
       }
     }

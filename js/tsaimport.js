@@ -6,10 +6,10 @@
 // Dates: the import writes Service start and Initial term (worked out from the seller's terminate date when only that is
 // given). It doesn't overwrite Planned exit date: that column follows approved change requests, so the contract end comes
 // from the start and the term, and any row where the Hub's end date differs from the seller's is flagged.
-import { feeNowOwn, feeRate, hasFeeMonths } from './fees.js?v=0.17.26.20261231010405';
-import { chargedMonths, feeRequest, writeFee } from './feechange.js?v=0.17.26.20261231010405';
-import { ed, plural, isUS, fmtDate, fmtMonth, fmtMoney, asOf } from './util.js?v=0.17.26.20261231010405';
-import { importWizard, parseDate } from './importer.js?v=0.17.26.20261231010405';
+import { feeNowOwn, feeRate, hasFeeMonths } from './fees.js?v=0.17.27.20261231203608';
+import { chargedMonths, feeRequest, writeFee } from './feechange.js?v=0.17.27.20261231203608';
+import { ed, plural, isUS, fmtDate, fmtMonth, fmtMoney, asOf } from './util.js?v=0.17.27.20261231203608';
+import { importWizard, parseDate } from './importer.js?v=0.17.27.20261231203608';
 
 const F = (key, label, syn, extra = {}) => ({ key, label, syn, ...extra });
 export const TSA_FIELDS = [

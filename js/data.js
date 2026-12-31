@@ -5,9 +5,9 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.26.20261231010405';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.26.20261231010405';
-import { LIVE } from './live.js?v=0.17.26.20261231010405';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.27.20261231203608';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.27.20261231203608';
+import { LIVE } from './live.js?v=0.17.27.20261231203608';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
 // columns renamed in the simpler Hub (30 Dec 2026): new heading -> the heading in an older Hub, so both work
