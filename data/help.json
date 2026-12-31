@@ -425,12 +425,30 @@
 },
 {
 "title": "Move a date on the Calendar sheet",
-"text": "Calendar sheet, Move a date (below the Day view): pick an item in the month shown and type its new date. A meeting moves everywhere at once. An action, decision, dependency, obligation, regulatory filing or consent shows on its new date straight away; then follow the Status link and change it on its own sheet, and the row says Done. Until then Data Quality lists it (DQ-36). No change request is needed. With the panel, drag the item on Calendar instead.",
+"text": "Click the event: you go to the cell that holds its date. Type the new date there, once. A meeting is on the Meetings sheet (New date); an action, decision, obligation or exit is on its own register.",
 "kind": "How to",
 "screen": "dates",
 "screenLabel": "Calendar",
 "sheet": "Calendar",
-"kw": "move reschedule date meeting calendar level 1 without panel"
+"kw": "move date calendar meeting change reschedule"
+},
+{
+"title": "Add a date of your own to the calendar",
+"text": "Calendar sheet, Your own dates (below the month): type the date, what it is and who owns it. It shows on the calendar, on Home and in the panel.",
+"kind": "How to",
+"screen": "dates",
+"screenLabel": "Calendar",
+"sheet": "Calendar",
+"kw": "add date own event reminder"
+},
+{
+"title": "Bring in a workstream report without the panel",
+"text": "Open the report file, sheet For the Hub, copy its grey row, and paste it (Paste Values) in the first empty row of the Report Log sheet. The log keeps every month; change the reporting date on Home to see an earlier one.",
+"kind": "How to",
+"screen": null,
+"screenLabel": null,
+"sheet": "Report Log",
+"kw": "paste report file month history level 1"
 },
 {
 "title": "Change a service's fee",
@@ -712,6 +730,42 @@
 "kw": "delete remove archive get rid of clear cancel duplicate"
 },
 {
+"title": "A service we do not need after all",
+"text": "TSA register: set its Status to Not used. It leaves every count, total, plan and list; its row stays on the TSA Register sheet, in grey. Pick another status to bring it back.",
+"kind": "How to",
+"screen": "register",
+"screenLabel": "TSA register",
+"sheet": "TSA Register",
+"kw": "remove delete drop service not used cancel service"
+},
+{
+"title": "A pass-through charge that changes part-way",
+"text": "Pass-through Expenses: type the new amount in New amount and the first month it applies in New amount from. The months before keep the old amount.",
+"kind": "How to",
+"screen": "passthrough",
+"screenLabel": "Pass-through",
+"sheet": "Pass-through Expenses",
+"kw": "pass-through price change new amount increase"
+},
+{
+"title": "Sort rows, or put one in between",
+"text": "On the sheets for Risks, Issues, Decisions, Assumptions & Dependencies, Actions, Data Requests, Work Orders and Obligations: sort, insert and delete rows as in any list. The other sheets are protected, because their rows feed each other.",
+"kind": "How to",
+"screen": null,
+"screenLabel": null,
+"sheet": "Risks",
+"kw": "sort insert rows protected locked"
+},
+{
+"title": "Every cost by year, exits by quarter and workstream status on one sheet",
+"text": "The Overview sheet: every cost of the programme this year and next, exits by quarter and each workstream's status.",
+"kind": "How to",
+"screen": null,
+"screenLabel": null,
+"sheet": "Overview",
+"kw": "overview total cost year chart exits quarter"
+},
+{
 "title": "Back up, protect or restore the Hub",
 "text": "The Hub is an ordinary Excel file. Keep it in SharePoint or OneDrive: Version history brings back an earlier copy. To limit who opens or changes it, use the sharing permissions there, or File, Info, Protect Workbook in Excel.",
 "kind": "How to",
@@ -740,7 +794,7 @@
 },
 {
 "title": "Holidays and days nobody works",
-"text": "The Hub counts calendar days for deadlines and Monday to Friday for working days; it does not know public holidays. If a deadline or a meeting falls on one, move it: drag it on Calendar, or use Move a date on the Calendar sheet.",
+"text": "The Hub counts calendar days for deadlines and Monday to Friday for working days; it does not know public holidays. If a deadline or a meeting falls on one, move it: drag it on Calendar, or click it on the Calendar sheet and type its new date.",
 "kind": "How to",
 "screen": "dates",
 "screenLabel": "Calendar",
@@ -758,7 +812,7 @@
 },
 {
 "title": "See what the Hub stores, and clear it before sharing",
-"text": "Set-up › Settings stored: everything the panel keeps in the workbook (the Panel settings table and the hidden add-in settings). To share a copy: save a copy of the Hub, open it, choose Clear before sharing, which removes the hidden copies; then clear the Panel settings table on the Lists sheet (Show it on the sheet opens it), and choose Remove the logo. Stop opening the panel takes away the switch that opens the panel; it does no harm if you leave it. Share the copy, never the Hub itself.",
+"text": "Set-up › Settings stored: everything the panel keeps in the workbook (the Panel settings table and the hidden add-in settings). To share a copy: save a copy of the Hub, open it, choose Clear before sharing, which removes the hidden copies; then clear the Panel settings table on the Built by the Hub sheet (Show it on the sheet opens it), and choose Remove the logo. Stop opening the panel takes away the switch that opens the panel; it does no harm if you leave it. Share the copy, never the Hub itself.",
 "kind": "How to",
 "screen": "settings",
 "screenLabel": "Settings stored",
@@ -1099,10 +1153,22 @@
 "sheet": "Home"
 },
 {
+"title": "Overview",
+"text": "The programme on one page: exits, workstream status and every cost by year.",
+"kind": "Sheet",
+"sheet": "Overview"
+},
+{
 "title": "Calendar",
-"text": "Every date in one calendar: exits, notice deadlines, forums, actions, decisions and interviews.",
+"text": "Every date in one calendar: click one to change it. Add your own dates below it.",
 "kind": "Sheet",
 "sheet": "Calendar"
+},
+{
+"title": "Meetings",
+"text": "Every forum meeting, with the place to type a new date.",
+"kind": "Sheet",
+"sheet": "Meetings"
 },
 {
 "title": "TSA Register",
@@ -1115,6 +1181,12 @@
 "text": "TSA fees by month, forecast and actual, against the fee cap.",
 "kind": "Sheet",
 "sheet": "TSA Cost Tracker"
+},
+{
+"title": "Pass-through Expenses",
+"text": "Costs passed on at cost, outside the TSA fees.",
+"kind": "Sheet",
+"sheet": "Pass-through Expenses"
 },
 {
 "title": "One-off Costs",
@@ -1165,8 +1237,14 @@
 "sheet": "First 100 Days"
 },
 {
+"title": "Report Log",
+"text": "Without the panel: paste each workstream report here, once. It keeps every month.",
+"kind": "Sheet",
+"sheet": "Report Log"
+},
+{
 "title": "Workstream Reports",
-"text": "The Hub's inbox for each workstream's monthly report.",
+"text": "Each workstream's report for the reporting period.",
 "kind": "Sheet",
 "sheet": "Workstream Reports"
 },
@@ -1255,26 +1333,14 @@
 "sheet": "Work Orders"
 },
 {
-"title": "Pass-through Expenses",
-"text": "Costs passed on at cost, outside the TSA fees.",
-"kind": "Sheet",
-"sheet": "Pass-through Expenses"
-},
-{
 "title": "Baselines",
 "text": "The agreed plans the reports measure against.",
 "kind": "Sheet",
 "sheet": "Baselines"
 },
 {
-"title": "Links",
-"text": "Links between items the registers cannot show.",
-"kind": "Sheet",
-"sheet": "Links"
-},
-{
 "title": "Data Quality",
-"text": "Every check on the Hub's data: errors first, then warnings.",
+"text": "What the Hub's own checks have found, and how to fix it.",
 "kind": "Sheet",
 "sheet": "Data Quality"
 },
@@ -1285,14 +1351,8 @@
 "sheet": "Start Here"
 },
 {
-"title": "Parameters",
-"text": "Your set-up answers, on one page.",
-"kind": "Sheet",
-"sheet": "Parameters"
-},
-{
 "title": "Lists",
-"text": "Workstreams, entities, currencies, forums and the other lists the drop-downs use.",
+"text": "Yours to fill in: workstreams, entities, currencies, forums and agreements.",
 "kind": "Sheet",
 "sheet": "Lists"
 },
@@ -1301,6 +1361,18 @@
 "text": "The library of standard TSA services to start from.",
 "kind": "Sheet",
 "sheet": "Library"
+},
+{
+"title": "Standard Lists",
+"text": "Exit routes, roles, regulators, plan templates and drop-down values. Already filled in.",
+"kind": "Sheet",
+"sheet": "Standard Lists"
+},
+{
+"title": "Built by the Hub",
+"text": "Lists the Hub builds or keeps for itself. Nothing to fill in.",
+"kind": "Sheet",
+"sheet": "Built by the Hub"
 },
 {
 "title": "People",

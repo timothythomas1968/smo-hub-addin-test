@@ -6,10 +6,10 @@
 // Dates: the import writes Service start and Initial term (worked out from the seller's terminate date when only that is
 // given). It doesn't overwrite Planned exit date: that column follows approved change requests, so the contract end comes
 // from the start and the term, and any row where the Hub's end date differs from the seller's is flagged.
-import { feeNowOwn, feeRate, hasFeeMonths } from './fees.js?v=0.17.25.20261227052551';
-import { chargedMonths, feeRequest, writeFee } from './feechange.js?v=0.17.25.20261227052551';
-import { ed, plural, isUS, fmtDate, fmtMonth, fmtMoney, asOf } from './util.js?v=0.17.25.20261227052551';
-import { importWizard, parseDate } from './importer.js?v=0.17.25.20261227052551';
+import { feeNowOwn, feeRate, hasFeeMonths } from './fees.js?v=0.17.26.20261231010405';
+import { chargedMonths, feeRequest, writeFee } from './feechange.js?v=0.17.26.20261231010405';
+import { ed, plural, isUS, fmtDate, fmtMonth, fmtMoney, asOf } from './util.js?v=0.17.26.20261231010405';
+import { importWizard, parseDate } from './importer.js?v=0.17.26.20261231010405';
 
 const F = (key, label, syn, extra = {}) => ({ key, label, syn, ...extra });
 export const TSA_FIELDS = [
@@ -125,7 +125,7 @@ export async function openTsaImport(ctx) {
   const ccys = store.has('tblCurrencies') ? store.records('tblCurrencies').map((r) => String(r.get('Code'))).filter(Boolean) : [n.RepCcy].filter(Boolean);
   const lib = store.has('tblLibrary') ? store.records('tblLibrary').map((r) => ({ id: String(r.get('Library ID')), name: r.get('Service'), desc: r.get('Description'), ws: r.get('Workstream') })).filter((l) => l.id) : [];
   const libById = new Map(lib.map((l) => [l.id, l]));
-  const tsa = store.records('tblTSA');
+  const tsa = store.records('tblTSA', true);
   // services already imported: those with a Schedule ref typed in (not the Hub's suggested 2.01(a))
   const byRef = new Map(tsa.filter((r) => r.get('TSA ID') && r.get('Schedule ref') && !r.sugg('Schedule ref')).map((r) => [String(r.get('Schedule ref')).trim(), r]));
   const saved = store.src.getSetting('tsa-import-map') || null;
@@ -253,7 +253,7 @@ export async function openTsaImport(ctx) {
     const period = (x) => x.per || choices['per:Fees without a period'] || 'Monthly';
     const monthly = (x) => { if (x.amount == null) return null; const p = period(x); return p === 'Whole term' ? (x.term ? x.amount / x.term : x.amount) : x.amount / PERIOD[p]; };
     // the next free TSA ID for each prefix and workstream
-    const used = new Set(store.records('tblTSA').map((r) => String(r.get('TSA ID'))).filter(Boolean));
+    const used = new Set(store.records('tblTSA', true).map((r) => String(r.get('TSA ID'))).filter(Boolean));
     const nextId = (pre, ws) => { for (let k = 1; k < 1000; k++) { const id = `${pre}-${ws}-${String(k).padStart(3, '0')}`; if (!used.has(id)) { used.add(id); return id; } } return ''; };
     const idOf = new Map([...byRef.entries()].map(([ref, r]) => [ref, String(r.get('TSA ID'))]));
     const news = items.filter((x) => !x.hit);

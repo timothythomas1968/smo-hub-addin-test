@@ -1,10 +1,10 @@
 // The programme office's review of a New change request (P1, Tim 20 Nov 2026): send it to its forum (status Pending) or
 // reject it. There is one route for each kind of change: service dates go through Process a date change (datechange.js),
 // plan dates through the exit plan change rules (planimpact.js via daterules.js), everything else straight to the forum.
-import { h, toast, fmtDate, ed, asOf, team, theTeam, openMail } from './util.js?v=0.17.25.20261227052551';
-import { openDateChange } from './datechange.js?v=0.17.25.20261227052551';
-import { openPlanChange } from './daterules.js?v=0.17.25.20261227052551';
-import { findService, findPlanItem, readDate, requestLines, exitOf } from './crform.js?v=0.17.25.20261227052551';
+import { h, toast, sure, fmtDate, ed, asOf, team, theTeam, openMail } from './util.js?v=0.17.26.20261231010405';
+import { openDateChange } from './datechange.js?v=0.17.26.20261231010405';
+import { openPlanChange } from './daterules.js?v=0.17.26.20261231010405';
+import { findService, findPlanItem, readDate, requestLines, exitOf } from './crform.js?v=0.17.26.20261231010405';
 
 const isNew = (cr) => /^New\b/i.test(String(cr.get('Status') || ''));
 export { isNew };
@@ -59,7 +59,7 @@ export function openReview(ctx, cr) {
   const where = [cr.get('TSA ID') ? `Service ${cr.get('TSA ID')}${route.svc ? ` ${route.svc.get('Service name')}` : ''}` : null, cr.get('Item ID') ? `plan item ${cr.get('Item ID')}${route.item ? ` ${route.item.get('Activity')}` : ''}` : null].filter(Boolean).join(', ');
   const done = (msg) => { back.remove(); toast(msg); ctx.rerender(); };
   const reject = async () => {
-    if (!note.value.trim()) { toast('Say why it is rejected', true); note.focus(); return; }
+    if ((!note.value.trim()) && !sure('Say why it is rejected')) { note.focus(); return; }
     try {
       const d = asOf(store.names);
       await store.save('tblChange', cr.i, { Status: 'Rejected', Decision: `Rejected by ${team()} at review: ${note.value.trim()}`, 'Decision date': d }, { was: opened });

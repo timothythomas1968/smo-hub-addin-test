@@ -1,13 +1,13 @@
 // Home's one-page health check: ten cards, each a number, a small chart and the few items that need attention.
 // Everything is worked out live from the workbook: alerts from today (asOf), reporting items from the reporting date (RD). Cards for parts of the Hub
 // a programme does not use (the Use_ set-up answers, or a tier without that sheet) are left out.
-import { feeRule } from '../fees.js?v=0.17.25.20261227052551';
-import { markupRule, costLine, endedCosts, financeData } from '../findata.js?v=0.17.25.20261227052551';
-import { openCostEnds } from '../costends.js?v=0.17.25.20261227052551';
-import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.25.20261227052551';
-import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.25.20261227052551';
-import { readinessOf } from '../readiness.js?v=0.17.25.20261227052551';
-import { reportsIn, planLate, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.25.20261227052551';
+import { feeRule } from '../fees.js?v=0.17.26.20261231010405';
+import { markupRule, costLine, endedCosts, financeData } from '../findata.js?v=0.17.26.20261231010405';
+import { openCostEnds } from '../costends.js?v=0.17.26.20261231010405';
+import { h, fmtDate, fmtMonth, plural, ed, fromSerial, toSerial, team, asOf } from '../util.js?v=0.17.26.20261231010405';
+import { COL, donut, stackBar, columns, meter } from '../charts.js?v=0.17.26.20261231010405';
+import { readinessOf } from '../readiness.js?v=0.17.26.20261231010405';
+import { reportsIn, planLate, feeSides, needsConsent, consentOpen } from '../counts.js?v=0.17.26.20261231010405';
 
 export const HEALTH_TABLES = ['tblREG', 'tblTPC', 'tblOBL', 'tblActions', 'tblSLA', 'tblStatus', 'tblWorkstreams', 'tblDataReq', 'tblWO',
   'tblDay1', 'tblFirst100', 'tblPlan', 'tblChange', 'tblInvoices', 'tblCostLines', 'tblReadiness', 'tblPeople', 'tblTSA'];
@@ -217,10 +217,17 @@ export function healthCheck(ctx) {
     if (noLead) gaps.push({ when: 'Workstreams', what: `${plural(noLead, 'workstream')} with no lead` });
     const dqE = num(n.DQ_Errors), dqW = num(n.DQ_Warnings);
     cards.push(card({
-      title: 'Set-up gaps', big: String(gaps.length), bigSub: `gaps · data checks: ${plural(dqE, 'error')}, ${plural(dqW, 'warning')}`,
-      tone: gaps.length > 2 || dqE ? 'amber' : 'ok',
-      chart: stackBar([{ v: dqE, c: COL.r, label: 'Data check errors' }, { v: dqW, c: COL.a, label: 'Data check warnings' }], { width: 120, height: 12, label: 'Data checks' }),
+      title: 'Set-up gaps', big: String(gaps.length), bigSub: gaps.length ? 'answers or details missing' : 'nothing missing',
+      tone: gaps.length > 2 ? 'amber' : 'ok',
       items: gaps, more: gaps.length - 4, empty: 'Set-up is complete.', open: () => go('setup'), openLabel: 'Set-up wizard'
+    }));
+    // 9. What the Hub's own checks have found (the first one by name, as on the Home sheet)
+    const first = String(n.DQ_First || '');
+    cards.push(card({
+      title: 'Data checks', big: String(dqE + dqW), bigSub: dqE + dqW ? `${plural(dqE, 'error')}, ${plural(dqW, 'warning')}` : 'nothing to put right',
+      tone: dqE ? 'red' : dqW ? 'amber' : 'ok',
+      chart: stackBar([{ v: dqE, c: COL.r, label: 'Data check errors' }, { v: dqW, c: COL.a, label: 'Data check warnings' }], { width: 120, height: 12, label: 'Data checks' }),
+      items: first ? [{ when: 'First', what: first }] : [], more: first ? dqE + dqW - 1 : 0, empty: dqE + dqW ? 'Open Data quality to see them.' : 'Every check is clear.', open: () => go('dq'), openLabel: 'Data quality'
     }));
   }
 

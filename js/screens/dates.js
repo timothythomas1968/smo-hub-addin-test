@@ -2,8 +2,8 @@
 // Restyled after the worksheet (Tim, 17 Nov 2026; brief 4.3): the same pastel event colours and the grey band behind the day names.
 // A day opens in a pop-up; items move by dragging them to another day, or with "Move to another date" in the pop-up,
 // by the Hub's date change rules (brief 4.4, daterules.js).
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, asOf, ed, dateBox, isoToSerial, fortnightly } from '../util.js?v=0.17.25.20261227052551';
-import { ruleFor, ruleText, moveItem, meetingMoves, calendarMoves, RULES } from '../daterules.js?v=0.17.25.20261227052551';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, asOf, ed, dateBox, isoToSerial, fortnightly } from '../util.js?v=0.17.26.20261231010405';
+import { ruleFor, ruleText, moveItem, meetingMoves, calendarMoves, RULES } from '../daterules.js?v=0.17.26.20261231010405';
 
 // [label, background, text]: keep in step with KD_COLOURS in workbook/builder/hub3_d.py (the worksheet Calendar)
 export const TYPES = {
@@ -23,7 +23,8 @@ export const TYPES = {
   plan: ['Plan milestones', '#D1FAE5', '#065F46'],
   task: ['Plan tasks', '#ECFDF5', '#065F46'],
   d1: ['Day 1 tasks', '#FAE8FF', '#86198F'],
-  f100: ['First 100 days tasks', '#F1F5F9', '#334155']
+  f100: ['First 100 days tasks', '#F1F5F9', '#334155'],
+  own: ['Your own dates', '#DDF4FF', '#0B4A87']
 };
 const ui = { month: null, off: new Set(['task']), exp: false, months: 6 };
 const EXITED = new Set(['Exited', 'Terminated']);
@@ -44,6 +45,8 @@ export function events(store) {
   const recs = (t) => (store.has(t) && n[PART[t]] !== 'N' ? store.records(t) : []);
   add('deal', n.CloseDate, 'Closing (Day 1)', n.ProgName || '', null, { key: 'deal' });
   add('deal', n.LongStop, 'Long-stop date', 'Every TSA service must have ended', null, { key: 'deal' });
+  // dates of the user's own, typed below the calendar on the Calendar sheet (30 Dec 2026)
+  (Array.isArray(n.OWN_Date) ? n.OWN_Date : []).forEach((d, i) => { if (Number(d) && (n.OWN_What || [])[i]) add('own', d, String(n.OWN_What[i]), String((n.OWN_Owner || [])[i] || ''), null, { key: 'deal' }); });
   recs('tblTSA').forEach((r) => {
     const id = r.get('TSA ID'), nm = r.get('Service name'), go = { k: 'register', arg: { id } };
     if (EXITED.has(r.get('Status'))) { add('exit', r.get('Actual exit date') || r.get('Forecast exit date'), `Exited: ${id}`, nm, go, { key: 'notice', rec: r }); return; }

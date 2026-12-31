@@ -5,19 +5,22 @@
 //   PreviewSource - in a plain browser, from a snapshot of the demo workbook (edits kept in memory only)
 // The screens always use the UK column names from schema.json. In a US workbook a few names are spelt
 // the US way (e.g. "Organization"), so need() also files each column under its UK name.
-import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.25.20261227052551';
-import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.25.20261227052551';
-import { LIVE } from './live.js?v=0.17.25.20261227052551';
+import { ed, isUS, setTeam, setCycle, fmtDate, fmtMonth, fmtNum, fromSerial } from './util.js?v=0.17.26.20261231010405';
+import { LEAD_EDITS, pendingEntry } from './leadedits.js?v=0.17.26.20261231010405';
+import { LIVE } from './live.js?v=0.17.26.20261231010405';
 
 /** Sheets renamed since an earlier Hub: the new name and the old one. */
+// columns renamed in the simpler Hub (30 Dec 2026): new heading -> the heading in an older Hub, so both work
+export const OLD_HEADERS = { 'Shareable with other party Y/N': 'Shareable', 'Why the ID is red or amber': 'Data checks', 'Monthly fee today (calculated)': 'Monthly fee now (reporting currency)',
+  'Our share': 'Our share of forecast (reporting currency)' };
 const OLD_SHEET_NAMES = { 'Change Requests': 'TSA Changes' };
 
 const SCALAR_NAMES = ['Today', 'RepFreq', 'RepDay', 'PlanXWS', 'PlanMSCR', 'RevPt1', 'RevPt2', 'RevPt3', 'RevPt4',
   // this month's workflow ticks, shared with Home on the sheet (workbook v0.11)
   'QDone', 'QReq',   // set-up progress, the same cells Start Here shows
   'WF_Mark', 'WF_ToDo', 'WF_cal', 'WF_start', 'WF_cost', 'WF_inv', 'WF_ourinv', 'WF_cons', 'WF_pack', 'ConsentCap', 'TPC_OurTotal', 'ProgName', 'TeamName', 'TeamShort', 'BuyerName', 'SellerName', 'Perspective', 'HubOwner', 'SignDate', 'CloseDate', 'RepCcy', 'CcySym', 'Edition',
-  'RD', 'RP', 'LongStop', 'FEE_Start', 'MkPct1', 'MkPct2', 'MkPct3', 'MkPct4', 'MkCum1', 'MkCum2', 'MkCum3', 'FEE_MkSaved', 'InvC2S', 'InvC2B', 'InvC3S', 'InvC3B', 'PayTerms', 'DQ_Errors', 'DQ_Warnings', 'FeeCap', 'FEE_FwdFcTot', 'FEE_FwdActTot', 'FEE_Headroom', 'Use_D1', 'Use_F100', 'Use_XR', 'Use_OBL', 'Use_SP', 'Use_TPC', 'Use_DR', 'Use_WO', 'Use_INV', 'Use_SLA', 'Use_REG', 'Use_CL', 'Use_PT', 'Mod_CR', 'SpanEnd', 'SpanMonths', 'WR_Period', 'TS_Licensee', 'TS_Build', 'TS_Version', 'TS_AddinId'];
-const LIST_NAMES = ['WS_Code', 'WS_Name', 'WS_Active', 'L_People', 'TSA_ID', 'WRS_WS', 'WRS_Sum', 'TSA_NoTax', 'DCR_Key', 'DCR_Rule', 'MV_Forum', 'MV_From', 'MV_To', 'MD_Type', 'MD_Ref', 'MD_From', 'MD_New', 'MD_Pend'];
+  'RD', 'RP', 'LongStop', 'FEE_Start', 'MkPct1', 'MkPct2', 'MkPct3', 'MkPct4', 'MkCum1', 'MkCum2', 'MkCum3', 'FEE_MkSaved', 'InvC2S', 'InvC2B', 'InvC3S', 'InvC3B', 'PayTerms', 'DQ_Errors', 'DQ_First', 'MTG_Typed', 'DQ_Warnings', 'FeeCap', 'FEE_FwdFcTot', 'FEE_FwdActTot', 'FEE_Headroom', 'Use_D1', 'Use_F100', 'Use_XR', 'Use_OBL', 'Use_SP', 'Use_TPC', 'Use_DR', 'Use_WO', 'Use_INV', 'Use_SLA', 'Use_REG', 'Use_CL', 'Use_PT', 'Mod_CR', 'SpanEnd', 'SpanMonths', 'WR_Period', 'TS_Licensee', 'TS_Build', 'TS_Version', 'TS_AddinId'];
+const LIST_NAMES = ['WS_Code', 'WS_Name', 'WS_Active', 'L_People', 'TSA_ID', 'WRS_WS', 'WRS_Sum', 'TSA_NoTax', 'TSA_TaxID', 'TSA_TaxYN', 'DCR_Key', 'DCR_Rule', 'MV_Forum', 'MV_From', 'MV_To', 'OWN_Date', 'OWN_What', 'OWN_Owner', 'MD_Type', 'MD_Ref', 'MD_From', 'MD_New', 'MD_Pend'];
 // Columns that have no dropdown in the workbook but are easier to fill from a list.
 const FALLBACK_LISTS = { Workstream: 'WS_Code', Owner: 'L_People', 'TSA ID': 'TSA_ID' };
 
@@ -453,7 +456,7 @@ export class PreviewSource {
   reporting(r, writes) {
     const H = this.snap.tables.tblTSA.headers, a = H.indexOf('Monthly fee (key input)'), b = H.indexOf('Monthly fee (reporting currency)'), w = writes.find((x) => x.col === a);
     if (w && b >= 0 && Number(r.v[a]) && Number(r.v[b])) r.v[b] = Number(w.value) * r.v[b] / r.v[a];
-    const c = H.indexOf('Monthly fee now (reporting currency)'); if (w && c >= 0 && !r.v[H.indexOf('Fee changes')]) r.v[c] = r.v[b];
+    const c = H.indexOf('Monthly fee today (calculated)'); if (w && c >= 0 && !r.v[H.indexOf('Fee changes')]) r.v[c] = r.v[b];
   }
   async readRange(sheet, addr) {
     const cells = (this.snap.cells || {})[sheet] || {};
@@ -492,7 +495,7 @@ export class PreviewSource {
   /** What the workbook works out from a fee typed on the Cost Tracker: the register's Fee changes and Monthly fee now (fees.js). */
   typedFee(addr, value) {
     const x = /^([A-Z]+)(\d+)$/.exec(addr), t = this.snap.tables.tblTSA; if (!x || !t || !t.full) return;
-    const k = colNum(x[1]) - 24, i = (Number(x[2]) - 14) / 2, r = t.full[i], H = t.headers, a = H.indexOf('Fee changes'), b = H.indexOf('Monthly fee now (reporting currency)'); if (!r || a < 0 || k < 0 || k > 59) return;
+    const k = colNum(x[1]) - 24, i = (Number(x[2]) - 14) / 2, r = t.full[i], H = t.headers, a = H.indexOf('Fee changes'), b = H.indexOf('Monthly fee today (calculated)'); if (!r || a < 0 || k < 0 || k > 59) return;
     const st = fromSerial(this.snap.names.FEE_Start), ym = (j) => new Date(Date.UTC(st.getUTCFullYear(), st.getUTCMonth() + j, 1)).toISOString().slice(0, 7);
     const m = Object.fromEntries(String(r.v[a] || '').split('; ').filter(Boolean).map((s) => s.split('=')));
     const sh = (h) => Number(r.v[H.indexOf(h)]) || 0, d = Date.parse(ym(k) + '-01') / 864e5 + 25569;
@@ -511,7 +514,7 @@ export class PreviewSource {
     const t = this.snap.tables[name], rows = t && (t.full || t.rows); if (!rows) return;
     const first = rows.find((r) => r && r.f && cells.every((c) => r.f[c.col])) || { f: [] };
     cells.forEach((c) => { const r = rows[c.row]; if (!r || r.f[c.col]) return;   /* still the suggestion */ const was = r.was && c.col in r.was; r.v[c.col] = was ? r.was[c.col] : ''; r.f[c.col] = was || !!first.f[c.col];
-      const L = LIVE[name], hd = t.headers[c.col], fn = L && L.sugg && L.sugg[hd];   // no memory of it (typed before this session): the edit form's rule
+      const L = LIVE[name], hd = t.headers[c.col], fn = L && ((L.sugg || {})[hd] || (L.calc || {})[hd]);   // no memory of it (typed before this session): the edit form's rule
       if (!was && fn) { const x = fn((k) => { const i = t.headers.indexOf(k); return i < 0 ? '' : r.v[i]; }, { names: this.snap.names }); if (x !== undefined) { r.v[c.col] = x; r.f[c.col] = true; } } });
   }
   async showRange() { throw new Error('Preview only: open the add-in in Excel to jump to the worksheet.'); }
@@ -706,7 +709,7 @@ export class Store {
     for (const [n, t] of Object.entries(got)) {
       const s = this.schema[n] || {};
       t.idx = Object.fromEntries(t.headers.map((hd, i) => [hd, i]));
-      (s.cols || []).forEach((c) => { if (t.idx[c.h] == null && t.idx[ed(c.h, true)] != null) t.idx[c.h] = t.idx[ed(c.h, true)]; });
+      (s.cols || []).forEach((c) => { if (t.idx[c.h] == null && t.idx[ed(c.h, true)] != null) t.idx[c.h] = t.idx[ed(c.h, true)]; if (t.idx[c.h] == null && OLD_HEADERS[c.h] && t.idx[OLD_HEADERS[c.h]] != null) t.idx[c.h] = t.idx[OLD_HEADERS[c.h]]; });
       t.live = s.live && t.idx[s.live] != null ? t.idx[s.live] : null;
       t.cols = Object.fromEntries((s.cols || []).map((c) => [c.h, c]));
       this.t[n] = t; this.stale.delete(n);
@@ -722,10 +725,12 @@ export class Store {
   has(name) { return !!this.t[name]; }
 
   /** Rows that hold a record (the column that makes a row live is filled in). Each row: {i, get(h), sugg(h)}. */
-  records(name) {
+  records(name, unused = false) {
     const t = this.t[name];
     if (!t) return [];
-    return t.rows.filter((r) => (t.live == null ? r.v.some((x) => x !== '') : r.v[t.live] !== '')).map((r) => this.wrap(t, r));
+    // a service with Status "Not used" is left out of every count, total and list (30 Dec 2026), unless the caller asks for it
+    const st = name === 'tblTSA' && !unused ? t.idx.Status : null;
+    return t.rows.filter((r) => (t.live == null ? r.v.some((x) => x !== '') : r.v[t.live] !== '') && (st == null || r.v[st] !== 'Not used')).map((r) => this.wrap(t, r));
   }
 
   wrap(t, r) {

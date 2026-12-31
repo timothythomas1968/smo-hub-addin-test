@@ -1,11 +1,11 @@
 // Governance pack: one pack per forum, built live from the registers, with the team's commentary (SMO, IMO, PMO...), the client's letterhead,
 // and sections switched on or off per forum. Shared (joint) packs leave out internal-only sections and unshareable items.
-import { statusRows, statusNote } from '../rollreports.js?v=0.17.25.20261227052551';
-import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.25.20261227052551';
-import { packDeck } from '../packdeck.js?v=0.17.25.20261227052551';
-import { financeData, MONEY_TABLES } from '../findata.js?v=0.17.25.20261227052551';
-import { countTests, serviceCounts, COUNT_RULES, feeSides, needsConsent, consentOpen, exitText, expectedNote } from '../counts.js?v=0.17.25.20261227052551';
-import { ragOf, AREA_COLS } from './interview.js?v=0.17.25.20261227052551';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.26.20261231010405';
+import { h, fmtDate, fmtMonth, fmtMoney, fromSerial, toSerial, toast, printNode, plural, ed, team, theTeam, asOf, fieldBox, saveBlob, printNeedsFile, safeLogo, classLine, officeName, realToday } from '../util.js?v=0.17.26.20261231010405';
+import { packDeck } from '../packdeck.js?v=0.17.26.20261231010405';
+import { financeData, MONEY_TABLES } from '../findata.js?v=0.17.26.20261231010405';
+import { countTests, serviceCounts, COUNT_RULES, feeSides, needsConsent, consentOpen, exitText, expectedNote } from '../counts.js?v=0.17.26.20261231010405';
+import { ragOf, AREA_COLS } from './interview.js?v=0.17.26.20261231010405';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 const SECTIONS = [
@@ -96,7 +96,7 @@ function buildPack(store, f, on, commentary, go) {
   const drill = (text, k, arg) => (go && text ? h('button.drill', { type: 'button', title: 'Open the detail', onclick: () => go(k, arg) }, text) : text);
   const n = store.names, RD = Number(n.RD) || 0, sym = n.CcySym || '';
   const shared = f.joint;
-  const ok = (r) => !shared || r.get('Shareable') === 'Y';
+  const ok = (r) => !shared || r.get('Shareable with other party Y/N') === 'Y';
   const tsa = store.records('tblTSA');
   const live = tsa.filter((r) => !EXITED.has(r.get('Status')));
   const wsName = Object.fromEntries(store.records('tblWorkstreams').map((r) => [r.get('Code'), r.get('Name')]));

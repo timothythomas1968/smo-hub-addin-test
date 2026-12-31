@@ -1,8 +1,8 @@
 // Builds an edit form from the workbook's own column definitions (schema.json, generated from the builder).
 // Inputs (I) and suggested values (D) are editable; calculated columns (C) are shown read-only.
 // Values the workbook works out (scores, statuses, due dates) update as you type: see live.js.
-import { h, usDates, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.25.20261227052551';
-import { LIVE } from './live.js?v=0.17.25.20261227052551';
+import { h, usDates, fmtDate, fmtMoney, fmtMonth, serialToIso, isoToSerial, ed, dateBox } from './util.js?v=0.17.26.20261231010405';
+import { LIVE } from './live.js?v=0.17.26.20261231010405';
 
 export function display(store, col, v, rec) {
   if (v === '' || v == null) return '';
@@ -55,7 +55,8 @@ export function buildForm(store, table, rec, fields, opts = {}) {
     if (changedH && live.on && live.on[changedH]) {
       live.on[changedH](current(changedH), (hd, v) => { const i = byH[hd]; if (i && String(i.get()) !== String(v)) { i.set(v); i.mark(); } }, current, store, (hd) => (byH[hd] ? byH[hd].raw : ''));
     }
-    for (const [hd, fn] of Object.entries(live.sugg || {})) {
+    // a column that used to be worked out only may now be typed over (0.17.26): it follows the same rule as a suggestion
+    for (const [hd, fn] of [...Object.entries(live.sugg || {}), ...Object.entries(live.calc || {})]) {
       const i = byH[hd];
       if (!i || i.wrap.classList.contains('dirty') || !(i.sugg || i.raw === '')) continue;   // the user's own value is never replaced
       const v = fn(current, store);

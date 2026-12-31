@@ -1,7 +1,7 @@
 // Our invoice: the invoice we send the other party for the services we provide, built by the Our Invoice sheet.
 // Settings (month, currency, number, date, tax, payment details) and the other-charges log are edited here;
 // the invoice itself is shown as a printable page with the client's logo.
-import { h, fmtDate, fmtMonth, toast, printNode, isoToSerial, serialToIso, fromSerial, toSerial, fieldBox, dateBox, ed, readLogo, safeLogo, officeName, askYes } from '../util.js?v=0.17.25.20261227052551';
+import { h, fmtDate, fmtMonth, toast, printNode, isoToSerial, serialToIso, fromSerial, toSerial, fieldBox, dateBox, ed, readLogo, safeLogo, officeName, askYes } from '../util.js?v=0.17.26.20261231010405';
 
 const SHEET = 'Our Invoice';
 const OC0 = 20, OC1 = 119;
@@ -50,7 +50,10 @@ function build(ctx) {
   const isTaxed = (l) => (inCells ? Number(l.rflag) === 1 : isService(l) ? taxable[tkey(l)] !== false : taxable[tkey(l)] === true);
   const setTaxed = async (l, on) => {
     if (!inCells) { const t = store.src.getSetting('inv-taxable') || {}; t[tkey(l)] = on; await store.src.setSetting('inv-taxable', t); return; }
-    if (isService(l)) {
+    if (isService(l) && Array.isArray(n.TSA_TaxID)) {   // every one of our services has a Y or N on the sheet
+      const at = n.TSA_TaxID.findIndex((v) => String(v) === String(l.ref));
+      if (at >= 0) await store.writeNameItem('TSA_TaxYN', at, on ? 'Y' : 'N'); else toast(`${l.ref} is not in the tax list on the Our Invoice sheet.`, true);
+    } else if (isService(l)) {
       const list = Array.isArray(n.TSA_NoTax) ? n.TSA_NoTax : [];
       const at = list.indexOf(l.ref), free = list.findIndex((v) => v === '' || v == null);
       if (on && at >= 0) await store.writeNameItem('TSA_NoTax', at, '');
@@ -153,7 +156,7 @@ function build(ctx) {
   };
   const others = lines.filter((l) => !isService(l));
   const taxBox = taxRate ? h('div.card', h('h2.cap', { style: { marginBottom: '6px' } }, 'Which lines are taxed'),
-    inCells ? h('p.small.muted', { style: { margin: '0 0 4px' } }, 'The same choice as on the Our Invoice sheet ("Services not taxed", and the charges log\'s Taxed column). Each service keeps its choice from month to month.') : null,
+    inCells ? h('p.small.muted', { style: { margin: '0 0 4px' } }, 'The same choice as on the Our Invoice sheet (the Y or N on each line). Each service keeps its choice from month to month.') : null,
     h('div.small', { style: { fontWeight: 700, color: 'var(--heading)', marginTop: '4px' } }, 'Services'),
     lines.filter(isService).map(taxRow),
     h('div.small', { style: { fontWeight: 700, color: 'var(--heading)', marginTop: '8px' } }, 'Other charges'),

@@ -381,12 +381,30 @@
     "sec": "Service"
    },
    {
+    "k": "Checks",
+    "h": "Why the ID is red or amber",
+    "t": "C",
+    "f": "long",
+    "dv": null,
+    "n": "The Data Quality checks for this row. Red TSA IDs have an error, amber ones a warning.",
+    "sec": "Status and checks"
+   },
+   {
     "k": "Name",
     "h": "Service name",
     "t": "D",
     "f": "text",
     "dv": null,
     "n": "Suggested from the library ID.",
+    "sec": "Service"
+   },
+   {
+    "k": "Dir",
+    "h": "Direction",
+    "t": "C",
+    "f": "text",
+    "dv": null,
+    "n": "",
     "sec": "Service"
    },
    {
@@ -415,7 +433,7 @@
     "dv": {
      "name": "L_TSAStatus"
     },
-    "n": "Suggested from the dates. Extended means an extension has been agreed, not only expected. Overwrite for Terminated.",
+    "n": "Suggested from the dates. Extended means an extension has been agreed, not only expected. Overwrite for Terminated. Pick Not used for a service you do not need after all: it leaves every count, total and plan, and its row stays here in grey.",
     "sec": "Status and checks"
    },
    {
@@ -440,11 +458,11 @@
    },
    {
     "k": "FeeNow",
-    "h": "Monthly fee now (reporting currency)",
+    "h": "Monthly fee today (calculated)",
     "t": "C",
     "f": "money",
     "dv": null,
-    "n": "The monthly fee in force today, before any extension mark-up. It is the fee at the start unless a new one was typed on the TSA Cost Tracker, on the Forecast row, in the month it started.",
+    "n": "For reading only: the monthly fee in force today, in the reporting currency, before any extension mark-up. The fee is typed further right, in Monthly fee (blue heading). When it changes, type the new one on the TSA Cost Tracker, on the Forecast row, in the month it starts.",
     "sec": "Money"
    },
    {
@@ -532,15 +550,6 @@
     "sec": "Term"
    },
    {
-    "k": "Dir",
-    "h": "Direction",
-    "t": "C",
-    "f": "text",
-    "dv": null,
-    "n": "",
-    "sec": "Service"
-   },
-   {
     "k": "Route",
     "h": "Exit route",
     "t": "D",
@@ -609,15 +618,6 @@
     "sec": "Cost"
    },
    {
-    "k": "FeeRep",
-    "h": "Monthly fee (reporting currency)",
-    "t": "C",
-    "f": "money",
-    "dv": null,
-    "n": "",
-    "sec": "Cost"
-   },
-   {
     "k": "FeeChg",
     "h": "Fee changes",
     "t": "C",
@@ -647,10 +647,12 @@
    {
     "k": "WS",
     "h": "Workstream",
-    "t": "C",
+    "t": "D",
     "f": "text",
-    "dv": null,
-    "n": "From the TSA ID.",
+    "dv": {
+     "name": "L_WS"
+    },
+    "n": "Suggested: from the letters in the TSA ID. Pick another to move the service to a different workstream; its ID stays as it is.",
     "sec": "Service"
    },
    {
@@ -676,11 +678,22 @@
    {
     "k": "InitEnd",
     "h": "Initial end date",
-    "t": "C",
+    "t": "D",
     "f": "date",
-    "dv": null,
-    "n": "The service start plus the initial term, moved to the day services end on (Start Here): e.g. 15 Nov 2026 + 12 months = 1 Dec 2027 when services end on the first of the month.",
+    "dv": {
+     "date": true
+    },
+    "n": "Type the date in your agreement if it differs: the suggested term is then not used. Suggested: the service start plus the initial term, moved to the day services end on (Start Here): e.g. 15 Nov 2026 + 12 months = 1 Dec 2027 when services end on the first of the month.",
     "sec": "Term"
+   },
+   {
+    "k": "FeeRep",
+    "h": "Monthly fee (reporting currency)",
+    "t": "C",
+    "f": "money",
+    "dv": null,
+    "n": "",
+    "sec": "Cost"
    },
    {
     "k": "Basis",
@@ -714,15 +727,6 @@
     "f": "long",
     "dv": null,
     "n": "Only needed when a RAG is amber or red.",
-    "sec": "Status and checks"
-   },
-   {
-    "k": "Checks",
-    "h": "Data checks",
-    "t": "C",
-    "f": "long",
-    "dv": null,
-    "n": "The Data Quality checks for this row. Red TSA IDs have an error, amber ones a warning.",
     "sec": "Status and checks"
    },
    {
@@ -1117,6 +1121,42 @@
     "sec": "Calculated"
    },
    {
+    "k": "IDU",
+    "h": "TSA ID in use",
+    "t": "C",
+    "f": "text",
+    "dv": null,
+    "n": "",
+    "sec": "Calculated"
+   },
+   {
+    "k": "FcstU",
+    "h": "Forecast exit in use",
+    "t": "C",
+    "f": "date",
+    "dv": null,
+    "n": "",
+    "sec": "Calculated"
+   },
+   {
+    "k": "PlannedU",
+    "h": "Planned exit in use",
+    "t": "C",
+    "f": "date",
+    "dv": null,
+    "n": "",
+    "sec": "Calculated"
+   },
+   {
+    "k": "WSU",
+    "h": "Workstream in use",
+    "t": "C",
+    "f": "text",
+    "dv": null,
+    "n": "",
+    "sec": "Calculated"
+   },
+   {
     "k": "Typed",
     "h": "Cells typed on this row",
     "t": "C",
@@ -1282,7 +1322,7 @@
     "dv": {
      "date": true
     },
-    "n": "",
+    "n": "It turns red when it needs a change request: the activity would end after its service's exit or the long-stop date, or a critical-path activity is later than its baseline. The column Change request needed? says which.",
     "sec": "Dates"
    },
    {
@@ -1293,7 +1333,7 @@
     "dv": {
      "date": true
     },
-    "n": "Suggested: the baseline start. Overwrite when the plan moves.",
+    "n": "Suggested: the baseline start. Overwrite when the plan moves. It turns red when it needs a change request: the activity would end after its service's exit or the long-stop date, or a critical-path activity is later than its baseline. The column Change request needed? says which.",
     "sec": "Dates"
    },
    {
@@ -1304,7 +1344,7 @@
     "dv": {
      "date": true
     },
-    "n": "",
+    "n": "It turns red when it needs a change request: the activity would end after its service's exit or the long-stop date, or a critical-path activity is later than its baseline. The column Change request needed? says which.",
     "sec": "Dates"
    },
    {
@@ -1341,10 +1381,17 @@
    {
     "k": "Status",
     "h": "Status",
-    "t": "C",
+    "t": "D",
     "f": "text",
-    "dv": null,
-    "n": "",
+    "dv": {
+     "list": [
+      "Not started",
+      "In progress",
+      "Late",
+      "Complete"
+     ]
+    },
+    "n": "Suggested from the dates and % complete. Type over it if you know better; delete what you typed and copy the cell above to bring the suggestion back.",
     "sec": "Progress"
    },
    {
@@ -1364,7 +1411,7 @@
     "dv": {
      "name": "SP_ID"
     },
-    "n": "",
+    "n": "The activity that must finish before this one starts. Pick any Activity ID, from this service or another. Predecessor check says if the dates clash.",
     "sec": "Links"
    },
    {
@@ -1375,7 +1422,7 @@
     "dv": {
      "name": "SP_ID"
     },
-    "n": "",
+    "n": "A second activity that must finish before this one starts.",
     "sec": "Links"
    },
    {
@@ -1720,7 +1767,7 @@
     "t": "I",
     "f": "money",
     "dv": null,
-    "n": "",
+    "n": "The budget for the whole cost, whoever pays. Our share is worked out from Buyer share %.",
     "sec": "Estimate"
    },
    {
@@ -1730,6 +1777,33 @@
     "f": "money",
     "dv": null,
     "n": "Suggested: the budget.",
+    "sec": "Estimate"
+   },
+   {
+    "k": "OurFAC",
+    "h": "Our share",
+    "t": "C",
+    "f": "money",
+    "dv": null,
+    "n": "Our share of the forecast at completion, in the reporting currency.",
+    "sec": "Estimate"
+   },
+   {
+    "k": "Act2D",
+    "h": "Actual to date",
+    "t": "C",
+    "f": "money",
+    "dv": null,
+    "n": "",
+    "sec": "Estimate"
+   },
+   {
+    "k": "Var",
+    "h": "Variance to budget",
+    "t": "C",
+    "f": "money",
+    "dv": null,
+    "n": "",
     "sec": "Estimate"
    },
    {
@@ -2356,15 +2430,6 @@
     "sec": "Calculated"
    },
    {
-    "k": "Act2D",
-    "h": "Actual to date",
-    "t": "C",
-    "f": "money",
-    "dv": null,
-    "n": "",
-    "sec": "Calculated"
-   },
-   {
     "k": "Left",
     "h": "Months left",
     "t": "C",
@@ -2389,15 +2454,6 @@
     "f": "money",
     "dv": null,
     "n": "The best estimate, or the actual spend once that is higher. When a line has finished for less, change its Best estimate to what was spent.",
-    "sec": "Calculated"
-   },
-   {
-    "k": "Var",
-    "h": "Variance to budget",
-    "t": "C",
-    "f": "money",
-    "dv": null,
-    "n": "",
     "sec": "Calculated"
    },
    {
@@ -2437,8 +2493,17 @@
     "sec": "Calculated"
    },
    {
-    "k": "OurFAC",
-    "h": "Our share of forecast (reporting currency)",
+    "k": "Yr0",
+    "h": "Our share this year",
+    "t": "C",
+    "f": "money",
+    "dv": null,
+    "n": "",
+    "sec": "Calculated"
+   },
+   {
+    "k": "Yr1",
+    "h": "Our share next year",
     "t": "C",
     "f": "money",
     "dv": null,
@@ -2617,7 +2682,7 @@
    },
    {
     "k": "Share",
-    "h": "Shareable",
+    "h": "Shareable with other party Y/N",
     "t": "D",
     "f": "text",
     "dv": {
@@ -2825,7 +2890,7 @@
    },
    {
     "k": "Share",
-    "h": "Shareable",
+    "h": "Shareable with other party Y/N",
     "t": "D",
     "f": "text",
     "dv": {
@@ -3002,7 +3067,7 @@
    },
    {
     "k": "Share",
-    "h": "Shareable",
+    "h": "Shareable with other party Y/N",
     "t": "D",
     "f": "text",
     "dv": {
@@ -3159,7 +3224,7 @@
    },
    {
     "k": "Share",
-    "h": "Shareable",
+    "h": "Shareable with other party Y/N",
     "t": "D",
     "f": "text",
     "dv": {
@@ -3196,6 +3261,17 @@
     "f": "text",
     "dv": null,
     "n": "",
+    "sec": "Request"
+   },
+   {
+    "k": "Status",
+    "h": "Status",
+    "t": "D",
+    "f": "text",
+    "dv": {
+     "name": "L_CRStatus"
+    },
+    "n": "Suggested from the dates; overwrite for Rejected, Withdrawn or Implemented. New: sent in through the change request form and not yet reviewed; the programme office moves it to Pending (for the forum) or Rejected.",
     "sec": "Request"
    },
    {
@@ -3362,17 +3438,6 @@
      "date": true
     },
     "n": "Early exit only.",
-    "sec": "Decision"
-   },
-   {
-    "k": "Status",
-    "h": "Status",
-    "t": "D",
-    "f": "text",
-    "dv": {
-     "name": "L_CRStatus"
-    },
-    "n": "Suggested from the dates; overwrite for Rejected, Withdrawn or Implemented. New: sent in through the change request form and not yet reviewed; the programme office moves it to Pending (for the forum) or Rejected.",
     "sec": "Decision"
    },
    {
@@ -4002,7 +4067,7 @@
     "t": "I",
     "f": "money",
     "dv": null,
-    "n": "",
+    "n": "Counted on Overview, unless it is agreed under a work order (counted there). When it is billed, record it on the Invoices Log; if we bill it, add it to Other charges on Our Invoice.",
     "sec": "Cost"
    },
    {
@@ -4115,7 +4180,7 @@
     "t": "I",
     "f": "money",
     "dv": null,
-    "n": "",
+    "n": "Counted on Overview and in the panel's Finance, in the month of Target completion. When it is billed, record it on the Invoices Log; if we bill it, add it to Other charges on Our Invoice.",
     "sec": "Money"
    },
    {
@@ -4315,8 +4380,37 @@
     "sec": "Money"
    },
    {
+    "k": "Amt2",
+    "h": "New amount",
+    "t": "I",
+    "f": "money",
+    "dv": null,
+    "n": "When the charge changes part-way: the new amount, on the same basis (per month or per quarter). The months before it keep the old one.",
+    "sec": "Money"
+   },
+   {
+    "k": "From2",
+    "h": "New amount from",
+    "t": "I",
+    "f": "date",
+    "dv": {
+     "date": true
+    },
+    "n": "The first month at the new amount.",
+    "sec": "Money"
+   },
+   {
     "k": "PM",
     "h": "Per month (reporting currency)",
+    "t": "C",
+    "f": "money",
+    "dv": null,
+    "n": "",
+    "sec": "Money"
+   },
+   {
+    "k": "PM2",
+    "h": "New amount per month (reporting currency)",
     "t": "C",
     "f": "money",
     "dv": null,
@@ -4835,7 +4929,7 @@
     "dv": {
      "name": "L_Entity"
     },
-    "n": "",
+    "n": "The legal entity making the filing. The code is the company's initials, a dash, then the country: QL-UK is Quillmere Life in the UK. The entities and their full names are your list on the Lists sheet.",
     "sec": "Filing"
    },
    {
@@ -6134,82 +6228,136 @@
    {
     "k": "R1",
     "h": "Data",
-    "t": "C",
+    "t": "D",
     "f": "text",
-    "dv": null,
-    "n": "From the latest interview on Readiness Interview. Is all the data the service needs migrated, reconciled and signed off? Are any extracts still to come from the provider? Is historic data archived or covered by an agreement?",
+    "dv": {
+     "list": [
+      "Y",
+      "Partly",
+      "N"
+     ]
+    },
+    "n": "Suggested: the answer from the latest interview on Readiness Interview. No interview needed: type Y, Partly or N here. Is all the data the service needs migrated, reconciled and signed off? Are any extracts still to come from the provider? Is historic data archived or covered by an agreement?",
     "sec": "Latest readiness interview (recorded on Readiness Interview)"
    },
    {
     "k": "R2",
     "h": "Systems and applications",
-    "t": "C",
+    "t": "D",
     "f": "text",
-    "dv": null,
-    "n": "From the latest interview on Readiness Interview. Are the target systems built, tested and open to every user who needs them? Are interfaces switched over? Will old access be removed on exit?",
+    "dv": {
+     "list": [
+      "Y",
+      "Partly",
+      "N"
+     ]
+    },
+    "n": "Suggested: the answer from the latest interview on Readiness Interview. No interview needed: type Y, Partly or N here. Are the target systems built, tested and open to every user who needs them? Are interfaces switched over? Will old access be removed on exit?",
     "sec": "Latest readiness interview (recorded on Readiness Interview)"
    },
    {
     "k": "R3",
     "h": "Knowledge transfer",
-    "t": "C",
+    "t": "D",
     "f": "text",
-    "dv": null,
-    "n": "From the latest interview on Readiness Interview. Has the receiving team been trained? Are procedures and know-how written down? Who answers questions after exit?",
+    "dv": {
+     "list": [
+      "Y",
+      "Partly",
+      "N"
+     ]
+    },
+    "n": "Suggested: the answer from the latest interview on Readiness Interview. No interview needed: type Y, Partly or N here. Has the receiving team been trained? Are procedures and know-how written down? Who answers questions after exit?",
     "sec": "Latest readiness interview (recorded on Readiness Interview)"
    },
    {
     "k": "R4",
     "h": "Processes",
-    "t": "C",
+    "t": "D",
     "f": "text",
-    "dv": null,
-    "n": "From the latest interview on Readiness Interview. Are the end-to-end processes documented and rehearsed on the target set-up, including month-end and exceptions?",
+    "dv": {
+     "list": [
+      "Y",
+      "Partly",
+      "N"
+     ]
+    },
+    "n": "Suggested: the answer from the latest interview on Readiness Interview. No interview needed: type Y, Partly or N here. Are the end-to-end processes documented and rehearsed on the target set-up, including month-end and exceptions?",
     "sec": "Latest readiness interview (recorded on Readiness Interview)"
    },
    {
     "k": "R5",
     "h": "People",
-    "t": "C",
+    "t": "D",
     "f": "text",
-    "dv": null,
-    "n": "From the latest interview on Readiness Interview. Is the receiving team in place, with roles, cover and authorities? Have any transferring staff moved?",
+    "dv": {
+     "list": [
+      "Y",
+      "Partly",
+      "N"
+     ]
+    },
+    "n": "Suggested: the answer from the latest interview on Readiness Interview. No interview needed: type Y, Partly or N here. Is the receiving team in place, with roles, cover and authorities? Have any transferring staff moved?",
     "sec": "Latest readiness interview (recorded on Readiness Interview)"
    },
    {
     "k": "R6",
     "h": "Vendors",
-    "t": "C",
+    "t": "D",
     "f": "text",
-    "dv": null,
-    "n": "From the latest interview on Readiness Interview. Are the vendor contracts the service relies on in place for the receiving party, with consents?",
+    "dv": {
+     "list": [
+      "Y",
+      "Partly",
+      "N"
+     ]
+    },
+    "n": "Suggested: the answer from the latest interview on Readiness Interview. No interview needed: type Y, Partly or N here. Are the vendor contracts the service relies on in place for the receiving party, with consents?",
     "sec": "Latest readiness interview (recorded on Readiness Interview)"
    },
    {
     "k": "R7",
     "h": "Other party",
-    "t": "C",
+    "t": "D",
     "f": "text",
-    "dv": null,
-    "n": "From the latest interview on Readiness Interview. Has the provider confirmed what it will do at exit (data deletion, access removal, final reports)? Are open disputes and invoices settled?",
+    "dv": {
+     "list": [
+      "Y",
+      "Partly",
+      "N"
+     ]
+    },
+    "n": "Suggested: the answer from the latest interview on Readiness Interview. No interview needed: type Y, Partly or N here. Has the provider confirmed what it will do at exit (data deletion, access removal, final reports)? Are open disputes and invoices settled?",
     "sec": "Latest readiness interview (recorded on Readiness Interview)"
    },
    {
     "k": "R8",
     "h": "Exit plan milestones",
-    "t": "C",
+    "t": "D",
     "f": "text",
-    "dv": null,
-    "n": "From the latest interview on Readiness Interview. Are the exit plan milestones complete or on track, with nothing critical finishing after the exit date?",
+    "dv": {
+     "list": [
+      "Y",
+      "Partly",
+      "N"
+     ]
+    },
+    "n": "Suggested: the answer from the latest interview on Readiness Interview. No interview needed: type Y, Partly or N here. Are the exit plan milestones complete or on track, with nothing critical finishing after the exit date?",
     "sec": "Latest readiness interview (recorded on Readiness Interview)"
    },
    {
     "k": "R9",
     "h": "Dependencies",
-    "t": "C",
+    "t": "D",
     "f": "text",
-    "dv": null,
-    "n": "From the latest interview on Readiness Interview. Must other services, projects or agreements finish first? Are linked services exiting together?",
+    "dv": {
+     "list": [
+      "Y",
+      "Partly",
+      "N"
+     ]
+    },
+    "n": "Suggested: the answer from the latest interview on Readiness Interview. No interview needed: type Y, Partly or N here. Must other services, projects or agreements finish first? Are linked services exiting together?",
     "sec": "Latest readiness interview (recorded on Readiness Interview)"
    },
    {
@@ -6498,10 +6646,12 @@
    {
     "k": "Due",
     "h": "Due date",
-    "t": "C",
+    "t": "D",
     "f": "date",
-    "dv": null,
-    "n": "",
+    "dv": {
+     "date": true
+    },
+    "n": "Suggested: closing plus the days beside it. Type a date over it to set your own.",
     "sec": "Tracking"
    },
    {
@@ -6677,10 +6827,12 @@
    {
     "k": "Due",
     "h": "Due date",
-    "t": "C",
+    "t": "D",
     "f": "date",
-    "dv": null,
-    "n": "",
+    "dv": {
+     "date": true
+    },
+    "n": "Suggested: closing plus the days beside it. Type a date over it to set your own.",
     "sec": "Tracking"
    },
    {
@@ -6774,7 +6926,7 @@
    },
    {
     "k": "Share",
-    "h": "Shareable",
+    "h": "Shareable with other party Y/N",
     "t": "D",
     "f": "text",
     "dv": {
@@ -7018,6 +7170,15 @@
   "mode": "list",
   "cols": [
    {
+    "k": "Rep",
+    "h": "Report",
+    "t": "C",
+    "f": "text",
+    "dv": null,
+    "n": "Submitted once the workstream's section on Workstream Reports has a summary for this period; Missing until then.",
+    "sec": "Period"
+   },
+   {
     "k": "WS",
     "h": "Workstream",
     "t": "D",
@@ -7025,7 +7186,7 @@
     "dv": {
      "name": "L_WSP"
     },
-    "n": "The top rows list the programme and every active workstream for the current month. To keep a month, copy its rows and paste values into the empty rows below.",
+    "n": "The top rows list the programme and every active workstream for the current month.",
     "sec": "Period"
    },
    {
@@ -7165,59 +7326,6 @@
     "dv": null,
     "n": "",
     "sec": "Calculated"
-   }
-  ]
- },
- "tblLinks": {
-  "prefix": "LNK",
-  "sheet": "Links",
-  "title": "Link table",
-  "live": "From ID",
-  "mode": "list",
-  "cols": [
-   {
-    "k": "From",
-    "h": "From ID",
-    "t": "I",
-    "f": "text",
-    "dv": null,
-    "n": "",
-    "sec": "Link"
-   },
-   {
-    "k": "To",
-    "h": "To ID",
-    "t": "I",
-    "f": "text",
-    "dv": null,
-    "n": "",
-    "sec": "Link"
-   },
-   {
-    "k": "Type",
-    "h": "Link type",
-    "t": "I",
-    "f": "text",
-    "dv": {
-     "list": [
-      "Supports",
-      "Depends on",
-      "Enables exit of",
-      "Covered by",
-      "Affects"
-     ]
-    },
-    "n": "",
-    "sec": "Link"
-   },
-   {
-    "k": "Note",
-    "h": "Note",
-    "t": "I",
-    "f": "text",
-    "dv": null,
-    "n": "",
-    "sec": "Link"
    }
   ]
  }

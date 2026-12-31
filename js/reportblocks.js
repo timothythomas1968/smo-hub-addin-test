@@ -6,9 +6,9 @@
 // travels with the Hub and is published with it (Teams and the leads' page show the same report). Layouts can be named and saved,
 // picked again, and copied from an earlier Hub. Pictures are kept in parts in the Panel settings table ('report-pic-<report>-<id>').
 // Preview PDF shows the report as it will print, on Letter or A4, with the page breaks marked.
-import { h, ed, team, fmtDate, fmtMonth, fmtMoney, fmtNum, toast, printNode, asOf, readImage, safeLogo, plural, isUS, askYes, keepPlace } from './util.js?v=0.17.25.20261227052551';
-import { commentBox } from './comments.js?v=0.17.25.20261227052551';
-import { open as openXlsx } from './xlsxread.js?v=0.17.25.20261227052551';
+import { h, ed, team, fmtDate, fmtMonth, fmtMoney, fmtNum, toast, printNode, asOf, readImage, safeLogo, plural, isUS, askYes, keepPlace } from './util.js?v=0.17.26.20261231010405';
+import { commentBox } from './comments.js?v=0.17.26.20261231010405';
+import { open as openXlsx } from './xlsxread.js?v=0.17.26.20261231010405';
 
 const UI = {};   // per report: {edit, openKey, saving, adding, draft, preview, paper, copying}
 const ui = (rep) => (UI[rep] = UI[rep] || { edit: false, openKey: null, paper: isUS() ? 'Letter' : 'A4' });
@@ -388,8 +388,9 @@ function copyPanel(ctx, rep, lay, u) {
 export async function layoutsFromHub(file, rep) {
   const book = await openXlsx(file);
   const out = { layouts: {}, pics: {} };
-  if (!book.sheets.includes('Lists')) return out;
-  const g = await book.grid('Lists'), val = {};
+  const where = ['Built by the Hub', 'Lists'].find((x) => book.sheets.includes(x));   // the panel's settings: on Lists before 0.17.26
+  if (!where) return out;
+  const g = await book.grid(where), val = {};
   for (const [addr, v] of Object.entries(g)) {
     if (typeof v !== 'string' || !/^report-(layout|pic)-/.test(v)) continue;
     const m = /^([A-Z]+)(\d+)$/.exec(addr); if (!m) continue;

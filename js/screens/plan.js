@@ -1,11 +1,11 @@
 // Exit plan: the Plan & Gantt register drawn as a Gantt chart, grouped by service, with an edit panel.
-import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, ed, asOf, theTeam } from '../util.js?v=0.17.25.20261227052551';
-import { buildForm } from '../form.js?v=0.17.25.20261227052551';
-import { openPlanChange } from '../daterules.js?v=0.17.25.20261227052551';
-import { openPlanImport } from '../planimport.js?v=0.17.25.20261227052551';
-import { planLate } from '../counts.js?v=0.17.25.20261227052551';
-import { openDateChange } from '../datechange.js?v=0.17.25.20261227052551';
-import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.25.20261227052551';
+import { h, fmtDate, fromSerial, toSerial, MONTHS, toast, sure, ed, asOf, theTeam } from '../util.js?v=0.17.26.20261231010405';
+import { buildForm } from '../form.js?v=0.17.26.20261231010405';
+import { openPlanChange } from '../daterules.js?v=0.17.26.20261231010405';
+import { openPlanImport } from '../planimport.js?v=0.17.26.20261231010405';
+import { planLate } from '../counts.js?v=0.17.26.20261231010405';
+import { openDateChange } from '../datechange.js?v=0.17.26.20261231010405';
+import { PLAN_CHOICES, planChanges, reportedStatus, pendingNote } from '../leadedits.js?v=0.17.26.20261231010405';
 
 const T = 'tblPlan';
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -252,9 +252,9 @@ function editPanel(ctx, r) {
     // what has happened cannot be in the future, nor finish before it starts (N-R5-03)
     const today = asOf(store.names), at = (k) => Number(k in ch ? ch[k] : r.sugg(k) ? 0 : r.get(k)) || 0, af = at('Actual finish'), as = at('Actual start');
     const late = [['Actual start', as], ['Actual finish', af]].find(([k, d]) => k in ch && d > today);
-    if (late) { toast(`${late[0]}: ${fmtDate(late[1])} is after today (${fmtDate(today)}). Type the date it happened${late[0] === 'Actual finish' ? ', or change Planned finish if that is what you expect' : ''}.`, true); return; }
-    if (af && as && af < as && ('Actual finish' in ch || 'Actual start' in ch)) { toast(`The actual finish (${fmtDate(af)}) is before the actual start (${fmtDate(as)}). Put one of them right.`, true); return; }
-    if (at('% complete') >= 1 && ('Actual finish' in ch || '% complete' in ch) && !af) { toast('A finished activity needs the date it finished. Type it, or set % complete below 100.', true); return; }
+    if ((late) && !sure(`${late[0]}: ${fmtDate(late[1])} is after today (${fmtDate(today)}). Type the date it happened${late[0] === 'Actual finish' ? ', or change Planned finish if that is what you expect' : ''}.`)) return;
+    if ((af && as && af < as && ('Actual finish' in ch || 'Actual start' in ch)) && !sure(`The actual finish (${fmtDate(af)}) is before the actual start (${fmtDate(as)}). Put one of them right.`)) return;
+    if ((at('% complete') >= 1 && ('Actual finish' in ch || '% complete' in ch) && !af) && !sure('A finished activity needs the date it finished. Type it, or set % complete below 100.')) return;
     const dates = {};
     if (r.get('Type') !== 'TSA exit') ['Planned start', 'Planned finish'].forEach((k) => { if (k in ch) { dates[k] = ch[k]; delete ch[k]; } });
     try {
@@ -264,9 +264,9 @@ function editPanel(ctx, r) {
         // only the date typed changes: a new finish makes the task longer or shorter, a new start does too (P3-158, XF-101)
         const ps = Number(r.get('Planned start')) || 0, pf = Number(r.get('Planned finish')) || 0;
         const oneDay = /^(Milestone|Gate)$/.test(String(r.get('Type'))) && ps === pf;   // a milestone or gate is one date: either box moves it
-        if (oneDay && s0 && f && s0 !== f) { toast(`A ${String(r.get('Type')).toLowerCase()} is one date. Type it in either box, or the same date in both.`, true); return; }
+        if ((oneDay && s0 && f && s0 !== f) && !sure(`A ${String(r.get('Type')).toLowerCase()} is one date. Type it in either box, or the same date in both.`)) return;
         const st0 = s0 || (oneDay ? f : ps) || 0, fin = f || (oneDay ? s0 : pf) || 0;
-        if (st0 && fin && fin < st0) { toast(`The planned finish (${fmtDate(fin)}) is before the planned start (${fmtDate(st0)}). To move the whole task, change both dates.`, true); return; }
+        if ((st0 && fin && fin < st0) && !sure(`The planned finish (${fmtDate(fin)}) is before the planned start (${fmtDate(st0)}). To move the whole task, change both dates.`)) return;
         ui.sel = null; await ctx.rerender();
         const others = Object.keys(ch).length;
         openPlanChange(ctx, r.get('Activity ID'), fin, st0, { onCancel: () => { ui.sel = r.i; ctx.rerender(); toast(`The dates were not changed.${others ? ' Your other changes are saved.' : ''}`); } });

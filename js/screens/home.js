@@ -1,12 +1,12 @@
 // Home: the month at a glance, built live from the workbook.
-import { unrecordedBanner } from '../feechange.js?v=0.17.25.20261227052551';
-import { MONEY_TABLES } from '../findata.js?v=0.17.25.20261227052551';
-import { statusRows, statusNote } from '../rollreports.js?v=0.17.25.20261227052551';
-import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail, askReport, reportsAsk } from '../util.js?v=0.17.25.20261227052551';
-import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate, needsConsent, consentOpen } from '../counts.js?v=0.17.25.20261227052551';
-import { readinessOf } from '../readiness.js?v=0.17.25.20261227052551';
-import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.25.20261227052551';
-import * as C from '../connected.js?v=0.17.25.20261227052551';
+import { unrecordedBanner } from '../feechange.js?v=0.17.26.20261231010405';
+import { MONEY_TABLES } from '../findata.js?v=0.17.26.20261231010405';
+import { statusRows, statusNote } from '../rollreports.js?v=0.17.26.20261231010405';
+import { h, fmtDate, fmtMonth, plural, ed, asOf, team, toast, unit, monthly, periodLabel, okEmail, askReport, reportsAsk } from '../util.js?v=0.17.26.20261231010405';
+import { serviceCounts, countTests, COUNT_RULES, reportsIn, leadUpdates, planLate as isPlanLate, needsConsent, consentOpen } from '../counts.js?v=0.17.26.20261231010405';
+import { readinessOf } from '../readiness.js?v=0.17.26.20261231010405';
+import { healthCheck, HEALTH_TABLES } from './health.js?v=0.17.26.20261231010405';
+import * as C from '../connected.js?v=0.17.26.20261231010405';
 
 const EXITED = new Set(['Exited', 'Terminated']);
 // This month's workflow: the steps ticked by hand (their ticks live in cells on the sheet's Home, names WF_<key>), and each step's
@@ -26,7 +26,7 @@ const STEP_TIPS = {
   inv: 'Invoices Log: record the invoices received and check them against the TSA fees. Lines outside the threshold are flagged.',
   ourinv: 'Our Invoice: the invoice for the services we provide. Check the month and send it.',
   dq: 'Data Quality: fix the errors before the packs, so the numbers in them are right.',
-  cons: 'Consolidated WS Reporting: built automatically from the workstream reports. Add the programme commentary, then save the month to history.',
+  cons: 'Consolidated WS Reporting: built automatically from the workstream reports. Check nothing is missing, and add the programme commentary.',
   pack: 'Prepare each forum\'s governance pack. It draws on the consolidated report, the registers and the finance figures.'
 };
 const closedLike = new Set(['Closed', 'Remove', 'Removed', 'Made', 'Withdrawn', 'Cancelled', 'Canceled', 'Complete', 'Not required']);
@@ -150,7 +150,7 @@ export default {
         ['ourinv', sellerSide ? 'Send our invoice for the TSA services' : 'Send our invoice for the reverse services', dueIn(12), null, null, () => go('invoice')]]],
       ['Report', [
         ['dq', 'Clear data quality errors', 'Before packs', word(!dqE, `${dqE} ${dqE === 1 ? 'error' : 'errors'}`), dqE === 0, sheet('Data Quality'), 'Open sheet'],
-        ['cons', 'Review the consolidated report and save the month', dueIn(13), null, null, () => go('consolidated')],
+        ['cons', 'Review the consolidated report', dueIn(13), null, null, () => go('consolidated')],
         ['pack', 'Prepare the governance packs', dueIn(14), null, null, () => go('pack')]]]
     ].map(([p, ss]) => [p, ss.filter(Boolean)]);
     const items = phases.flatMap(([, ss]) => ss);

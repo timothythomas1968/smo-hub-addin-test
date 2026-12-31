@@ -1,9 +1,9 @@
 // Shared screen for the Day 1 checklist and the first 100 days plan: a long task list with
 // filters, a status you can change in the row, an edit panel, add and delete.
-import { pendingNote } from '../leadedits.js?v=0.17.25.20261227052551';
-import { h, fmtDate, toast, plural, asOf, theTeam } from '../util.js?v=0.17.25.20261227052551';
-import { openPlanImport } from '../planimport.js?v=0.17.25.20261227052551';
-import { buildForm } from '../form.js?v=0.17.25.20261227052551';
+import { pendingNote } from '../leadedits.js?v=0.17.26.20261231010405';
+import { h, fmtDate, toast, sure, plural, asOf, theTeam } from '../util.js?v=0.17.26.20261231010405';
+import { openPlanImport } from '../planimport.js?v=0.17.26.20261231010405';
+import { buildForm } from '../form.js?v=0.17.26.20261231010405';
 
 export function checklist(cfg) {
   // cfg: { t, title, lede, id, dueLabel, extraTile(store, recs), lateTest(r, RD), statusTags }
@@ -129,7 +129,7 @@ export function checklist(cfg) {
     const save = async () => {
       const ch = form.collect();
       if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
-      if (Number(ch['Completed on']) > asOf(store.names)) { toast(`Completed on: ${fmtDate(ch['Completed on'])} is after today (${fmtDate(asOf(store.names))}). Type the date it was completed.`, true); return; }
+      if ((Number(ch['Completed on']) > asOf(store.names)) && !sure(`Completed on: ${fmtDate(ch['Completed on'])} is after today (${fmtDate(asOf(store.names))}). Type the date it was completed.`)) return;
       try { const n = await store.save(cfg.t, r.i, ch, { was: form.was() }); toast(`Saved ${n} change${n === 1 ? '' : 's'} to the workbook`); ctx.rerender(); }
       catch (e) { toast('Could not save: ' + (e.message || e), true); }
     };

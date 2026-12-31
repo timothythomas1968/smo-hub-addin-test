@@ -3,7 +3,7 @@
 // needed; grey = set-up, rarely needed. (Before 0.13.5 the panel hid all but the main sheets; Tim found himself unhiding
 // sheets to see them.) When the workbook opens, the panel shows any tab an earlier version hid and sets the colours, so a Hub
 // built before the colours changed gets them too. The Hub's own working sheets stay hidden.
-import { ed } from './util.js?v=0.17.25.20261227052551';
+import { ed } from './util.js?v=0.17.26.20261231010405';
 
 export const MAIN = ['Home', 'Contents', 'Calendar', 'TSA Register', 'TSA Cost Tracker', 'One-off Costs', 'Consolidated WS Reporting', 'RAID Summary',
   'Actions', 'Plan & Gantt', 'Readiness Interview'];
@@ -35,9 +35,12 @@ export async function tidyTabs(store) {
 // The panel's Contents: the same groups and wording as the workbook's Contents sheet (polish_part.py, PURPOSE)
 export const GROUPS = [
   ['Main sheets', [['Home', 'Where the programme office starts each day: this month\'s workflow, the health check and what is coming up.'],
-    ['Calendar', 'Every date in one calendar: exits, notice deadlines, forums, actions, decisions and interviews.'],
+    ['Overview', 'The programme on one page: exits, workstream status and every cost by year.'],
+    ['Calendar', 'Every date in one calendar: click one to change it. Add your own dates below it.'],
+    ['Meetings', 'Every forum meeting, with the place to type a new date.'],
     ['TSA Register', 'Every service: owners, fees, exit dates, notice deadlines and RAG.'],
     ['TSA Cost Tracker', 'TSA fees by month, forecast and actual, against the fee cap.'],
+    ['Pass-through Expenses', 'Costs passed on at cost, outside the TSA fees.'],
     ['One-off Costs', 'The one-off separation budget, actuals and forecast.'],
     ['Consolidated WS Reporting', 'This month\'s status for every workstream, built from the reports; the history of past months.'],
     ['RAID Summary', 'Risks, issues, decisions, assumptions and actions on one page.'],
@@ -46,7 +49,8 @@ export const GROUPS = [
     ['Readiness Interview', 'The readiness interview for each service before it exits: script and record.']]],
   ['Around closing', [['Day 1', 'The Day 1 checklist, before and on closing.'],
     ['First 100 Days', 'Isolation, security and brand tasks for the first 100 days after closing.']]],
-  ['Registers and logs', [['Workstream Reports', 'The Hub\'s inbox for each workstream\'s monthly report.'],
+  ['Registers and logs', [['Report Log', 'Without the panel: paste each workstream report here, once. It keeps every month.'],
+    ['Workstream Reports', 'Each workstream\'s report for the reporting period.'],
     ['Change Requests', 'Extensions, early exits and other change requests, with their impact and decision.'],
     ['Invoices Log', 'Invoices received and issued, checked against the TSA fees.'],
     ['Our Invoice', 'The invoice for the services we provide, ready to print or save as PDF.'],
@@ -61,14 +65,13 @@ export const GROUPS = [
     ['Obligations', 'Contract obligations and entitlements, with their next due date.'],
     ['Data Requests', 'Data requested from the other party, and when it is due.'],
     ['Work Orders', 'Extra work ordered under the TSA, quoted and approved.'],
-    ['Pass-through Expenses', 'Costs passed on at cost, outside the TSA fees.'],
     ['Baselines', 'The agreed plans the reports measure against.'],
-    ['Links', 'Links between items the registers cannot show.'],
-    ['Data Quality', 'Every check on the Hub\'s data: errors first, then warnings.']]],
+    ['Data Quality', 'What the Hub\'s own checks have found, and how to fix it.']]],
   ['Set-up', [['Start Here', 'The set-up questions, answered once.'],
-    ['Parameters', 'Your set-up answers, on one page.'],
-    ['Lists', 'Workstreams, entities, currencies, forums and the other lists the drop-downs use.'],
+    ['Lists', 'Yours to fill in: workstreams, entities, currencies, forums and agreements.'],
     ['Library', 'The library of standard TSA services to start from.'],
+    ['Standard Lists', 'Exit routes, roles, regulators, plan templates and drop-down values. Already filled in.'],
+    ['Built by the Hub', 'Lists the Hub builds or keeps for itself. Nothing to fill in.'],
     ['People', 'Everyone on the programme, with their role and workstream.'],
     ['AI Prompts', 'Prompts for your AI assistant to pull set-up answers out of the deal documents.']]]];
 export const isOff = (store, sheet) => !!(SWITCH[sheet] && store.names[SWITCH[sheet]] === 'N');

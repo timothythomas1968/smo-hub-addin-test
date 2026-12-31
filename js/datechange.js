@@ -3,11 +3,11 @@
 // in Change Requests (status Pending) with the impact worked out. The planned exit date only moves when the forum
 // approves it: the workbook's Planned exit date formula takes the latest approved Extend or Early exit request.
 // A forecast exit date stays editable; moving it is logged in Change Requests as a "Forecast change".
-import { h, toast, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.25.20261227052551';
-import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.25.20261227052551';
-import { ptOn, markupRule } from './findata.js?v=0.17.25.20261227052551';
-import { feeRule } from './fees.js?v=0.17.25.20261227052551';
-import { openFeeChange } from './feechange.js?v=0.17.25.20261227052551';
+import { h, toast, sure, fmtDate, fmtMoney, plural, serialToIso, isoToSerial, fromSerial, asOf, realToday, dateBox, dateProblem } from './util.js?v=0.17.26.20261231010405';
+import { decidePlanCR, applyApprovedDate } from './daterules.js?v=0.17.26.20261231010405';
+import { ptOn, markupRule } from './findata.js?v=0.17.26.20261231010405';
+import { feeRule } from './fees.js?v=0.17.26.20261231010405';
+import { openFeeChange } from './feechange.js?v=0.17.26.20261231010405';
 
 const num = (v) => Number(v) || 0;
 const monthsBetween = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); };
@@ -76,7 +76,7 @@ export function impactOf(store, rec, from, to) {
   // pass-through charges linked to the service (P7) run on or stop with it
   if (ptOn(store)) {
     const ptr = store.records('tblPassThrough').filter((r) => r.get('TSA ID') === id && !/^(Cancelled|Canceled|Ended)$/.test(r.get('Status')) && r.get('Frequency') !== 'One-off');
-    const pm = ptr.reduce((a, r) => a + num(r.get('Per month (reporting currency)')), 0);
+    const pm = ptr.reduce((a, r) => a + num(r.get('New amount per month (reporting currency)') || r.get('Per month (reporting currency)')), 0);
     if (pm) { out.pt = out.feeMonths * pm; out.lines.push(`Linked pass-through (${ptr.map((r) => r.get('PT ID')).join(', ')}) ${out.pt > 0 ? 'adds about' : 'saves about'} ${fmtMoney(Math.abs(out.pt), sym)}: move ${ptr.length === 1 ? 'its' : 'their'} To date with the exit.`); }
   }
   const pts = [n.RevPt1, n.RevPt2, n.RevPt3, n.RevPt4].map(num).filter(Boolean);
@@ -137,13 +137,16 @@ export function openDateChange(ctx, rec, proposed, opts = {}) {
   };
   date.addEventListener('input', show);
   const go = h('button.btn.btn-primary', { type: 'button' }, cr ? 'Send to the forum' : 'Raise the change request');
+  // agreed before anyone opened this window: one step, not a request and then a decision (Tim, 30 Dec 2026)
+  const agreed = h('input', { type: 'checkbox', id: 'dc-agreed' });
+  agreed.addEventListener('change', () => { go.textContent = agreed.checked ? 'Move the date now' : cr ? 'Send to the forum' : 'Raise the change request'; });
   go.addEventListener('click', async () => {
     const to = isoToSerial(date.value);
     if (!to || to === planned) { toast('Pick a new exit date', true); return; }
-    const bad = exitDateProblem(store, to); if (bad) { toast(bad, true); return; }
-    if (!reason.value.trim()) { toast('Say why the date needs to change', true); return; }
+    const bad = exitDateProblem(store, to); if ((bad) && !sure(bad)) return;
+    if ((!reason.value.trim()) && !sure('Say why the date needs to change')) return;
     const same = waiting.find((r) => num(r.get('Proposed exit date')) === to);
-    if (same) { toast(`${same.get('CR ID') || 'A request'} already asks for ${fmtDate(to)} and is waiting for a decision. Record that decision on Change Requests.`, true); return; }
+    if ((same) && !sure(`${same.get('CR ID') || 'A request'} already asks for ${fmtDate(to)} and is waiting for a decision. Record that decision on Change Requests.`)) return;
     const i = impactOf(store, rec, planned, to);
     go.disabled = true;
     try {
@@ -152,11 +155,12 @@ export function openDateChange(ctx, rec, proposed, opts = {}) {
         'Request type': to > planned ? 'Extend' : 'Early exit', 'TSA ID': rec.get('TSA ID'),
         Title: `${to > planned ? 'Extend' : 'Early exit'}: ${rec.get('Service name')} to ${fmtDate(to)}`,
         'Raised on': cr ? cr.get('Raised on') || asOf(store.names) : asOf(store.names), 'Exit date before change': planned, 'Proposed exit date': to,
-        'Impact summary': `${reason.value.trim()} ${i.lines.join(' ')}${i.warn ? ' ' + i.warn : ''}`.trim(), 'Approval forum': forum.value, Status: 'Pending'
+        'Impact summary': `${reason.value.trim()} ${i.lines.join(' ')}${i.warn ? ' ' + i.warn : ''}`.trim(), 'Approval forum': forum.value, Status: 'Pending',
+        ...(agreed.checked ? { Status: 'Approved', Decision: `Already agreed${forum.value ? ': ' + forum.value : ''}`, 'Decision date': asOf(store.names) } : {})
       };
       if (cr) await store.save('tblChange', cr.i, row); else await store.add('tblChange', row);
       back.remove();
-      toast(`${cr ? `${cr.get('CR ID') || 'The request'} is now Pending` : 'Change request raised'} and waiting for ${forum.value || 'the forum'}. The planned exit date moves when it is approved.`);
+      toast(agreed.checked ? `Done. The planned exit date is now ${fmtDate(to)}; Change Requests has the record.` : `${cr ? `${cr.get('CR ID') || 'The request'} is now Pending` : 'Change request raised'} and waiting for ${forum.value || 'the forum'}. The planned exit date moves when it is approved.`);
       ctx.rerender();
     } catch (e) { go.disabled = false; toast('Could not raise it: ' + (e.message || e), true); }
   });
@@ -164,6 +168,7 @@ export function openDateChange(ctx, rec, proposed, opts = {}) {
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('p.small.muted', { style: { margin: 0 } }, `${rec.get('TSA ID')} ${rec.get('Service name')}. The planned exit date is part of the agreed plan (now ${fmtDate(planned)}). This raises a change request in Change Requests, shown in the forum's governance pack under outstanding items. The date moves only when the forum approves it.`),
       h('div.field', h('label.field-label', 'New planned exit date'), date),
+      h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, agreed, h('label', { for: 'dc-agreed' }, 'It is already agreed: move the date now')),
       h('div.field', h('label.field-label', 'Approval forum'), forum),
       h('div.field', h('label.field-label', 'Reason'), reason),
       waitNote, imp),

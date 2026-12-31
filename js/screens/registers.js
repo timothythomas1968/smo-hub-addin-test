@@ -1,19 +1,19 @@
 // The other registers (0.10 item 2): one screen design, set up per table. A searchable list with status filters,
 // and the same edit panel as the TSA register, built from the workbook's column definitions (schema.json).
 // Each has a worksheet behind it, so the workbook still works without the add-in.
-import { h, fmtDate, fmtMonth, fmtMoney, toast, ed, asOf, theTeam } from '../util.js?v=0.17.25.20261227052551';
-import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.25.20261227052551';
-import { buildForm, personLabel } from '../form.js?v=0.17.25.20261227052551';
-import { LIVE } from '../live.js?v=0.17.25.20261227052551';
-import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.25.20261227052551';
-import { openFeeChange, agreedRequest } from '../feechange.js?v=0.17.25.20261227052551';
-import { openReview, isNew } from '../crreview.js?v=0.17.25.20261227052551';
-import { makeServicesForm } from '../crformfile.js?v=0.17.25.20261227052551';
-import { openCRImport } from '../crimport.js?v=0.17.25.20261227052551';
-import { openReportImport } from '../wrimport.js?v=0.17.25.20261227052551';
-import * as CN from '../connected.js?v=0.17.25.20261227052551';
-import { requestLines } from '../crform.js?v=0.17.25.20261227052551';
-import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.25.20261227052551';
+import { h, fmtDate, fmtMonth, fmtMoney, toast, sure, ed, asOf, theTeam } from '../util.js?v=0.17.26.20261231010405';
+import { LEAD_EDITS, pendingNote } from '../leadedits.js?v=0.17.26.20261231010405';
+import { buildForm, personLabel } from '../form.js?v=0.17.26.20261231010405';
+import { LIVE } from '../live.js?v=0.17.26.20261231010405';
+import { openDecision, OPEN_CR } from '../datechange.js?v=0.17.26.20261231010405';
+import { openFeeChange, agreedRequest } from '../feechange.js?v=0.17.26.20261231010405';
+import { openReview, isNew } from '../crreview.js?v=0.17.26.20261231010405';
+import { makeServicesForm } from '../crformfile.js?v=0.17.26.20261231010405';
+import { openCRImport } from '../crimport.js?v=0.17.26.20261231010405';
+import { openReportImport } from '../wrimport.js?v=0.17.26.20261231010405';
+import * as CN from '../connected.js?v=0.17.26.20261231010405';
+import { requestLines } from '../crform.js?v=0.17.26.20261231010405';
+import { openRebaseline, makeCurrent, pendingMoves } from '../baselines.js?v=0.17.26.20261231010405';
 
 /** cfg: t (table), title, lede, id (ID column), name (title column), cols [[header, label, kind]], status (column),
  *  search [headers], use (set-up answer that switches the module on), late(r, T) for the "Overdue" filter. */
@@ -107,7 +107,7 @@ export function editPanel(ctx, cfg, ui, rec) {
   const save = async () => {
     const ch = form.collect();
     if (!Object.keys(ch).length) { toast('Nothing changed'); return; }
-    const bad = cfg.check ? cfg.check(store, (hd) => (hd in ch ? ch[hd] : rec.get(hd)), rec, ch) : ''; if (bad) { toast(bad, true); return; }
+    const bad = cfg.check ? cfg.check(store, (hd) => (hd in ch ? ch[hd] : rec.get(hd)), rec, ch) : ''; if ((bad) && !sure(bad)) return;
     try { const n = await store.save(cfg.t, rec.i, ch, { was: form.was() }); toast(`Saved ${n} change${n === 1 ? '' : 's'} to the workbook${cfg.t === 'tblPeople' && 'Name' in ch && !String(ch.Name).trim() ? '. This role now has no name. Items the person owned keep their name: give them a new owner' : ''}`); ctx.rerender(); }
     catch (e) { toast('Could not save: ' + (e.message || e), true); }
   };
@@ -176,7 +176,7 @@ function addPanel(ctx, cfg, ui) {
   const form = buildForm(store, cfg.t, null, fields, { defaults: cfg.defaults ? cfg.defaults(store) : {} });
   const add = async () => {
     const v = form.collect();
-    const bad = cfg.check ? cfg.check(store, (hd) => v[hd] ?? '', null, v) : ''; if (bad) { toast(bad, true); return; }
+    const bad = cfg.check ? cfg.check(store, (hd) => v[hd] ?? '', null, v) : ''; if ((bad) && !sure(bad)) return;
     const what = ed(cfg.name).toLowerCase();
     if (!v[cfg.name] && !v[cfg.live || cfg.name]) { toast(`Type ${/^(their|our) /.test(what) ? '' : 'the '}${what} first`, true); return; }
     if (cfg.t === 'tblPeople' && !v.Role) { toast('Pick a role first: the Hub only counts people who have one', true); return; }   // STB-007

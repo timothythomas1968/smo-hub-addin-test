@@ -1,11 +1,11 @@
 // Change the fee (Tim, 26 Dec 2026): the parties agree a new monthly fee from a month on. This does in one step what the programme office does
 // on the sheet: the new fee goes in that month's cell on the TSA Cost Tracker's Forecast row, where it carries forward to the end of the term;
 // a Fee change request records it, as already agreed; and the change log shows it. The service description can change with it.
-import { h, toast, fmtDate, fmtMonth, fmtMoney, plural, asOf, dateBox, isoToSerial, askYes } from './util.js?v=0.17.25.20261227052551';
-import { markupRule } from './findata.js?v=0.17.25.20261227052551';
-import { feeChanges, feeRule, feeRate, startFee, requestFor, hasFeeMonths, firstOfMonth, unrecorded, TRACKER, FIRST_ROW, FIRST_COL } from './fees.js?v=0.17.25.20261227052551';
-import { fromSerial, toSerial } from './util.js?v=0.17.25.20261227052551';
-import { colName } from './data.js?v=0.17.25.20261227052551';
+import { h, toast, fmtDate, fmtMonth, fmtMoney, plural, asOf, dateBox, isoToSerial, askYes } from './util.js?v=0.17.26.20261231010405';
+import { markupRule } from './findata.js?v=0.17.26.20261231010405';
+import { feeChanges, feeRule, feeRate, startFee, requestFor, hasFeeMonths, firstOfMonth, unrecorded, TRACKER, FIRST_ROW, FIRST_COL } from './fees.js?v=0.17.26.20261231010405';
+import { fromSerial, toSerial } from './util.js?v=0.17.26.20261231010405';
+import { colName } from './data.js?v=0.17.26.20261231010405';
 
 const num = (v) => Number(v) || 0;
 const addM = (m, k) => { const d = fromSerial(m); return toSerial(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + k, 1))); };

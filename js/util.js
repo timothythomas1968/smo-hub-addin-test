@@ -459,6 +459,15 @@ let toastTimer;
 /** A person's name for comparing: capitals and spaces of any kind don't matter. */
 export const plainName = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
 
+// Something that looks wrong but may be right: the message shows once, and doing the same again goes ahead (Tim, 26 and 30 Dec 2026: warnings that can
+// be accepted, never refusals). Use a plain toast and return only where the Hub can't work without it.
+let asked = null;
+export function sure(msg) {
+  if (asked && asked.msg === msg && Date.now() - asked.at < 120000) { asked = null; return true; }
+  asked = { msg, at: Date.now() };
+  toast(`${msg} If it is right as it is, do the same again to carry on.`, true); return false;
+}
+
 export function toast(msg, err, action) {
   document.querySelectorAll('.toast').forEach((t) => t.remove());
   // Long enough to read (Tim, 15 Dec 2026: "all messages disappear too quickly"): a problem stays 30 s, anything else

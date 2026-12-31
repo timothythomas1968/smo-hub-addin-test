@@ -2,8 +2,8 @@
 // page and sent to the programme office as one submission. It is the same report as the standalone report file and the
 // Workstream Reports sheet (wrblock.js), so the programme office takes it in the same way. It starts from what is already in
 // the workstream's section of the published Hub.
-import { plainName, h, toast, fmtMonth, ed, theTeam, dateBox, isoToSerial, serialToIso, periodLabel } from '../util.js?v=0.17.25.20261227052551';
-import { toBlock, fromBlock, TEXTS, ROWS, COLS } from '../wrblock.js?v=0.17.25.20261227052551';
+import { plainName, h, toast, sure, fmtMonth, ed, theTeam, dateBox, isoToSerial, serialToIso, periodLabel } from '../util.js?v=0.17.26.20261231010405';
+import { toBlock, fromBlock, TEXTS, ROWS, COLS } from '../wrblock.js?v=0.17.26.20261231010405';
 
 const SHEET = 'Workstream Reports', SEC0 = 9, SECH = 35;
 const ui = { ws: null, r: null, sent: {} };
@@ -67,7 +67,7 @@ export default {
     const send = async (btn) => {
       if (!R.rag) { toast('Pick the overall RAG', true); return; }
       if (!String(R.texts.Sum || '').trim()) { toast('Write the summary for governance forums', true); return; }
-      if (/^(Amber|Red)$/.test(R.rag) && !String(R.texts.PTG || '').trim()) { toast('Amber or red: say what the path to green is', true); return; }
+      if ((/^(Amber|Red)$/.test(R.rag) && !String(R.texts.PTG || '').trim()) && !sure('Amber or red: say what the path to green is')) return;
       ['risk', 'iss', 'dec'].forEach((k) => R[k].forEach((x) => { if (String(x.Title || '').trim() && !x.Status) x.Status = 'Open'; }));
       btn.disabled = true;
       try {

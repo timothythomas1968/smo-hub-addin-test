@@ -1,11 +1,11 @@
 // TSA register: every service, with a details panel that edits the register row.
-import { openTsaImport } from '../tsaimport.js?v=0.17.25.20261227052551';
-import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, ed, asOf, theTeam, fmtMonth, discardTyped } from '../util.js?v=0.17.25.20261227052551';
-import { countTests, COUNT_RULES } from '../counts.js?v=0.17.25.20261227052551';
-import { feeNow, feeChanges, hasFeeMonths, TRACKER, FIRST_ROW } from '../fees.js?v=0.17.25.20261227052551';
-import { openFeeChange, askWhichFee, unrecordedBanner, keepBilled } from '../feechange.js?v=0.17.25.20261227052551';
-import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.25.20261227052551';
-import { buildForm } from '../form.js?v=0.17.25.20261227052551';
+import { openTsaImport } from '../tsaimport.js?v=0.17.26.20261231010405';
+import { h, fmtDate, fmtMoney, fromSerial, toSerial, toast, sure, ed, asOf, theTeam, fmtMonth, discardTyped } from '../util.js?v=0.17.26.20261231010405';
+import { countTests, COUNT_RULES } from '../counts.js?v=0.17.26.20261231010405';
+import { feeNow, feeChanges, hasFeeMonths, TRACKER, FIRST_ROW } from '../fees.js?v=0.17.26.20261231010405';
+import { openFeeChange, askWhichFee, unrecordedBanner, keepBilled } from '../feechange.js?v=0.17.26.20261231010405';
+import { openDateChange, openDecision, pendingFor, impactOf, logForecast, openExtension, EXTEND_HELP } from '../datechange.js?v=0.17.26.20261231010405';
+import { buildForm } from '../form.js?v=0.17.26.20261231010405';
 
 const T = 'tblTSA';
 const EXITED = new Set(['Exited', 'Terminated']);
@@ -14,7 +14,7 @@ const ui = { filter: 'all', ws: '', q: '', sel: null, tab: 'Overview', adding: f
 document.addEventListener('ts-discard', () => { ui.pending = {}; ui.was = {}; });
 const TABS = {
   Overview: ['TSA ID', { h: 'Service name', full: true }, 'Service description', 'Provider service owner', 'Recipient service owner', 'Status',
-    'Service delivery RAG', 'Exit readiness RAG', { h: 'Path to green', full: true }, 'Workstream', 'Direction', 'Critical', 'Data checks'],
+    'Service delivery RAG', 'Exit readiness RAG', { h: 'Path to green', full: true }, 'Workstream', 'Direction', 'Critical', 'Why the ID is red or amber'],
   Contract: ['Schedule ref', 'Service start', 'Initial term (months)', 'Initial end date', { h: 'Planned exit date', readonly: true }, { h: 'Forecast exit date', readonly: true, note: 'Change it on the Exit tab' },
     { sec: 'Contract terms' }, 'On-time exit notice (days)', 'Exit notice deadline', 'Qualifies for extension', 'Extension notice (days)', 'Extension notice deadline',
     'Maximum extension (months)', 'Early exit notice (days)', 'Partial exit allowed', 'Provider entity', 'Recipient entity'],
@@ -39,12 +39,12 @@ export default {
       if (arg.id) { ui.sel = arg.id; ui.filter = 'all'; ui.q = ''; ui.ws = ''; }
       if (arg.ws) ui.ws = arg.ws;
       if (arg.id && arg.dateChange) {   // from the Calendar: a planned exit date dragged to a new day
-        const rec0 = store.records(T).find((r) => r.get('TSA ID') === arg.id);
+        const rec0 = store.records(T, true).find((r) => r.get('TSA ID') === arg.id);
         if (rec0) setTimeout(() => openDateChange(ctx, rec0, arg.dateChange), 0);
       }
     }
-    const all = store.records(T);
-    const live = (r) => !EXITED.has(r.get('Status'));
+    const every = store.records(T, true), notUsed = (r) => r.get('Status') === 'Not used', all = every.filter((r) => !notUsed(r));
+    const live = (r) => !EXITED.has(r.get('Status')) && !notUsed(r);
     const ra = (r) => live(r) && ['Red', 'Amber'].some((c) => r.get('Service delivery RAG') === c || r.get('Exit readiness RAG') === c);
     const nextDate = all.filter(live).map((r) => Number(r.get('Forecast exit date')) || 0).filter((d) => d >= NOW).sort((a, b) => a - b)[0];
     const tests = {
@@ -58,7 +58,7 @@ export default {
       rev: ['Reverse TSA', (r) => r.get('Direction') === 'Reverse']
     };
     const on = /^on:(\d+)$/.exec(ui.filter); if (on) tests[ui.filter] = [`Exits on ${fmtDate(Number(on[1]))}`, (r) => live(r) && Number(r.get('Forecast exit date')) === Number(on[1])];   // from a workstream's Next exit (P2-004)
-    if (!tests[ui.filter]) ui.filter = 'all';
+    if (!tests[ui.filter] && !(ui.filter === 'unused' && every.some(notUsed))) ui.filter = 'all';
     const q = ui.q.toLowerCase();
     const match = (r) => !q || ['TSA ID', 'Service name', 'Provider service owner', 'Recipient service owner', 'Workstream'].some((c) => String(r.get(c)).toLowerCase().includes(q));
     const wsOf = (r) => String(r.get('Workstream') || '');
@@ -66,8 +66,9 @@ export default {
     const wsList = [...new Set(all.map(wsOf).filter(Boolean))].sort((a, b) => codes.indexOf(a) - codes.indexOf(b));
     if (ui.ws && !wsList.includes(ui.ws)) ui.ws = '';
     const inWs = (r) => !ui.ws || wsOf(r) === ui.ws;
-    const rows = all.filter(tests[ui.filter][1]).filter(inWs).filter(match);
-    let sel = all.find((r) => r.get('TSA ID') === ui.sel) || null;
+    if (every.some(notUsed)) tests.unused = ['Not used', notUsed, 'Services set to Not used: left out of every count and total. Pick another status to bring one back.'];
+    const rows = (ui.filter === 'unused' ? every : all).filter((tests[ui.filter] || tests.all)[1]).filter(inWs).filter(match);
+    let sel = every.find((r) => r.get('TSA ID') === ui.sel) || null;
     if (sel && !rows.includes(sel)) sel = null;   // hidden by the filter: show the first one listed (XF-059, P2-004)
     if (!sel && !ui.adding && rows.length) { sel = rows[0]; ui.sel = sel.get('TSA ID'); }
 
@@ -98,7 +99,7 @@ export default {
           return s;
         })(),
         Object.entries(tests).filter(([k, [, fn]]) => k !== 'overdue' || all.some(fn)).map(([k, [label, fn, rule]]) => h('button.fchip', { type: 'button', title: rule || null, 'aria-pressed': String(ui.filter === k), onclick: () => { ui.filter = k; rerender(); } },
-          label, h('span.n', String(all.filter(fn).filter(inWs).length))))));
+          label, h('span.n', String((k === 'unused' ? every : all).filter(fn).filter(inWs).length))))));
 
     const table = h('div.tbl-wrap',
       h('table.grid',
@@ -125,7 +126,7 @@ export default {
 
 function dupName(store, name, row) {
   const k = String(name || '').trim().toLowerCase();
-  return !!k && store.records(T).some((r) => r.i !== row && String(r.get('Service name')).trim().toLowerCase() === k);
+  return !!k && store.records(T, true).some((r) => r.i !== row && String(r.get('Service name')).trim().toLowerCase() === k);
 }
 
 function ragChip(v, what) { return v ? h('span.chip', { class: v, title: what ? `${what}: ${v}` : null }, v) : h('span.muted', '–'); }
@@ -144,23 +145,23 @@ function detailPanel(ctx, rec) {
     if ('TSA ID' in ch) {   // an empty or repeated ID would take the service off the register, or mix two services up (P3-014)
       const id = String(ch['TSA ID']).trim();
       if (!id) { toast('A service needs a TSA ID: without one it drops off the register. To end a service, set its status to Exited or Terminated.', true); return; }
-      if (store.records(T).some((r) => r.i !== rec.i && String(r.get('TSA ID')).trim().toLowerCase() === id.toLowerCase())) { toast(`${id} is already used by another service.`, true); return; }
+      if (store.records(T, true).some((r) => r.i !== rec.i && String(r.get('TSA ID')).trim().toLowerCase() === id.toLowerCase())) { toast(`${id} is already used by another service.`, true); return; }
       ch['TSA ID'] = id;
     }
     if (Number(ch['Actual exit date'])) {   // P3-020, N-R4-09
       const ax = Number(ch['Actual exit date']), close = Number(store.names.CloseDate) || 0, today = asOf(store.names);
-      if (close && ax < close) { toast(`The actual exit date (${fmtDate(ax)}) is before closing (${fmtDate(close)}). A service can only exit after it starts.`, true); return; }
-      if (ax > today) { toast(`The actual exit date (${fmtDate(ax)}) is in the future. Type it once the service has exited; until then use Forecast exit date.`, true); return; }
+      if ((close && ax < close) && !sure(`The actual exit date (${fmtDate(ax)}) is before closing (${fmtDate(close)}). A service can only exit after it starts.`)) return;
+      if ((ax > today) && !sure(`The actual exit date (${fmtDate(ax)}) is in the future. Type it once the service has exited; until then use Forecast exit date.`)) return;
     }
-    if (ch['Service name'] && dupName(store, ch['Service name'], rec.i)) { toast(`Another service is already called "${ch['Service name']}". Give this one a different name.`, true); return; }
+    if ((ch['Service name'] && dupName(store, ch['Service name'], rec.i)) && !sure(`Another service is already called "${ch['Service name']}". Give this one a different name.`)) return;
     const oldF = Number(rec.get('Forecast exit date')) || 0;
     const closed = fromSerial(Number(store.names.CloseDate) || 0), f0 = Number(ch['Forecast exit date']) || 0;
     const f1 = Number(rec.get('Service start')) || Number(store.names.CloseDate) || 0;
-    if (f0 && f1 && f0 <= f1) { toast(`${fmtDate(f0)} is not after the service starts (${fmtDate(f1)}). Give a later exit date.`, true); return; }
-    if (f0 && f0 !== oldF && Number(rec.get('Actual exit date'))) { toast(`This service exited on ${fmtDate(rec.get('Actual exit date'))}, so its forecast exit date changes nothing. If that is wrong, correct the actual exit date.`, true); return; }
+    if ((f0 && f1 && f0 <= f1) && !sure(`${fmtDate(f0)} is not after the service starts (${fmtDate(f1)}). Give a later exit date.`)) return;
+    if ((f0 && f0 !== oldF && Number(rec.get('Actual exit date'))) && !sure(`This service exited on ${fmtDate(rec.get('Actual exit date'))}, so its forecast exit date changes nothing. If that is wrong, correct the actual exit date.`)) return;
     if (f0 && closed) {   // the fee tables hold 60 months from closing: a later date would leave money out without saying so
       const end = toSerial(new Date(Date.UTC(closed.getUTCFullYear() + 5, closed.getUTCMonth(), 1)));
-      if (f0 > end) { toast(`The Hub's figures run for five years from closing, to ${fmtDate(end)}. Give an exit date no later than that.`, true); return; }
+      if ((f0 > end) && !sure(`The Hub's figures run for five years from closing, to ${fmtDate(end)}. Give an exit date no later than that.`)) return;
     }
     // the fee box is the fee at the start: a new fee agreed later belongs to its month, or every month already invoiced changes too (Tim, 26 Dec 2026)
     const K = 'Monthly fee (key input)', f2 = Number(ch[K]), f9 = Number(rec.get(K)) || 0, begun = (Number(rec.get('Service start')) || Number(store.names.CloseDate) || 0) <= asOf(store.names);
@@ -171,13 +172,13 @@ function detailPanel(ctx, rec) {
         delete ch[K]; delete ui.pending[K];
         if (Object.keys(ch).length) await store.save(T, rec.i, ch, { was });
         ui.pending = {}; ui.was = {}; discardTyped(); await ctx.rerender();
-        openFeeChange(ctx, store.records(T).find((r) => r.i === rec.i) || rec, { fee: f2 }); return;
+        openFeeChange(ctx, store.records(T, true).find((r) => r.i === rec.i) || rec, { fee: f2 }); return;
       }
     }
     try {
       const n = await store.save(T, rec.i, ch, { was });
       ui.pending = {}; ui.was = {};
-      const newF = 'Forecast exit date' in ch ? Number(store.records(T).find((r) => r.i === rec.i)?.get('Forecast exit date')) || 0 : oldF;   // cleared: the suggested date is back
+      const newF = 'Forecast exit date' in ch ? Number(store.records(T, true).find((r) => r.i === rec.i)?.get('Forecast exit date')) || 0 : oldF;   // cleared: the suggested date is back
       if (newF && newF !== oldF) {
         await logForecast(store, rec, oldF, newF);
         ui.logged = true;
@@ -256,8 +257,8 @@ function addPanel(ctx) {
   const add = async () => {
     const v = form.collect();
     if (!v['TSA ID'] || !v['Service name']) { toast('Type at least the TSA ID and the service name', true); return; }
-    if (dupName(store, v['Service name'], null)) { toast(`A service called "${v['Service name']}" is already in the register. Give this one a different name.`, true); return; }
-    if (store.records(T).some((r) => String(r.get('TSA ID')).trim().toLowerCase() === String(v['TSA ID']).trim().toLowerCase())) { toast(`${v['TSA ID']} is already in the register.`, true); return; }
+    if ((dupName(store, v['Service name'], null)) && !sure(`A service called "${v['Service name']}" is already in the register. Give this one a different name.`)) return;
+    if (store.records(T, true).some((r) => String(r.get('TSA ID')).trim().toLowerCase() === String(v['TSA ID']).trim().toLowerCase())) { toast(`${v['TSA ID']} is already in the register.`, true); return; }
     try {
       await store.add(T, v);
       ui.adding = false; ui.sel = v['TSA ID']; ui.filter = 'all';

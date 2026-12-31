@@ -5,8 +5,8 @@
 // Fees are the monthly fee in force each month (fees.js: a changed fee applies from its month on), in the reporting currency, with the extension mark-ups from Start Here after a service's initial
 // term, as on the TSA Cost Tracker (Tim, 9 Dec 2026; before 0.13.6 the panel left them out). Months inside an approved
 // extension whose mark-up the forum agreed or waived (Mark-up agreed on Change Requests) use that rate instead.
-import { fromSerial, toSerial, asOf } from './util.js?v=0.17.25.20261227052551';
-import { feeRule, startFee, feeNow, requestFor } from './fees.js?v=0.17.25.20261227052551';
+import { fromSerial, toSerial, asOf } from './util.js?v=0.17.26.20261231010405';
+import { feeRule, startFee, feeNow, requestFor } from './fees.js?v=0.17.26.20261231010405';
 
 const num = (v) => Number(v) || 0;
 const mdiff = (a, b) => { const x = fromSerial(a), y = fromSerial(b); return (x.getUTCFullYear() - y.getUTCFullYear()) * 12 + x.getUTCMonth() - y.getUTCMonth(); };
@@ -51,7 +51,7 @@ export const ptOn = (store) => store.has('tblPassThrough') && String(store.names
 export function costLine(store, r) {
   const n = store.names, RD = num(n.RD), m0 = mStart(num(n.CloseDate) || RD), rate = num(r.get('Rate')) || 1, best = num(r.get('Best estimate'));
   let act = 0; for (let i = 0; i < 60 && addM(m0, i) <= RD; i++) act += num(r.get('M' + String(i + 1).padStart(2, '0')));
-  const fac = Math.max(best, act), to = num(r.get('Spend to')), old = num(r.get('Forecast at completion (reporting currency)')), ours = num(r.get('Our share of forecast (reporting currency)'));
+  const fac = Math.max(best, act), to = num(r.get('Spend to')), old = num(r.get('Forecast at completion (reporting currency)')), ours = num(r.get('Our share'));
   const buyer = r.get('Buyer share %'), part = old ? ours / old : buyer === '' || buyer == null ? 0 : n.Perspective === 'Seller' ? 1 - num(buyer) : num(buyer);
   return { r, rate, act, best, fac, share: fac * rate * part, to, ended: !!(to && mStart(to) <= mStart(RD) && num(r.get('Spend from')) <= RD && best - act >= 1), left: Math.max(0, best - act) };
 }
@@ -105,7 +105,7 @@ export function financeData(store) {
   const pt = {};
   const ptList = ptOn(store) ? store.records('tblPassThrough').filter((r) => !/^(Cancelled|Canceled)$/.test(r.get('Status')) && cost(r, 'Charged by')).map((r) => ({
     id: r.get('PT ID'), charge: r.get('Charge'), cat: r.get('Category'), tsa: r.get('TSA ID'), status: r.get('Status'), freq: r.get('Frequency'),
-    pm: num(r.get('Per month (reporting currency)')), from: mStart(num(r.get('From'))), to: mStart(num(r.get('To'))),
+    pm: num(r.get('Per month (reporting currency)')), pm2: r.get('New amount per month (reporting currency)') === '' || r.get('New amount per month (reporting currency)') == null ? null : num(r.get('New amount per month (reporting currency)')), from2: mStart(num(r.get('New amount from'))), from: mStart(num(r.get('From'))), to: mStart(num(r.get('To'))),
     thisY: num(r.get('This year (reporting currency)')), nextY: num(r.get('Next year (reporting currency)')), amount: num(r.get('Amount')), after: r.get('Runs after exit')
   })) : [];
   ptList.forEach((p) => {
@@ -116,7 +116,7 @@ export function financeData(store) {
       pt[p.from] = (pt[p.from] || 0) + v; p.total = v; return;
     }
     let t = 0;
-    for (let m = p.from, k = 0; (p.to ? m < p.to : m <= m1) && k < 72; m = addM(m, 1), k++) { pt[m] = (pt[m] || 0) + p.pm; t += p.pm; }
+    for (let m = p.from, k = 0; (p.to ? m < p.to : m <= m1) && k < 72; m = addM(m, 1), k++) { const v = p.pm2 != null && p.from2 && m >= p.from2 ? p.pm2 : p.pm; pt[m] = (pt[m] || 0) + v; t += v; }   // a charge that changes part-way (30 Dec 2026)
     p.total = t;
   });
   // one-off separation costs: actual by month (M01 = the closing month) to the reporting month, then the rest of the forecast spread evenly

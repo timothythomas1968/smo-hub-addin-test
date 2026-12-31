@@ -6,14 +6,14 @@
 //   Rules            the exit plan change rules: the impact preview, then a logged forecast change or a change request
 //   CR               a Pending change request; the date moves only when the request is approved
 // Keep RULES in step with DATE_RULES in workbook/builder/lib3.py (the defaults, for workbooks that predate the table).
-import { h, toast, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.17.25.20261227052551';
-import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.17.25.20261227052551';
+import { h, toast, sure, fmtDate, ed, asOf, dateBox, isoToSerial, plural } from './util.js?v=0.17.26.20261231010405';
+import { planNodes, knockOn, assess, withDates } from './planimpact.js?v=0.17.26.20261231010405';
 
 export const RULES = {   // key: [calendar item, where the date comes from, default rule, note]
   deal: ['Closing and long-stop dates', 'Deal set-up (Start Here)', 'Fixed', 'A deal amendment, outside the Hub.'],
   exit: ['TSA planned exit date', 'TSA register', 'CR', 'Through Process a date change, with the fee impact.'],
   notice: ['Exit and extension notice deadlines, extension reminders', 'Worked out from the exit date and the notice periods (set-up)', 'Fixed', 'They follow the exit date. Changing a notice period in set-up needs a change request.'],
-  forum: ['Governance meeting', 'Forums (Lists) and Meeting moves', 'Programme office', 'A moved meeting is kept in Meeting moves on the Lists sheet.'],
+  forum: ['Governance meeting', 'Forums (Lists) and Meetings', 'Programme office', 'A moved meeting shows on its new date on the Meetings sheet.'],
   report: ['Workstream report due date', 'The reporting period', 'Programme office', ''],
   interview: ['Readiness interview', 'Readiness interviews', 'Programme office', ''],
   milestone: ['Exit plan milestone', 'Exit plan', 'Rules', 'The exit plan change rules decide whether it needs a change request.'],
@@ -91,7 +91,7 @@ export function meetingMoves(store) {
   // where the meeting falls: Meeting moves (Lists) plus any move typed with Move a date on the Calendar sheet (Level 1; Tim, 9 Dec 2026),
   // which the Governance dates list adds on top
   const mv = listMoves(store), sh = calendarMoves(store).filter((m) => m.meeting);
-  const out = mv.map((m) => { const s = sh.find((x) => x.ref === m.forum && x.from === m.from); return s ? { ...m, to: m.to + s.to - s.from } : m; });
+  const out = mv.map((m) => { const s = sh.find((x) => x.ref === m.forum && x.from === m.from); return !s ? m : store.names.MTG_Typed === 'Y' ? { ...m, to: s.to } : { ...m, to: m.to + s.to - s.from }; });
   sh.forEach((s) => { if (!mv.some((m) => m.forum === s.ref && m.from === s.from)) out.push({ i: -1, forum: s.ref, from: s.from, to: s.to, sheet: true }); });
   return out;
 }
@@ -111,12 +111,13 @@ function meetingEntry(store, forum, from) { return listMoves(store).find((m) => 
 async function setMeetingMove(store, forum, from, to) {
   // a move typed on the Calendar sheet (Move a date) still adds its days in the Governance dates list, so the Meeting moves entry allows for it
   const sh = calendarMoves(store).find((m) => m.meeting && m.ref === forum && m.from === from);
+  if (sh && store.names.MTG_Typed === 'Y') throw new Error('This meeting\'s new date was typed on the Meetings sheet: change it there.');
   if (sh) to -= sh.to - sh.from;
   if (!Array.isArray(store.names.MV_Forum)) throw new Error('This workbook has no Meeting moves table (it comes with workbook v0.11). Change the forum\'s first meeting on the Lists sheet instead.');
   const e = meetingEntry(store, forum, from);
   const back = to === from;
   const i = e ? e.i : (store.names.MV_Forum || []).findIndex((x) => !x);
-  if (i < 0) { if (back) return; throw new Error('Meeting moves is full (40 rows). Clear some old ones on the Lists sheet.'); }
+  if (i < 0) { if (back) return; throw new Error('Meeting moves is full (40 rows). Clear some old ones in Meeting moves, on the Built by the Hub sheet.'); }
   // one readable line in the change log, not three with internal names (XF-036, P1-103)
   const quiet = { quiet: true }, was = e ? e.to : from;
   const log = () => store.writeLog([{ where: 'Calendar', item: `${forum}, meeting of ${fmtDate(from)}`, field: 'Moved to', from: fmtDate(was), to: fmtDate(to) }]).catch(() => {});
@@ -182,7 +183,7 @@ function openDateCR(ctx, ev, date, why) {
   const reason = h('textarea', { rows: 3, placeholder: 'Why the date needs to change, and who asked' });
   const go = h('button.btn.btn-primary', { type: 'button' }, 'Raise the change request');
   go.addEventListener('click', async () => {
-    if (!reason.value.trim()) { toast('Say why the date needs to change', true); return; }
+    if ((!reason.value.trim()) && !sure('Say why the date needs to change')) return;
     go.disabled = true;
     try {
       await store.need(['tblChange']);
@@ -253,11 +254,13 @@ export function openPlanChange(ctx, id, finish, start, opts = {}) {
     : h('div.banner.info', { style: { margin: '10px 0 0' } }, h('b', 'No change request needed. '), `The new dates are saved${moves.size > 1 ? ', with the items downstream,' : ''} and logged as a forecast change.`);
   const warn = a.warnings.length ? h('div.banner.warn', { style: { margin: '10px 0 0' } }, a.warnings.map((w) => h('div', d(w)))) : null;
   const go = h('button.btn.btn-primary', { type: 'button' }, a.needsCR ? 'Raise the change request' : 'Save the new dates');
+  const agreed = h('input', { type: 'checkbox', id: 'pc-agreed' });   // agreed already: the dates move now, with the record made (Tim, 30 Dec 2026)
+  agreed.addEventListener('change', () => { go.textContent = agreed.checked ? 'Move the dates now' : 'Raise the change request'; });
   go.addEventListener('click', async () => {
-    if (a.needsCR && !reason.value.trim()) { toast('Say why the date needs to change', true); return; }
+    if ((a.needsCR && !reason.value.trim()) && !sure('Say why the date needs to change')) return;
     go.disabled = true;
     try {
-      const msg = a.needsCR ? await raisePlanCR(store, nodes, moves, id, a, reason.value.trim(), cr) : await applyPlanMoves(store, nodes, moves, id, reason.value.trim(), cr);
+      const msg = a.needsCR && !agreed.checked ? await raisePlanCR(store, nodes, moves, id, a, reason.value.trim(), cr) : await applyPlanMoves(store, nodes, moves, id, reason.value.trim(), cr, agreed.checked);
       back.remove(); await ctx.rerender(); toast(msg);
     } catch (x) { go.disabled = false; toast('Could not save: ' + (x.message || x), true); }
   });
@@ -266,7 +269,7 @@ export function openPlanChange(ctx, id, finish, start, opts = {}) {
       h('p.small.muted', { style: { margin: 0 } }, `${moves.get(id).to.s !== me.start ? `Start from ${fmtDate(me.start)} to ${fmtDate(moves.get(id).to.s)}. ` : me.start ? `Start stays ${fmtDate(me.start)}. ` : ''}${moves.get(id).to.f !== me.finish ? `Finish from ${fmtDate(me.finish)} to ${fmtDate(moves.get(id).to.f)}. ` : `Finish stays ${fmtDate(me.finish)}. `}${moves.size > 1 ? `${plural(moves.size - 1, 'item')} downstream move${moves.size === 2 ? 's' : ''} with it.` : moves.get(id).to.f < me.finish ? 'Nothing downstream moves: items that were moved later before stay where they are.' : 'Nothing downstream moves.'}`),
       groups, tsaList, a.critEnd ? h('div.small', { style: { marginTop: '6px' } }, `The critical path now ends ${fmtDate(a.critEnd.to)} (was ${fmtDate(a.critEnd.from)}).`) : null,
       cr ? h('p.small', { style: { margin: '8px 0 0' } }, `Reviewing ${cr.get('CR ID') || 'a new request'}${cr.get('Requested by') ? ` from ${cr.get('Requested by')}` : ''}.`) : null,
-      verdict, warn,
+      verdict, a.needsCR ? h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '8px' } }, agreed, h('label', { for: 'pc-agreed' }, 'It is already agreed: move the dates now')) : null, warn,
       h('div.field', { style: { marginTop: '10px' } }, h('label.field-label', a.needsCR ? 'Reason (for the change forum)' : 'Reason (optional)'), reason)),
     [h('button.btn', { type: 'button', onclick: () => { back.remove(); if (opts.onCancel) opts.onCancel(); } }, 'Cancel'), go], true);
   // Escape or a click outside is the same answer as Cancel, with the same message
@@ -279,20 +282,21 @@ export function openPlanChange(ctx, id, finish, start, opts = {}) {
 const rowsOf = (nodes, moves, fn) => [...moves].map(([k, mv]) => ({ i: nodes.get(k).i, changes: fn(mv) }));
 
 /** No request needed: the new dates go straight in, the knock-on included, logged as a Forecast change. */
-export async function applyPlanMoves(store, nodes, moves, id, reason, cr) {
+export async function applyPlanMoves(store, nodes, moves, id, reason, cr, agreed = false) {
+  const why = agreed ? 'Already agreed' : 'Within the plan change rules: no approval needed';
   await store.saveMany('tblPlan', rowsOf(nodes, moves, (mv) => ({ 'Planned start': mv.to.s, 'Planned finish': mv.to.f })));
   const me = nodes.get(id), mv = moves.get(id);
   await store.need(['tblChange']);
   const impact = `${reason ? reason + ' ' : ''}${id} ${mv.from.f === mv.to.f ? `now starts ${fmtDate(mv.to.s)} (was ${fmtDate(mv.from.s)}); its finish stays ${fmtDate(mv.to.f)}` : `moves from ${fmtDate(mv.from.f)} to ${fmtDate(mv.to.f)}`}${moves.size > 1 ? `, with ${plural(moves.size - 1, 'item')} downstream` : ''}. No change request needed.`;
   if (cr) {   // a request from the form that the plan rules allow: done, and closed with the reason
-    await store.save('tblChange', cr.i, { 'Item ID': id, 'Impact summary': impact, Status: 'Implemented', Decision: 'Within the plan change rules: no approval needed', 'Decision date': asOf(store.names) });
-    return `Saved. ${moves.size > 1 ? `${plural(moves.size, 'item')} moved` : 'The item moved'}; ${cr.get('CR ID') || 'the request'} is closed as implemented (no approval needed).`;
+    await store.save('tblChange', cr.i, { 'Item ID': id, 'Impact summary': impact, Status: 'Implemented', Decision: why, 'Decision date': asOf(store.names) });
+    return `Saved. ${moves.size > 1 ? `${plural(moves.size, 'item')} moved` : 'The item moved'}; ${cr.get('CR ID') || 'the request'} is closed as implemented (${agreed ? 'already agreed' : 'no approval needed'}).`;
   }
   await store.add('tblChange', {
-    'Request type': 'Forecast change', 'TSA ID': me.tsa, Title: `Plan dates moved: ${me.name}`, 'Raised on': asOf(store.names), 'Item ID': id,
-    'Impact summary': impact, Status: 'Implemented', Decision: 'Within the plan change rules: no approval needed', 'Decision date': asOf(store.names)
+    'Request type': agreed ? 'Plan change' : 'Forecast change', 'TSA ID': me.tsa, Title: `Plan dates moved: ${me.name}`, 'Raised on': asOf(store.names), 'Item ID': id,
+    'Impact summary': impact, Status: 'Implemented', Decision: why, 'Decision date': asOf(store.names)
   });
-  return `Saved. ${moves.size > 1 ? `${plural(moves.size, 'item')} moved` : 'The item moved'}, logged as a forecast change.`;
+  return `Saved. ${moves.size > 1 ? `${plural(moves.size, 'item')} moved` : 'The item moved'}, ${agreed ? 'and Change Requests has the record' : 'logged as a forecast change'}.`;
 }
 
 /** A request is needed: a Pending Plan change with the impact written for you; the items show their proposed dates. */

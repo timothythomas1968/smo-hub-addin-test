@@ -2,11 +2,11 @@
 // (cr_file_part.py) has a hidden Services sheet that the "Which service?" box lists; here the panel fills it with
 // "TSA ID name" for every service in the register and saves the result for the programme office to send to leads.
 // Nothing leaves the computer: the blank form comes with the add-in's own files, and the new file is saved to Downloads.
-import { feeNowOwn } from './fees.js?v=0.17.25.20261227052551';
-import { unzip } from './xlsxread.js?v=0.17.25.20261227052551';
-import { zip } from './pptx.js?v=0.17.25.20261227052551';
-import { h, isUS, saveBlob, toast } from './util.js?v=0.17.25.20261227052551';
-import { exitOf } from './crform.js?v=0.17.25.20261227052551';
+import { feeNowOwn } from './fees.js?v=0.17.26.20261231010405';
+import { unzip } from './xlsxread.js?v=0.17.26.20261231010405';
+import { zip } from './pptx.js?v=0.17.26.20261231010405';
+import { h, isUS, saveBlob, toast } from './util.js?v=0.17.26.20261231010405';
+import { exitOf } from './crform.js?v=0.17.26.20261231010405';
 
 const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const COLS = 'ABCDEFGHI';   // the Services sheet's columns: keep in step with SV_HEAD in cr_file_part.py

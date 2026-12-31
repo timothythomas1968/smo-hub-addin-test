@@ -1,7 +1,7 @@
-// Data quality: the Hub's own checks (the Data Quality sheet, rows from 12: B check, C severity, D count, E what it looks for,
+// Data quality: the Hub's own checks (the Data Quality sheet, one row for each that found something, from row 12; an older Hub lists every check: B check, C severity, D count, E what it looks for,
 // F where to look), in the panel. Checks that find something come first, errors before warnings. Fixing happens on the sheets
 // (or the panel screen for that register); this screen says what to fix and opens the check's row on the sheet.
-import { h, toast, plural } from '../util.js?v=0.17.25.20261227052551';
+import { h, toast, plural } from '../util.js?v=0.17.26.20261231010405';
 
 const SHEET = 'Data Quality', FIRST = 12, LAST = 80;
 const ui = { all: false };
@@ -22,6 +22,7 @@ function draw(ctx) {
     const checks = ui.rows.map((r, i) => ({ row: FIRST + i, id: String(r[0] || ''), sev: String(r[1] || ''), count: Number(r[2]) || 0, what: String(r[3] || ''), where: String(r[4] || '') }))
       .filter((c) => /^DQ-/.test(c.id));
     const found = checks.filter((c) => c.count > 0).sort((a, b) => (a.sev === 'Error' ? 0 : 1) - (b.sev === 'Error' ? 0 : 1) || b.count - a.count);
+    const clear = checks.filter((c) => !c.count);   // a Hub from 0.17.26 lists only what was found
     const errs = Number(n.DQ_Errors) || found.filter((c) => c.sev === 'Error').reduce((a, c) => a + c.count, 0);
     const warns = Number(n.DQ_Warnings) || found.filter((c) => c.sev !== 'Error').reduce((a, c) => a + c.count, 0);
     const open = (c) => store.showRange(SHEET, `F${c.row}`).catch((e) => toast(e.message || String(e), true));
@@ -37,9 +38,9 @@ function draw(ctx) {
       h('div.tiles', { style: { display: 'flex', gap: '12px', flexWrap: 'wrap' } },
         h('div.tile', { class: errs ? 'red' : null }, h('span.tile-label', 'Errors'), h('span.tile-value', String(errs)), h('span.tile-sub', errs ? 'fix before the packs' : 'none')),
         h('div.tile', { class: warns ? 'amber' : null }, h('span.tile-label', 'Warnings'), h('span.tile-value', String(warns)), h('span.tile-sub', `${plural(found.length, 'check')} finding something`)),
-        h('div.tile', h('span.tile-label', 'Checks run'), h('span.tile-value', String(checks.length)), h('span.tile-sub', 'recalculated as you work'))),
+        clear.length ? h('div.tile', h('span.tile-label', 'Checks run'), h('span.tile-value', String(checks.length)), h('span.tile-sub', 'recalculated as you work')) : null),
       h('section', { style: { display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '16px' } },
         found.length ? found.map(card) : h('div.banner.info', 'Every check is clear.'),
-        h('button.link-btn', { type: 'button', onclick: () => { ui.all = !ui.all; ctx.rerender(); } }, ui.all ? 'Hide the clear checks' : `Show the ${checks.length - found.length} clear checks`),
+        !clear.length ? null : h('button.link-btn', { type: 'button', onclick: () => { ui.all = !ui.all; ctx.rerender(); } }, ui.all ? 'Hide the clear checks' : `Show the ${checks.length - found.length} clear checks`),
         ui.all ? checks.filter((c) => !c.count).map(card) : null));
 }
